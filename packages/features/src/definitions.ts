@@ -14,6 +14,7 @@ export const MODULES = [
   "orders",
   "purchasing",
   "payables",
+  "production",
   "pos",
   "invoicing",
   "bookings",
@@ -34,6 +35,10 @@ export const MODULE_LABELS: Record<ModuleKey, { title: string; description: stri
   payables: {
     title: "Bills to pay",
     description: "Supplier bills checked against orders, payments and credits.",
+  },
+  production: {
+    title: "Production",
+    description: "Recipes, work orders, material planning and product costs.",
   },
   purchasing: {
     title: "Purchasing",
@@ -66,6 +71,8 @@ const validTimeZone = (tz: string) => {
 }
 
 export const QUOTE_POLICIES = ["never", "above", "always"] as const
+export const CONSUMPTION_MODES = ["backflush", "manual"] as const
+export const COSTING_LEVELS = ["materials", "materials_labour", "full"] as const
 export const MATCH_MODES = ["none", "two_way", "three_way"] as const
 export type MatchMode = (typeof MATCH_MODES)[number]
 export type QuotePolicy = (typeof QUOTE_POLICIES)[number]
@@ -118,6 +125,25 @@ export const featuresSchema = z.object({
     /** Days to pay when the supplier has no terms. */
     defaultTermsDays: z.number().int().min(0).max(365),
   }),
+  /** How making things works. */
+  production: z.object({
+    /** Use materials automatically when output is reported, or issue them by hand first. */
+    consumption: z.enum(CONSUMPTION_MODES),
+    /** What a made product costs: materials only, plus labour, or plus overhead too. */
+    costing: z.enum(COSTING_LEVELS),
+    /** With full costing: overhead as a percent of materials and labour. */
+    overheadPercent: z.number().int().min(0).max(500),
+    /** Set the product's cost to what the last batch cost. */
+    updateProductCost: z.boolean(),
+    /** How much more than planned may be reported, in percent. */
+    overProducePercent: z.number().int().min(0).max(100),
+    /** Products made ahead get a draft work order at their reorder point. */
+    autoWorkOrderOnLowStock: z.boolean(),
+    /** Confirmed customer orders get draft work orders for products made to order. */
+    workOrdersFromSalesOrders: z.boolean(),
+    /** Releasing a work order asks Purchasing for the materials that are short. */
+    requestShortagesOnRelease: z.boolean(),
+  }),
   /** What happens on its own when something happens elsewhere. */
   automation: z.object({
     /** A won deal becomes a draft sales order. */
@@ -147,6 +173,16 @@ export const FEATURE_DEFAULTS: Features = {
     qtyTolerancePercent: 0,
     onMismatch: "hold",
     defaultTermsDays: 30,
+  },
+  production: {
+    consumption: "backflush",
+    costing: "materials_labour",
+    overheadPercent: 0,
+    updateProductCost: true,
+    overProducePercent: 0,
+    autoWorkOrderOnLowStock: true,
+    workOrdersFromSalesOrders: true,
+    requestShortagesOnRelease: false,
   },
   automation: { wonDealCreatesOrder: true },
 }
@@ -196,6 +232,7 @@ export function parsePatch(patch: unknown): FeaturesPatch | null {
       approvals: featuresSchema.shape.approvals.partial().strict(),
       purchasing: featuresSchema.shape.purchasing.partial().strict(),
       payables: featuresSchema.shape.payables.partial().strict(),
+      production: featuresSchema.shape.production.partial().strict(),
       automation: featuresSchema.shape.automation.partial().strict(),
     })
     .partial()

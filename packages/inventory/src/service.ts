@@ -796,6 +796,8 @@ export async function receiveMany(
     items: { productId: string; quantityMilli: number; unitCostCents: number; currency: string }[]
     reference?: string | null
     note?: string | null
+    /** Set each product's cost to this receipt's cost (default yes). */
+    updateCost?: boolean
   },
   tx?: Tx,
 ) {
@@ -837,7 +839,7 @@ export async function receiveMany(
           p.unit,
         ),
       )
-      if (p.currency === i.currency)
+      if (input.updateCost !== false && p.currency === i.currency)
         await t
           .update(product)
           .set({ costCents: i.unitCostCents })

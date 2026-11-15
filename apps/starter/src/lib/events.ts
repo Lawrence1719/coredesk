@@ -8,6 +8,7 @@ import { settleExpense } from "@templates/expenses"
 import { getFeatures } from "@templates/features"
 import { OrderError, orderFromDeal } from "@templates/orders"
 import { settleBill } from "@templates/payables"
+import { workOrderForLowStock, workOrdersForSalesOrder } from "@templates/production"
 import { requestLowStock, settleOrder, settleRequest } from "@templates/purchasing"
 import { and, asc, eq } from "drizzle-orm"
 import { after } from "next/server"
@@ -85,6 +86,16 @@ export function registerSubscribers() {
   // Inventory → Purchasing: a product at its reorder point joins the automatic purchase request.
   subscribe("purchasing.low-stock-request", "stock.low", async (e) => {
     await requestLowStock(e.orgId, e.payload.productId)
+  })
+
+  // Inventory → Production: a product made ahead, at its reorder point, gets a draft work order.
+  subscribe("production.low-stock-work-order", "stock.low", async (e) => {
+    await workOrderForLowStock(e.orgId, e.payload.productId)
+  })
+
+  // Orders → Production: products made to order get draft work orders when the order is confirmed.
+  subscribe("production.make-to-order", "order.confirmed", async (e) => {
+    await workOrdersForSalesOrder(e.orgId, e.payload.orderId, e.actorId)
   })
 
   // Approvals → Expenses: an approved expense is posted to the ledger.

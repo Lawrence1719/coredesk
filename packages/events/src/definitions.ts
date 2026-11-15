@@ -55,6 +55,15 @@ export type EventMap = {
     acceptedCents: number
     currency: string
   }
+  "order.confirmed": { orderId: string; customerId: string; totalCents: number; currency: string }
+  "work_order.released": { workOrderId: string; productId: string; quantityMilli: number }
+  "work_order.completed": {
+    workOrderId: string
+    productId: string
+    producedMilli: number
+    unitCostCents: number
+    finished: boolean
+  }
   "bill.approved": {
     billId: string
     supplierId: string
@@ -105,6 +114,9 @@ export const EVENT_LABELS: Record<EventType, string> = {
   "purchase_order.sent": "Purchase order sent",
   "goods.received": "Goods received",
   "purchase.returned": "Returned to supplier",
+  "order.confirmed": "Order confirmed",
+  "work_order.released": "Work order released",
+  "work_order.completed": "Output reported",
   "bill.approved": "Bill approved",
   "bill.paid": "Bill paid",
   "supplier.paid": "Supplier paid",

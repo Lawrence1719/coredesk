@@ -82,6 +82,13 @@ const {
   supplierBill,
   supplierBillLine,
   supplierPayment,
+  bom,
+  bomComponent,
+  bomOperation,
+  productionSettings,
+  workOrder,
+  workOrderCompletion,
+  workOrderMaterial,
 } = await import("@templates/db/schema")
 const { and, eq, sql } = await import("drizzle-orm")
 const { computeTotals } = await import("@templates/invoicing/definitions")
@@ -2088,6 +2095,179 @@ await db
   .insert(payableSettings)
   .values({ orgId: org.id, billNext: billNo + 1, paymentNext: payNo + 1 })
 
+// ---------- Production ----------
+// Cold brew is made in the warehouse kitchen: beans, a cup and a lid per bottle.
+const bySku = async (sku: string) =>
+  (
+    await db
+      .select()
+      .from(product)
+      .where(and(eq(product.orgId, org.id), eq(product.sku, sku)))
+  )[0]
+const [coldBrew, houseBeans, cup12, lid12] = await Promise.all([
+  bySku("CAFE-COLDBREW-16"),
+  bySku("BEAN-HOUSE-1KG"),
+  bySku("CUP-12OZ"),
+  bySku("LID-12OZ"),
+])
+let woCount = 0
+if (coldBrew && houseBeans && cup12 && lid12 && warehouse) {
+  await db
+    .update(product)
+    .set({ replenishment: "make_to_stock", reorderPointMilli: 20_000, reorderQtyMilli: 40_000 })
+    .where(eq(product.id, coldBrew.id))
+  const [recipe] = await db
+    .insert(bom)
+    .values({
+      orgId: org.id,
+      productId: coldBrew.id,
+      version: 1,
+      outputQtyMilli: 20_000,
+      createdBy: owner.id,
+      createdAt: daysAgo(30),
+    })
+    .returning()
+  if (recipe) {
+    const comps = [
+      { componentId: houseBeans.id, quantityMilli: 1_200, scrapPercent: 5 },
+      { componentId: cup12.id, quantityMilli: 20_000, scrapPercent: 0 },
+      { componentId: lid12.id, quantityMilli: 20_000, scrapPercent: 0 },
+    ]
+    await db
+      .insert(bomComponent)
+      .values(comps.map((c, position) => ({ orgId: org.id, bomId: recipe.id, position, ...c })))
+    await db.insert(bomOperation).values({
+      orgId: org.id,
+      bomId: recipe.id,
+      position: 0,
+      name: "Steep, filter and bottle",
+      minutes: 40,
+      labourRateCents: 900,
+    })
+    const cost = new Map([
+      [houseBeans.id, houseBeans.costCents],
+      [cup12.id, cup12.costCents],
+      [lid12.id, lid12.costCents],
+    ])
+    const move = async (
+      productId: string,
+      qty: number,
+      ago: number,
+      unitCostCents: number | null,
+      reference: string,
+    ) => {
+      const key = `${productId}:${warehouse.id}`
+      const after = (balances.get(key) ?? 0) + qty
+      balances.set(key, after)
+      await db.insert(stockMovement).values({
+        orgId: org.id,
+        productId,
+        locationId: warehouse.id,
+        kind: qty > 0 ? "receive" : "issue",
+        quantityMilli: qty,
+        balanceAfterMilli: after,
+        reason: qty > 0 ? null : "used",
+        reference,
+        note: qty > 0 ? "Made" : null,
+        unitCostCents,
+        createdBy: people[5]?.id ?? owner.id,
+        createdAt: daysAgo(ago),
+      })
+      await db
+        .insert(stockLevel)
+        .values({ orgId: org.id, productId, locationId: warehouse.id, quantityMilli: after })
+        .onConflictDoUpdate({
+          target: [stockLevel.productId, stockLevel.locationId],
+          set: { quantityMilli: after },
+        })
+    }
+    const makeWo = async (qty: number, status: "completed" | "released" | "draft", ago: number) => {
+      const number = `WO-${String(++woCount).padStart(4, "0")}`
+      const mats = comps.map((c) => ({
+        ...c,
+        required: Math.ceil((c.quantityMilli * qty * (100 + c.scrapPercent)) / (20_000 * 100)),
+      }))
+      const minutes = Math.round((40 * qty) / 20_000)
+      const done = status === "completed"
+      const materialCost = done
+        ? mats.reduce(
+            (n, m) => n + Math.round((m.required * (cost.get(m.componentId) ?? 0)) / 1000),
+            0,
+          )
+        : 0
+      const labour = done ? Math.round((minutes * 900) / 60) : 0
+      const [w] = await db
+        .insert(workOrder)
+        .values({
+          orgId: org.id,
+          number,
+          productId: coldBrew.id,
+          bomId: recipe.id,
+          status: done ? "in_progress" : status,
+          source: status === "draft" ? "low_stock" : "manual",
+          locationId: warehouse.id,
+          quantityMilli: qty,
+          dueOn: addDay(todayIn(TZ), -ago + 3),
+          currency: "USD",
+          standardMinutes: minutes,
+          labourRateCents: 900,
+          releasedAt: status === "draft" ? null : daysAgo(ago),
+          createdBy: status === "draft" ? null : owner.id,
+          createdAt: daysAgo(ago),
+        })
+        .returning()
+      if (!w) return
+      await db.insert(workOrderMaterial).values(
+        mats.map((m) => ({
+          orgId: org.id,
+          workOrderId: w.id,
+          componentId: m.componentId,
+          requiredMilli: m.required,
+          issuedMilli: done ? m.required : 0,
+          issuedCostCents: done
+            ? Math.round((m.required * (cost.get(m.componentId) ?? 0)) / 1000)
+            : 0,
+        })),
+      )
+      if (!done) return
+      const unitCost = Math.round(((materialCost + labour) * 1000) / qty)
+      for (const m of mats) await move(m.componentId, -m.required, ago - 1, null, number)
+      await move(coldBrew.id, qty, ago - 1, unitCost, number)
+      await db.insert(workOrderCompletion).values({
+        orgId: org.id,
+        workOrderId: w.id,
+        quantityMilli: qty,
+        labourMinutes: minutes,
+        materialCostCents: materialCost,
+        labourCostCents: labour,
+        overheadCostCents: 0,
+        unitCostCents: unitCost,
+        completedBy: people[5]?.id ?? owner.id,
+        createdAt: daysAgo(ago - 1),
+      })
+      await db
+        .update(workOrder)
+        .set({
+          status: "completed",
+          producedMilli: qty,
+          materialCostCents: materialCost,
+          absorbedMaterialCents: materialCost,
+          labourMinutes: minutes,
+          labourCostCents: labour,
+          startedAt: daysAgo(ago),
+          completedAt: daysAgo(ago - 1),
+        })
+        .where(eq(workOrder.id, w.id))
+      await db.update(product).set({ costCents: unitCost }).where(eq(product.id, coldBrew.id))
+    }
+    await makeWo(40_000, "completed", 12)
+    await makeWo(60_000, "completed", 5)
+    await makeWo(40_000, "released", 1)
+    await makeWo(40_000, "draft", 0)
+    await db.insert(productionSettings).values({ orgId: org.id, workOrderNext: woCount + 1 })
+  }
+}
+
 // ---------- Money ledger ----------
 // The seed writes records directly, so post their money the way the modules
 // would have: till sales and refunds, invoice payments, desk-paid club
@@ -2124,7 +2304,7 @@ await db.execute(sql`
     from expense where org_id = ${org.id} and status = 'approved'`)
 
 console.info(
-  `Seeded "${org.name}" with ${people.length} members, ${rows.length} activity entries, ${crmCount} customers, ${taskCount} tasks, ${docs.length} invoices and quotes, ${productCount} products, ${orderSeed.length} orders, ${bookingCount} bookings, ${posSales} till sales over ${posShifts} shifts, ${staffIds.length} employees with ${entries} time entries, ${leaves} leave requests, ${memberCount} memberships with ${visitCount} visits, ${expenseCount} expenses with approval rules, ${poNo} purchase orders from ${supplierSeed.length} suppliers, and ${billNo} supplier bills.`,
+  `Seeded "${org.name}" with ${people.length} members, ${rows.length} activity entries, ${crmCount} customers, ${taskCount} tasks, ${docs.length} invoices and quotes, ${productCount} products, ${orderSeed.length} orders, ${bookingCount} bookings, ${posSales} till sales over ${posShifts} shifts, ${staffIds.length} employees with ${entries} time entries, ${leaves} leave requests, ${memberCount} memberships with ${visitCount} visits, ${expenseCount} expenses with approval rules, ${poNo} purchase orders from ${supplierSeed.length} suppliers, ${billNo} supplier bills, and ${woCount} work orders.`,
 )
 console.info(`Switch to it from the organization menu as ${ownerEmail}.`)
 process.exit(0)

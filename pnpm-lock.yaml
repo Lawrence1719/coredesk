@@ -80,6 +80,9 @@ importers:
       '@templates/pos':
         specifier: workspace:*
         version: link:../../packages/pos
+      '@templates/production':
+        specifier: workspace:*
+        version: link:../../packages/production
       '@templates/purchasing':
         specifier: workspace:*
         version: link:../../packages/purchasing
@@ -718,6 +721,9 @@ importers:
       '@templates/db':
         specifier: workspace:*
         version: link:../db
+      '@templates/events':
+        specifier: workspace:*
+        version: link:../events
       '@templates/inventory':
         specifier: workspace:*
         version: link:../inventory
@@ -819,6 +825,52 @@ importers:
       '@templates/notifications':
         specifier: workspace:*
         version: link:../notifications
+      drizzle-orm:
+        specifier: 0.45.4
+        version: 0.45.4(kysely@0.29.8)(postgres@4.1.0)
+      server-only:
+        specifier: ^0.0.1
+        version: 0.0.1
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@templates/config':
+        specifier: workspace:*
+        version: link:../config
+      '@types/node':
+        specifier: ^24
+        version: 24.19.2
+      typescript:
+        specifier: ^5
+        version: 5.9.3
+
+  packages/production:
+    dependencies:
+      '@templates/approvals':
+        specifier: workspace:*
+        version: link:../approvals
+      '@templates/audit':
+        specifier: workspace:*
+        version: link:../audit
+      '@templates/crm':
+        specifier: workspace:*
+        version: link:../crm
+      '@templates/db':
+        specifier: workspace:*
+        version: link:../db
+      '@templates/events':
+        specifier: workspace:*
+        version: link:../events
+      '@templates/features':
+        specifier: workspace:*
+        version: link:../features
+      '@templates/inventory':
+        specifier: workspace:*
+        version: link:../inventory
+      '@templates/purchasing':
+        specifier: workspace:*
+        version: link:../purchasing
       drizzle-orm:
         specifier: 0.45.4
         version: 0.45.4(kysely@0.29.8)(postgres@4.1.0)
@@ -1095,6 +1147,9 @@ importers:
       '@templates/pos':
         specifier: workspace:*
         version: link:../packages/pos
+      '@templates/production':
+        specifier: workspace:*
+        version: link:../packages/production
       '@templates/purchasing':
         specifier: workspace:*
         version: link:../packages/purchasing

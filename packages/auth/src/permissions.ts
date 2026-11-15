@@ -28,6 +28,7 @@ export const statements = {
   expense: ["submit", "read", "manage"],
   purchase: ["read", "request", "order", "receive", "manage"],
   payable: ["read", "write", "pay", "manage"],
+  production: ["read", "write", "complete", "manage"],
 } as const
 
 export const ac = createAccessControl(statements)
@@ -65,6 +66,7 @@ export const admin = ac.newRole({
   expense: ["submit", "read", "manage"],
   purchase: ["read", "request", "order", "receive", "manage"],
   payable: ["read", "write", "pay", "manage"],
+  production: ["read", "write", "complete", "manage"],
 })
 
 /** Regular staff: uses the app, cannot manage the org. */
@@ -100,6 +102,8 @@ export const member = ac.newRole({
   // Members see purchasing, ask for things and receive deliveries; ordering, suppliers and returns are for admins.
   purchase: ["read", "request", "receive"],
   // Bills, payments and credits are for admins.
+  // Members see production and report output; recipes and planning are for admins.
+  production: ["read", "complete"],
 })
 
 export const roles = { owner, admin, member }

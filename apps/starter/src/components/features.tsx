@@ -87,6 +87,20 @@ export function FeaturesForm({
             ) as Features["payables"]["onMismatch"],
             defaultTermsDays: Number(f.get("payables.terms") || 30),
           },
+          production: {
+            consumption: String(
+              f.get("production.consumption") ?? "backflush",
+            ) as Features["production"]["consumption"],
+            costing: String(
+              f.get("production.costing") ?? "materials_labour",
+            ) as Features["production"]["costing"],
+            overheadPercent: Number(f.get("production.overhead") || 0),
+            updateProductCost: on("production.updateCost"),
+            overProducePercent: Number(f.get("production.over") || 0),
+            autoWorkOrderOnLowStock: on("production.auto"),
+            workOrdersFromSalesOrders: on("production.mto"),
+            requestShortagesOnRelease: on("production.request"),
+          },
           automation: { wonDealCreatesOrder: on("automation.dealOrder") },
         }
         start(async () => {
@@ -286,6 +300,77 @@ export function FeaturesForm({
             max={365}
             defaultValue={initial.payables.defaultTermsDays}
             hint="When a supplier has no terms"
+          />
+        </div>
+      </section>
+
+      <section className="grid gap-3">
+        <div>
+          <h2 className="font-semibold">Production</h2>
+          <p className="text-sm text-muted-foreground">
+            How making things works. Used when the Production module is on.
+          </p>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Choice
+            label="Materials are used"
+            name="production.consumption"
+            defaultValue={initial.production.consumption}
+          >
+            <option value="backflush">Automatically, when output is reported</option>
+            <option value="manual">When someone takes them from stock</option>
+          </Choice>
+          <Choice
+            label="A made product costs"
+            name="production.costing"
+            defaultValue={initial.production.costing}
+          >
+            <option value="materials">Materials only</option>
+            <option value="materials_labour">Materials and labour</option>
+            <option value="full">Materials, labour and overhead</option>
+          </Choice>
+          <Input
+            label="Overhead (%)"
+            name="production.overhead"
+            type="number"
+            min={0}
+            max={500}
+            defaultValue={initial.production.overheadPercent}
+            hint="With full costing"
+          />
+          <Input
+            label="Over-production allowed (%)"
+            name="production.over"
+            type="number"
+            min={0}
+            max={100}
+            defaultValue={initial.production.overProducePercent}
+          />
+        </div>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <Toggle
+            name="production.updateCost"
+            defaultChecked={initial.production.updateProductCost}
+            title="Update the product's cost after each batch"
+            description="Its cost follows what the last batch actually cost."
+          />
+          <Toggle
+            name="production.auto"
+            defaultChecked={initial.production.autoWorkOrderOnLowStock}
+            title="Make ahead automatically"
+            description="Products made ahead get a draft work order at their reorder point."
+          />
+          <Toggle
+            name="production.mto"
+            defaultChecked={initial.production.workOrdersFromSalesOrders}
+            title="Make to order"
+            description="Confirmed customer orders get draft work orders for products made to order."
+          />
+          <Toggle
+            name="production.request"
+            defaultChecked={initial.production.requestShortagesOnRelease}
+            title="Ask for short materials on release"
+            description="Releasing a work order sends Purchasing a request for what's short."
           />
         </div>
       </section>

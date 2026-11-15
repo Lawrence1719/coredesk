@@ -15,6 +15,7 @@ import {
   stockLevel,
   user,
 } from "@templates/db/schema"
+import { emit } from "@templates/events"
 import { InventoryError, issueMany, sendLowStockAlerts } from "@templates/inventory"
 import {
   createDraft as createInvoiceDraft,
@@ -315,6 +316,18 @@ export async function confirmOrder(ctx: OrdersContext, id: string) {
       .where(eq(salesOrder.id, id))
       .returning()
     await event(tx, ctx, id, "confirmed", `${ctx.user.name} confirmed the order`)
+    await emit(tx, {
+      orgId: ctx.orgId,
+      type: "order.confirmed",
+      payload: {
+        orderId: id,
+        customerId: o.customerId,
+        totalCents: o.totalCents,
+        currency: o.currency,
+      },
+      ref: { type: "sales_order", id },
+      actorId: ctx.user.id,
+    })
     return row ?? o
   })
   const leads = await membersWithRole(ctx.orgId, ["owner", "admin"])

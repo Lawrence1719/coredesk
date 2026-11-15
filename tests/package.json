@@ -37,6 +37,7 @@
     "@templates/expenses": "workspace:*",
     "@templates/features": "workspace:*",
     "@templates/purchasing": "workspace:*",
-    "@templates/payables": "workspace:*"
+    "@templates/payables": "workspace:*",
+    "@templates/production": "workspace:*"
   }
 }
