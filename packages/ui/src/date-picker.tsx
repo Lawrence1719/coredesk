@@ -190,7 +190,8 @@ export function DatePicker({
         disabled={disabled}
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-invalid={invalid}
+        // A button can't be aria-invalid; the error text is linked through aria-describedby.
+        data-invalid={invalid === true || invalid === "true" ? "" : undefined}
         aria-describedby={describedBy}
         aria-label={
           ariaLabel ? `${ariaLabel}${selected ? `: ${fmtLong.format(selected)}` : ""}` : undefined
@@ -203,7 +204,7 @@ export function DatePicker({
           }
         }}
         className={cn(
-          "inline-flex h-9 w-full min-w-0 items-center gap-2 rounded-md border bg-transparent px-3 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-danger",
+          "inline-flex h-9 w-full min-w-0 items-center gap-2 rounded-md border bg-transparent px-3 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 data-invalid:border-danger",
           clearable && current && "pr-8",
         )}
       >
@@ -280,13 +281,12 @@ export function DatePicker({
                   const isFocus = key === iso(focus)
                   const ok = allowed(d)
                   return (
-                    <td key={key} className="p-0.5">
+                    <td key={key} role="gridcell" aria-selected={isSel} className="p-0.5">
                       <button
                         type="button"
                         tabIndex={isFocus ? 0 : -1}
                         data-focus={isFocus}
                         disabled={!ok}
-                        aria-selected={isSel}
                         aria-current={key === today ? "date" : undefined}
                         aria-label={fmtLong.format(d)}
                         onClick={() => pick(d)}

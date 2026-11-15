@@ -202,7 +202,8 @@ export function Select({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
-        aria-invalid={invalid}
+        // A button can't be aria-invalid; the error text is linked through aria-describedby.
+        data-invalid={invalid === true || invalid === "true" ? "" : undefined}
         aria-describedby={describedBy}
         aria-label={ariaLabel}
         onClick={() => (open ? close() : show())}
@@ -213,7 +214,7 @@ export function Select({
           }
         }}
         className={cn(
-          "inline-flex h-9 min-w-0 items-center justify-between gap-2 rounded-md border bg-transparent px-3 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-danger",
+          "inline-flex h-9 min-w-0 items-center justify-between gap-2 rounded-md border bg-transparent px-3 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 data-invalid:border-danger",
           className,
         )}
       >
