@@ -35,6 +35,7 @@
     "@templates/approvals": "workspace:*",
     "@templates/events": "workspace:*",
     "@templates/expenses": "workspace:*",
-    "@templates/features": "workspace:*"
+    "@templates/features": "workspace:*",
+    "@templates/purchasing": "workspace:*"
   }
 }

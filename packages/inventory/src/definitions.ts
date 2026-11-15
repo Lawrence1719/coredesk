@@ -17,6 +17,14 @@ export const KIND_LABELS: Record<MovementKind, string> = {
   count: "Counted",
 }
 
+export const REPLENISHMENT = ["buy", "make_to_stock", "make_to_order"] as const
+export type Replenishment = (typeof REPLENISHMENT)[number]
+export const REPLENISHMENT_LABELS: Record<Replenishment, string> = {
+  buy: "Buy it",
+  make_to_stock: "Make it ahead (into stock)",
+  make_to_order: "Make it when ordered",
+}
+
 export const ISSUE_REASONS = ["sold", "used", "damaged", "expired", "returned", "other"] as const
 export type IssueReason = (typeof ISSUE_REASONS)[number]
 export const REASON_LABELS: Record<IssueReason, string> = {
@@ -125,6 +133,13 @@ export const productInputSchema = z.object({
   price: money(),
   reorderPoint: qty("Enter a quantity like 10", { allowZero: true, fallback: "0" }),
   reorderQty: qty("Enter a quantity like 50", { allowZero: true, fallback: "0" }),
+  /** Left out: unchanged. */
+  replenishment: z.enum(REPLENISHMENT).optional(),
+  /** A contact marked as a supplier. Left out: unchanged; empty clears it. */
+  preferredSupplierId: z
+    .union([z.uuid(), z.literal(""), z.null()])
+    .optional()
+    .transform((v) => (v === undefined ? undefined : v || null)),
 })
 export type ProductInput = z.input<typeof productInputSchema>
 

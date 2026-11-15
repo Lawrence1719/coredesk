@@ -163,7 +163,8 @@ const ownerUser = alias(user, "owner_user")
 
 function customerWhere(ctx: Pick<CrmContext, "orgId"> & { userId?: string }, f: CustomerFilter) {
   const filter = customerFilterSchema.parse(f)
-  const where: SQL[] = [eq(customer.orgId, ctx.orgId)]
+  // Contacts that are only suppliers live in Purchasing.
+  const where: SQL[] = [eq(customer.orgId, ctx.orgId), eq(customer.isCustomer, true)]
   if (filter.status) where.push(eq(customer.status, filter.status))
   if (filter.owner === "none") where.push(isNull(customer.ownerId))
   else if (filter.owner === "me" && ctx.userId) where.push(eq(customer.ownerId, ctx.userId))

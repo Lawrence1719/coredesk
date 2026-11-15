@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto"
 
 import { audit } from "@templates/audit"
 import { db } from "@templates/db"
-import { location, product, stockLevel, stockMovement, user } from "@templates/db/schema"
+import { customer, location, product, stockLevel, stockMovement, user } from "@templates/db/schema"
 import { emit } from "@templates/events"
 import { membersWithRole, notify } from "@templates/notifications"
 import { announceTask, closeSourceTasks, raiseTask } from "@templates/tasks"
@@ -212,6 +212,13 @@ export async function getProduct(ctx: Pick<InventoryContext, "orgId">, id: strin
 
 async function saveProduct(ctx: InventoryContext, id: string | null, input: ProductInput) {
   const { cost, price, reorderPoint, reorderQty, ...v } = parse(productInputSchema, input)
+  if (v.preferredSupplierId) {
+    const [s] = await db
+      .select({ isSupplier: customer.isSupplier })
+      .from(customer)
+      .where(and(eq(customer.id, v.preferredSupplierId), eq(customer.orgId, ctx.orgId)))
+    if (!s?.isSupplier) throw invalid({ preferredSupplierId: "Choose a supplier from the list" })
+  }
   const values = {
     ...v,
     costCents: cost,
@@ -777,6 +784,70 @@ export async function issueMany(
  * transaction. Pass `tx` to make it part of a bigger one (a refund). Archived
  * products can still come back: the stock is real.
  */
+/**
+ * Puts purchased goods into stock at their cost, in one transaction (pass
+ * `tx` to join a bigger one). Updates each product's cost to the latest
+ * purchase cost when the currency matches. Call `syncReorderTasks` after commit.
+ */
+export async function receiveMany(
+  ctx: InventoryContext,
+  input: {
+    locationId: string
+    items: { productId: string; quantityMilli: number; unitCostCents: number; currency: string }[]
+    reference?: string | null
+    note?: string | null
+  },
+  tx?: Tx,
+) {
+  const run = async (t: Tx) => {
+    const loc = await ownLocationTx(t, ctx, input.locationId)
+    if (loc.status !== "active") throw invalid({ locationId: "That location is archived" })
+    for (const i of input.items)
+      if (!Number.isInteger(i.quantityMilli) || i.quantityMilli <= 0)
+        throw invalid({ quantity: "Quantities must be more than zero" })
+    // Lock in a fixed order so concurrent receipts can't deadlock.
+    const items = [...input.items].sort((a, b) => a.productId.localeCompare(b.productId))
+    const ids = [...new Set(items.map((i) => i.productId))]
+    if (!ids.length) return []
+    const products = await t
+      .select({ id: product.id, unit: product.unit, currency: product.currency })
+      .from(product)
+      .where(and(eq(product.orgId, ctx.orgId), inArray(product.id, ids)))
+    if (products.length !== ids.length) throw notFound()
+    const byId = new Map(products.map((p) => [p.id, p]))
+    const movements = []
+    for (const i of items) {
+      const p = byId.get(i.productId)
+      if (!p) throw notFound()
+      const current = await lockLevel(t, ctx.orgId, i.productId, loc.id)
+      movements.push(
+        await apply(
+          t,
+          ctx,
+          {
+            productId: i.productId,
+            locationId: loc.id,
+            kind: "receive",
+            delta: i.quantityMilli,
+            reference: input.reference,
+            note: input.note,
+            unitCostCents: i.unitCostCents,
+          },
+          current,
+          p.unit,
+        ),
+      )
+      if (p.currency === i.currency)
+        await t
+          .update(product)
+          .set({ costCents: i.unitCostCents })
+          .where(and(eq(product.id, i.productId), eq(product.orgId, ctx.orgId)))
+    }
+    return movements
+  }
+  return tx ? run(tx) : db.transaction(run)
+}
+
 export async function restockMany(
   ctx: InventoryContext,
   input: {

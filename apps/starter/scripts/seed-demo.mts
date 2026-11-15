@@ -28,6 +28,8 @@ const {
   deal,
   employee,
   expense,
+  goodsReceipt,
+  goodsReceiptLine,
   hrDepartment,
   hrHoliday,
   hrSettings,
@@ -58,11 +60,18 @@ const {
   posShift,
   product,
   project,
+  purchaseOrder,
+  purchaseOrderLine,
+  purchaseRequisition,
+  purchaseRequisitionLine,
+  purchaseSettings,
   salesOrder,
   salesOrderEvent,
   salesOrderLine,
   stockLevel,
   stockMovement,
+  supplierPrice,
+  supplierProfile,
   task,
   taskChecklistItem,
   taskComment,
@@ -1651,6 +1660,314 @@ for (const x of expenseSeed) {
   if (decisions.length) await db.insert(approvalDecision).values(decisions)
 }
 
+// ---------- Purchasing ----------
+const supplierSeed = [
+  ["Highland Coffee Traders", "orders@highland.test", 30, 10, ["BEAN-HOUSE-1KG", "BEAN-SO-ETH"]],
+  ["Dairy Fresh Co", "sales@dairyfresh.test", 15, 2, ["MILK-WHOLE-1L", "MILK-OAT-1L"]],
+  ["PackRight Supplies", "hello@packright.test", 45, 7, ["CUP-12OZ", "LID-12OZ", "SYR-VAN-750"]],
+] as const
+const suppliers: Record<string, string> = {}
+for (const [name, email, terms, lead, skus] of supplierSeed) {
+  const [s] = await db
+    .insert(customer)
+    .values({
+      orgId: org.id,
+      kind: "company",
+      name,
+      email,
+      status: "active",
+      isCustomer: false,
+      isSupplier: true,
+      createdBy: owner.id,
+      createdAt: daysAgo(120),
+    })
+    .returning()
+  if (!s) continue
+  suppliers[name] = s.id
+  await db.insert(supplierProfile).values({
+    orgId: org.id,
+    supplierId: s.id,
+    paymentTermsDays: terms,
+    leadTimeDays: lead,
+    currency: "USD",
+  })
+  for (const sku of skus) {
+    const p = productBySku.get(sku)
+    if (!p) continue
+    const [row] = await db.select().from(product).where(eq(product.id, p.id))
+    await db.insert(supplierPrice).values({
+      orgId: org.id,
+      supplierId: s.id,
+      productId: p.id,
+      unitCostCents: Math.round((row?.costCents ?? 0) * 0.96),
+      currency: "USD",
+    })
+    await db.update(product).set({ preferredSupplierId: s.id }).where(eq(product.id, p.id))
+  }
+}
+// Requests over $500 need the department head.
+const [prRule] = await db
+  .insert(approvalRule)
+  .values({
+    orgId: org.id,
+    docType: "purchase_requisition",
+    name: "Department head over $500",
+    minAmountCents: 50_000,
+    currency: "USD",
+  })
+  .returning()
+if (prRule)
+  await db.insert(approvalRuleStep).values({
+    orgId: org.id,
+    ruleId: prRule.id,
+    position: 0,
+    approverType: "department_head",
+  })
+
+const priceOf = async (supplierId: string, productId: string) =>
+  (
+    await db
+      .select({ c: supplierPrice.unitCostCents })
+      .from(supplierPrice)
+      .where(and(eq(supplierPrice.supplierId, supplierId), eq(supplierPrice.productId, productId)))
+  )[0]?.c ?? 0
+
+let reqNo = 0
+let poNo = 0
+let grNo = 0
+const request = async (
+  title: string,
+  status: "approved" | "submitted" | "ordered",
+  ago: number,
+  by: number,
+  dept: typeof storesDept,
+  items: [string | null, string, number, number][],
+) => {
+  const total = items.reduce((n, [, , q, c]) => n + q * c, 0)
+  const [r] = await db
+    .insert(purchaseRequisition)
+    .values({
+      orgId: org.id,
+      number: `PR-${String(++reqNo).padStart(4, "0")}`,
+      status,
+      title,
+      departmentId: dept?.id ?? null,
+      currency: "USD",
+      estimatedTotalCents: total,
+      requestedBy: people[by]?.id ?? owner.id,
+      submittedAt: daysAgo(ago),
+      decidedAt: status === "submitted" ? null : daysAgo(ago - 1),
+      createdAt: daysAgo(ago),
+    })
+    .returning()
+  if (!r) throw new Error("request insert failed")
+  const lines = await db
+    .insert(purchaseRequisitionLine)
+    .values(
+      items.map(([sku, desc, q, c], position) => {
+        const p = sku ? productBySku.get(sku) : undefined
+        return {
+          orgId: org.id,
+          requisitionId: r.id,
+          position,
+          productId: p?.id ?? null,
+          description: p?.name ?? desc,
+          unit: sku?.startsWith("MILK") ? "L" : sku?.startsWith("BEAN") ? "kg" : "pcs",
+          quantityMilli: q * 1000,
+          estUnitCostCents: c,
+        }
+      }),
+    )
+    .returning()
+  return { r, lines }
+}
+
+const order = async (
+  supplier: string,
+  status: "draft" | "sent" | "partially_received" | "received",
+  ago: number,
+  items: { sku: string; qty: number; requestLineId?: string }[],
+  requisitionId: string | null,
+) => {
+  const supplierId = suppliers[supplier]
+  if (!supplierId || !warehouse) throw new Error("missing supplier")
+  const lines = []
+  for (const it of items) {
+    const p = productBySku.get(it.sku)
+    if (!p) continue
+    const cost = await priceOf(supplierId, p.id)
+    lines.push({ ...it, productId: p.id, name: p.name, cost })
+  }
+  const total = lines.reduce((n, l) => n + l.qty * l.cost, 0)
+  const [po] = await db
+    .insert(purchaseOrder)
+    .values({
+      orgId: org.id,
+      number: `PO-${String(++poNo).padStart(4, "0")}`,
+      status: "draft",
+      supplierId,
+      requisitionId,
+      locationId: warehouse.id,
+      orderDate: addDay(todayIn(TZ), -ago),
+      expectedOn: addDay(todayIn(TZ), -ago + 7),
+      currency: "USD",
+      subtotalCents: total,
+      totalCents: total,
+      paymentTermsDays: 30,
+      createdBy: owner.id,
+      createdAt: daysAgo(ago),
+    })
+    .returning()
+  if (!po) throw new Error("po insert failed")
+  const poLines = await db
+    .insert(purchaseOrderLine)
+    .values(
+      lines.map((l, position) => ({
+        orgId: org.id,
+        purchaseOrderId: po.id,
+        position,
+        productId: l.productId,
+        description: l.name,
+        unit: l.sku.startsWith("MILK")
+          ? "L"
+          : l.sku.startsWith("BEAN")
+            ? "kg"
+            : l.sku.startsWith("SYR")
+              ? "bottle"
+              : "pcs",
+        quantityMilli: l.qty * 1000,
+        unitCostCents: l.cost,
+        lineTotalCents: l.qty * l.cost,
+        requisitionLineId: l.requestLineId ?? null,
+      })),
+    )
+    .returning()
+  if (status !== "draft")
+    await db
+      .update(purchaseOrder)
+      .set({ status: "sent", approvedAt: daysAgo(ago), sentAt: daysAgo(ago) })
+      .where(eq(purchaseOrder.id, po.id))
+  // Deliveries: everything for "received", the first line for "partially_received".
+  const arrived =
+    status === "received" ? poLines : status === "partially_received" ? poLines.slice(0, 1) : []
+  if (arrived.length) {
+    const receivedAgo = Math.max(ago - 5, 1)
+    const [gr] = await db
+      .insert(goodsReceipt)
+      .values({
+        orgId: org.id,
+        number: `GR-${String(++grNo).padStart(4, "0")}`,
+        purchaseOrderId: po.id,
+        locationId: warehouse.id,
+        receivedOn: addDay(todayIn(TZ), -receivedAgo),
+        deliveryNote: `DN-${7000 + grNo}`,
+        receivedBy: people[5]?.id ?? owner.id,
+        createdAt: daysAgo(receivedAgo),
+      })
+      .returning()
+    for (const l of arrived) {
+      if (!gr || !l.productId) continue
+      await db.insert(goodsReceiptLine).values({
+        orgId: org.id,
+        receiptId: gr.id,
+        purchaseOrderLineId: l.id,
+        productId: l.productId,
+        acceptedMilli: l.quantityMilli,
+        unitCostCents: l.unitCostCents,
+      })
+      await db
+        .update(purchaseOrderLine)
+        .set({ acceptedMilli: l.quantityMilli })
+        .where(eq(purchaseOrderLine.id, l.id))
+      // Into stock, as the receiving screen would have done.
+      const key = `${l.productId}:${warehouse.id}`
+      const after = (balances.get(key) ?? 0) + l.quantityMilli
+      balances.set(key, after)
+      await db.insert(stockMovement).values({
+        orgId: org.id,
+        productId: l.productId,
+        locationId: warehouse.id,
+        kind: "receive",
+        quantityMilli: l.quantityMilli,
+        balanceAfterMilli: after,
+        reference: `${po.number} / ${gr.number}`,
+        unitCostCents: l.unitCostCents,
+        createdBy: people[5]?.id ?? owner.id,
+        createdAt: daysAgo(receivedAgo),
+      })
+      await db
+        .update(stockLevel)
+        .set({ quantityMilli: after })
+        .where(and(eq(stockLevel.productId, l.productId), eq(stockLevel.locationId, warehouse.id)))
+    }
+    await db
+      .update(purchaseOrder)
+      .set({ status, receivedAt: status === "received" ? daysAgo(receivedAgo) : null })
+      .where(eq(purchaseOrder.id, po.id))
+  }
+  return po
+}
+
+const beansReq = await request("Monthly coffee beans", "ordered", 26, 1, storesDept, [
+  ["BEAN-HOUSE-1KG", "", 60, 1200],
+  ["BEAN-SO-ETH", "", 30, 1824],
+])
+await order(
+  "Highland Coffee Traders",
+  "received",
+  25,
+  [
+    { sku: "BEAN-HOUSE-1KG", qty: 60, requestLineId: beansReq.lines[0]?.id },
+    { sku: "BEAN-SO-ETH", qty: 30, requestLineId: beansReq.lines[1]?.id },
+  ],
+  beansReq.r.id,
+)
+await order(
+  "PackRight Supplies",
+  "partially_received",
+  9,
+  [
+    { sku: "CUP-12OZ", qty: 5000 },
+    { sku: "LID-12OZ", qty: 5000 },
+  ],
+  null,
+)
+await order("Dairy Fresh Co", "sent", 3, [{ sku: "MILK-OAT-1L", qty: 72 }], null)
+const syrupReq = await request("Vanilla syrup restock", "ordered", 2, 2, storesDept, [
+  ["SYR-VAN-750", "", 24, 499],
+])
+await order(
+  "PackRight Supplies",
+  "draft",
+  1,
+  [{ sku: "SYR-VAN-750", qty: 24, requestLineId: syrupReq.lines[0]?.id }],
+  syrupReq.r.id,
+)
+// Waiting on the warehouse head.
+const grinder = await request("Second espresso grinder", "submitted", 1, 6, warehouseDept, [
+  [null, "Commercial espresso grinder", 1, 89_000],
+])
+await db.insert(approvalRequest).values({
+  orgId: org.id,
+  docType: "purchase_requisition",
+  docId: grinder.r.id,
+  title: `${grinder.r.number} · ${grinder.r.title}`,
+  link: `/purchasing/requests/${grinder.r.id}`,
+  amountCents: 89_000,
+  currency: "USD",
+  departmentId: warehouseDept?.id ?? null,
+  requesterId: people[6]?.id ?? owner.id,
+  ruleId: prRule?.id ?? null,
+  steps: [{ approverType: "department_head", approverRole: null, approverUserId: null }],
+  createdAt: daysAgo(1),
+})
+await db.insert(purchaseSettings).values({
+  orgId: org.id,
+  requestNext: reqNo + 1,
+  orderNext: poNo + 1,
+  receiptNext: grNo + 1,
+})
+
 // ---------- Money ledger ----------
 // The seed writes records directly, so post their money the way the modules
 // would have: till sales and refunds, invoice payments, desk-paid club
@@ -1687,7 +2004,7 @@ await db.execute(sql`
     from expense where org_id = ${org.id} and status = 'approved'`)
 
 console.info(
-  `Seeded "${org.name}" with ${people.length} members, ${rows.length} activity entries, ${crmCount} customers, ${taskCount} tasks, ${docs.length} invoices and quotes, ${productCount} products, ${orderSeed.length} orders, ${bookingCount} bookings, ${posSales} till sales over ${posShifts} shifts, ${staffIds.length} employees with ${entries} time entries, ${leaves} leave requests, ${memberCount} memberships with ${visitCount} visits, and ${expenseCount} expenses with approval rules.`,
+  `Seeded "${org.name}" with ${people.length} members, ${rows.length} activity entries, ${crmCount} customers, ${taskCount} tasks, ${docs.length} invoices and quotes, ${productCount} products, ${orderSeed.length} orders, ${bookingCount} bookings, ${posSales} till sales over ${posShifts} shifts, ${staffIds.length} employees with ${entries} time entries, ${leaves} leave requests, ${memberCount} memberships with ${visitCount} visits, ${expenseCount} expenses with approval rules, and ${poNo} purchase orders from ${supplierSeed.length} suppliers.`,
 )
 console.info(`Switch to it from the organization menu as ${ownerEmail}.`)
 process.exit(0)

@@ -49,6 +49,9 @@ export const customer = pgTable(
     ownerId: uuid("owner_id").references(() => user.id, { onDelete: "set null" }),
     /** Lowercase labels, e.g. {"wholesale","vip"}. */
     tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
+    /** One contacts list for both sides: someone you sell to, buy from, or both. */
+    isCustomer: boolean("is_customer").notNull().default(true),
+    isSupplier: boolean("is_supplier").notNull().default(false),
     createdBy: uuid("created_by").references(() => user.id, { onDelete: "set null" }),
     ...timestamps,
   },
@@ -57,6 +60,7 @@ export const customer = pgTable(
     index("customer_org_status_idx").on(t.orgId, t.status),
     index("customer_org_owner_idx").on(t.orgId, t.ownerId),
     index("customer_tags_idx").using("gin", t.tags),
+    index("customer_supplier_idx").on(t.orgId).where(sql`${t.isSupplier}`),
     // Lets child tables reference (id, org_id), so a row can never point at another org's customer.
     unique("customer_id_org_uq").on(t.id, t.orgId),
   ],

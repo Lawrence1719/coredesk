@@ -64,6 +64,18 @@ export function FeaturesForm({
           },
           modules: Object.fromEntries(modules.map((m) => [m.key, on(`module.${m.key}`)])),
           approvals: { enabled: on("approvals.enabled"), allowSelfApproval: on("approvals.self") },
+          purchasing: {
+            requireRequest: on("purchasing.requireRequest"),
+            quotes: String(
+              f.get("purchasing.quotes") ?? "never",
+            ) as Features["purchasing"]["quotes"],
+            quotesAboveCents: Math.round(Number(f.get("purchasing.quotesAbove") || 0) * 100),
+            quotesMin: Number(f.get("purchasing.quotesMin") || 2),
+            receivingQc: on("purchasing.qc"),
+            partialReceipts: on("purchasing.partial"),
+            overReceiptPercent: Number(f.get("purchasing.over") || 0),
+            autoRequestOnLowStock: on("purchasing.auto"),
+          },
           automation: { wonDealCreatesOrder: on("automation.dealOrder") },
         }
         start(async () => {
@@ -140,6 +152,75 @@ export function FeaturesForm({
             defaultChecked={initial.approvals.allowSelfApproval}
             title="Let people approve their own requests"
             description="Off: an approver who submitted something can't approve it; someone else (or an owner) does. A business with one owner can always approve its own."
+          />
+        </div>
+      </section>
+
+      <section className="grid gap-3">
+        <div>
+          <h2 className="font-semibold">Purchasing</h2>
+          <p className="text-sm text-muted-foreground">
+            How this business buys. Used when the Purchasing module is on.
+          </p>
+        </div>
+        <div className="grid gap-2">
+          <Toggle
+            name="purchasing.requireRequest"
+            defaultChecked={initial.purchasing.requireRequest}
+            title="Every purchase order starts as a request"
+            description="Off: buyers can also order straight from a supplier."
+          />
+          <Toggle
+            name="purchasing.auto"
+            defaultChecked={initial.purchasing.autoRequestOnLowStock}
+            title="Ask for low-stock products automatically"
+            description="Products you buy, at their reorder point, are added to a draft request for someone to send."
+          />
+          <Toggle
+            name="purchasing.qc"
+            defaultChecked={initial.purchasing.receivingQc}
+            title="Check goods at receiving"
+            description="Record accepted and rejected quantities. Rejected goods aren't stocked and stay due."
+          />
+          <Toggle
+            name="purchasing.partial"
+            defaultChecked={initial.purchasing.partialReceipts}
+            title="Accept deliveries in parts"
+            description="Off: a delivery must bring everything still due."
+          />
+        </div>
+        <div className="grid gap-3 sm:grid-cols-4">
+          <Choice
+            label="Supplier quotes"
+            name="purchasing.quotes"
+            defaultValue={initial.purchasing.quotes}
+          >
+            <option value="never">Not needed</option>
+            <option value="above">Above an amount</option>
+            <option value="always">Always</option>
+          </Choice>
+          <Input
+            label="Quotes from (amount)"
+            name="purchasing.quotesAbove"
+            inputMode="decimal"
+            defaultValue={(initial.purchasing.quotesAboveCents / 100).toFixed(2)}
+            hint="With “above an amount”"
+          />
+          <Input
+            label="Quotes needed"
+            name="purchasing.quotesMin"
+            type="number"
+            min={1}
+            max={5}
+            defaultValue={initial.purchasing.quotesMin}
+          />
+          <Input
+            label="Over-delivery allowed (%)"
+            name="purchasing.over"
+            type="number"
+            min={0}
+            max={100}
+            defaultValue={initial.purchasing.overReceiptPercent}
           />
         </div>
       </section>

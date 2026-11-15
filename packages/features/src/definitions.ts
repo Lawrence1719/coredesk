@@ -12,6 +12,7 @@ import { z } from "zod"
 export const MODULES = [
   "crm",
   "orders",
+  "purchasing",
   "pos",
   "invoicing",
   "bookings",
@@ -29,6 +30,10 @@ export type ModuleKey = (typeof MODULES)[number]
 export const MODULE_LABELS: Record<ModuleKey, { title: string; description: string }> = {
   crm: { title: "Customers and deals", description: "Contacts, companies and a sales pipeline." },
   orders: { title: "Orders", description: "Sales orders, picking and delivery." },
+  purchasing: {
+    title: "Purchasing",
+    description: "Suppliers, purchase requests, orders, receiving and returns.",
+  },
   pos: { title: "Point of sale", description: "A till for walk-in sales, shifts and refunds." },
   invoicing: { title: "Invoices", description: "Quotes, invoices and payments received." },
   bookings: { title: "Bookings", description: "Appointments for services, staff and rooms." },
@@ -55,6 +60,9 @@ const validTimeZone = (tz: string) => {
   }
 }
 
+export const QUOTE_POLICIES = ["never", "above", "always"] as const
+export type QuotePolicy = (typeof QUOTE_POLICIES)[number]
+
 export const featuresSchema = z.object({
   /** Defaults new modules start from. */
   business: z.object({
@@ -67,6 +75,25 @@ export const featuresSchema = z.object({
     enabled: z.boolean(),
     /** Let someone approve their own request when they're an eligible approver. */
     allowSelfApproval: z.boolean(),
+  }),
+  /** How buying works. */
+  purchasing: z.object({
+    /** Every purchase order must come from an approved purchase request. */
+    requireRequest: z.boolean(),
+    /** Ask suppliers for quotes before ordering: never, above an amount, or always. */
+    quotes: z.enum(QUOTE_POLICIES),
+    /** With "above": requests from this estimated amount (cents) need quotes. */
+    quotesAboveCents: z.number().int().min(0).max(1e13),
+    /** How many quotes are needed before one can be chosen. */
+    quotesMin: z.number().int().min(1).max(5),
+    /** Check goods at receiving: record accepted and rejected quantities. */
+    receivingQc: z.boolean(),
+    /** Accept deliveries in parts. Off: each line arrives in full, at once. */
+    partialReceipts: z.boolean(),
+    /** How much more than ordered may be accepted, in percent. */
+    overReceiptPercent: z.number().int().min(0).max(100),
+    /** Products falling to their reorder point are added to a draft purchase request. */
+    autoRequestOnLowStock: z.boolean(),
   }),
   /** What happens on its own when something happens elsewhere. */
   automation: z.object({
@@ -81,6 +108,16 @@ export const FEATURE_DEFAULTS: Features = {
   business: { currency: "USD", timeZone: "UTC" },
   modules: Object.fromEntries(MODULES.map((m) => [m, true])) as Record<ModuleKey, boolean>,
   approvals: { enabled: true, allowSelfApproval: false },
+  purchasing: {
+    requireRequest: false,
+    quotes: "never",
+    quotesAboveCents: 0,
+    quotesMin: 2,
+    receivingQc: false,
+    partialReceipts: true,
+    overReceiptPercent: 0,
+    autoRequestOnLowStock: true,
+  },
   automation: { wonDealCreatesOrder: true },
 }
 
@@ -127,6 +164,7 @@ export function parsePatch(patch: unknown): FeaturesPatch | null {
       business: featuresSchema.shape.business.partial().strict(),
       modules: modulesSchema.partial().strict(),
       approvals: featuresSchema.shape.approvals.partial().strict(),
+      purchasing: featuresSchema.shape.purchasing.partial().strict(),
       automation: featuresSchema.shape.automation.partial().strict(),
     })
     .partial()

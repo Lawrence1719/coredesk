@@ -1,10 +1,12 @@
 import { requirePermission } from "@templates/auth/guards"
 import { getProduct, InventoryError, productCategories } from "@templates/inventory"
+import { supplierOptions } from "@templates/purchasing"
 import { Card, PageHeader } from "@templates/ui/card"
 import type { Metadata } from "next"
 import { notFound, redirect } from "next/navigation"
 
 import { ProductForm } from "@/components/inventory"
+import { currentFeatures } from "@/lib/features"
 
 export const metadata: Metadata = { title: "Edit product" }
 
@@ -23,6 +25,9 @@ export default async function EditProductPage({ params }: PageProps<"/inventory/
     }),
     productCategories(ctx),
   ])
+  const suppliers = (await currentFeatures()).modules.purchasing
+    ? await supplierOptions(ctx.orgId)
+    : undefined
   return (
     <div className="mx-auto grid w-full max-w-2xl gap-6">
       <PageHeader title={`Edit ${p.name}`} />
@@ -30,7 +35,10 @@ export default async function EditProductPage({ params }: PageProps<"/inventory/
         <ProductForm
           id={p.id}
           categories={categories}
+          suppliers={suppliers}
           initial={{
+            replenishment: p.replenishment,
+            preferredSupplierId: p.preferredSupplierId ?? "",
             sku: p.sku,
             name: p.name,
             description: p.description ?? "",

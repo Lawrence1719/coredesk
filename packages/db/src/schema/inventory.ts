@@ -28,6 +28,8 @@ const timestamps = {
 }
 
 export const MOVEMENT_KINDS = ["receive", "issue", "transfer_out", "transfer_in", "count"] as const
+/** How a product is replenished: bought, made ahead into stock, or made when ordered. */
+export const REPLENISHMENT = ["buy", "make_to_stock", "make_to_order"] as const
 
 /** Something you stock. Quantities are thousandths so "2.5 kg" is exact. */
 export const product = pgTable(
@@ -49,6 +51,9 @@ export const product = pgTable(
     reorderPointMilli: bigint("reorder_point_milli", { mode: "number" }).notNull().default(0),
     /** Suggested amount to order. */
     reorderQtyMilli: bigint("reorder_qty_milli", { mode: "number" }).notNull().default(0),
+    replenishment: text("replenishment", { enum: REPLENISHMENT }).notNull().default("buy"),
+    /** Who to buy it from by default (a contact marked as a supplier). */
+    preferredSupplierId: uuid("preferred_supplier_id"),
     status: text("status", { enum: ["active", "archived"] })
       .notNull()
       .default("active"),

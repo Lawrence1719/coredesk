@@ -16,6 +16,7 @@ export {
   movementsCsv,
   PAGE_SIZE,
   productCategories,
+  receiveMany,
   receiveStock,
   reorderList,
   restockMany,

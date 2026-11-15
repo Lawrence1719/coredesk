@@ -40,6 +40,28 @@ export type EventMap = {
   "approval.requested": { requestId: string; docType: string; docId: string }
   "approval.decided": { requestId: string; docType: string; docId: string; approved: boolean }
   "expense.approved": { expenseId: string; amountCents: number; currency: string }
+  "purchase_request.approved": { requestId: string; totalCents: number; currency: string }
+  "purchase_order.approved": {
+    purchaseOrderId: string
+    supplierId: string
+    totalCents: number
+    currency: string
+  }
+  "purchase_order.sent": { purchaseOrderId: string; supplierId: string }
+  "goods.received": {
+    receiptId: string
+    purchaseOrderId: string
+    supplierId: string
+    acceptedCents: number
+    currency: string
+  }
+  "purchase.returned": {
+    returnId: string
+    purchaseOrderId: string
+    supplierId: string
+    totalCents: number
+    currency: string
+  }
 }
 
 export type EventType = keyof EventMap
@@ -57,6 +79,11 @@ export const EVENT_LABELS: Record<EventType, string> = {
   "approval.requested": "Approval requested",
   "approval.decided": "Approval decided",
   "expense.approved": "Expense approved",
+  "purchase_request.approved": "Purchase request approved",
+  "purchase_order.approved": "Purchase order approved",
+  "purchase_order.sent": "Purchase order sent",
+  "goods.received": "Goods received",
+  "purchase.returned": "Returned to supplier",
 }
 
 export const EVENT_TYPES = Object.keys(EVENT_LABELS) as EventType[]

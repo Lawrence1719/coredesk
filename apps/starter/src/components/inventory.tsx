@@ -7,6 +7,8 @@ import {
   type IssueInput,
   type ProductInput,
   REASON_LABELS,
+  REPLENISHMENT,
+  REPLENISHMENT_LABELS,
   type ReceiveInput,
   type TransferInput,
 } from "@templates/inventory/definitions"
@@ -65,10 +67,13 @@ export function ProductForm({
   id,
   initial,
   categories,
+  suppliers,
 }: {
   id: string | null
   initial: ProductFormValues
   categories: string[]
+  /** Contacts marked as suppliers; omit when purchasing is off. */
+  suppliers?: { id: string; name: string }[]
 }) {
   const router = useRouter()
   const { pending, submit, errors, formError } = useInventoryAction()
@@ -163,6 +168,33 @@ export function ProductForm({
         error={errors.reorderQty}
         hint="How much you usually order."
       />
+      <Choice
+        label="How it's replenished"
+        name="replenishment"
+        defaultValue={initial.replenishment || "buy"}
+        error={errors.replenishment}
+      >
+        {REPLENISHMENT.map((r) => (
+          <option key={r} value={r}>
+            {REPLENISHMENT_LABELS[r]}
+          </option>
+        ))}
+      </Choice>
+      {suppliers && (
+        <Choice
+          label="Usually bought from"
+          name="preferredSupplierId"
+          defaultValue={initial.preferredSupplierId}
+          error={errors.preferredSupplierId}
+        >
+          <option value="">No preferred supplier</option>
+          {suppliers.map((x) => (
+            <option key={x.id} value={x.id}>
+              {x.name}
+            </option>
+          ))}
+        </Choice>
+      )}
       <Labeled label="Description" error={errors.description} className="sm:col-span-2">
         {(fid, d) => (
           <textarea

@@ -31,8 +31,10 @@ import {
 } from "@/components/crm"
 import { formatDay, StageBadge, StatusBadge, Tags } from "@/components/crm-badges"
 import { DeleteFileButton, FileDropzone } from "@/components/files"
+import { SupplierRoleToggle } from "@/components/purchasing"
 import { timeAgo } from "@/components/time-ago"
 import { customer360 } from "@/lib/customer-360"
+import { currentFeatures } from "@/lib/features"
 
 export const metadata: Metadata = { title: "Customer" }
 
@@ -91,6 +93,7 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
     canBookings,
     canPos,
     canOrders,
+    canBuy,
   ] = await Promise.all([
     can({ customer: ["write"] }),
     can({ customer: ["delete"] }),
@@ -107,7 +110,9 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
     can({ booking: ["read"] }),
     can({ pos: ["read"] }),
     can({ order: ["read"] }),
+    can({ purchase: ["order"] }),
   ])
+  const purchasingOn = (await currentFeatures()).modules.purchasing
   const attachTo = { type: "customer", id: c.id }
   const [members, files, across] = await Promise.all([
     canWrite || canDealWrite ? crmMembers(ctx) : [],
@@ -136,6 +141,9 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
             <StatusBadge status={c.status} />
           </div>
           <Tags tags={c.tags} />
+          {canBuy && purchasingOn && (
+            <SupplierRoleToggle customerId={c.id} isSupplier={c.isSupplier} />
+          )}
         </div>
         <div className="flex gap-2">
           {canWrite && (

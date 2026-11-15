@@ -36,20 +36,25 @@ Event types and payloads are typed in `src/definitions.ts` (`EventMap`).
 
 ## Events today
 
-| Event                | From        |
-| -------------------- | ----------- |
-| `deal.won`           | CRM         |
-| `sale.completed`     | POS         |
-| `sale.refunded`      | POS         |
-| `invoice.paid`       | Invoicing   |
-| `stock.low`          | Inventory   |
-| `booking.completed`  | Bookings    |
-| `membership.joined`  | Memberships |
-| `membership.renewed` | Memberships |
-| `leave.approved`     | Staff & HR  |
-| `approval.requested` | Approvals   |
-| `approval.decided`   | Approvals   |
-| `expense.approved`   | Expenses    |
+| Event                       | From        |
+| --------------------------- | ----------- |
+| `deal.won`                  | CRM         |
+| `sale.completed`            | POS         |
+| `sale.refunded`             | POS         |
+| `invoice.paid`              | Invoicing   |
+| `stock.low`                 | Inventory   |
+| `booking.completed`         | Bookings    |
+| `membership.joined`         | Memberships |
+| `membership.renewed`        | Memberships |
+| `leave.approved`            | Staff & HR  |
+| `approval.requested`        | Approvals   |
+| `approval.decided`          | Approvals   |
+| `expense.approved`          | Expenses    |
+| `purchase_request.approved` | Purchasing  |
+| `purchase_order.approved`   | Purchasing  |
+| `purchase_order.sent`       | Purchasing  |
+| `goods.received`            | Purchasing  |
+| `purchase.returned`         | Purchasing  |
 
 ## Setup
 

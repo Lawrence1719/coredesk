@@ -7,6 +7,7 @@ import { dispatchPending, type Event, subscribe } from "@templates/events"
 import { settleExpense } from "@templates/expenses"
 import { getFeatures } from "@templates/features"
 import { OrderError, orderFromDeal } from "@templates/orders"
+import { requestLowStock, settleOrder, settleRequest } from "@templates/purchasing"
 import { and, asc, eq } from "drizzle-orm"
 import { after } from "next/server"
 
@@ -62,6 +63,21 @@ export function registerSubscribers() {
   })
   subscribe("approvals.notify-requester", "approval.decided", async (e) => {
     await notifyRequester(e.orgId, e.payload.requestId)
+  })
+
+  // Approvals → Purchasing: approved requests can be ordered; approved orders can be sent.
+  subscribe("purchasing.settle-request", "approval.decided", async (e) => {
+    if (e.payload.docType !== "purchase_requisition") return
+    await settleRequest(e.orgId, e.payload.docId, e.payload.approved, e.actorId)
+  })
+  subscribe("purchasing.settle-order", "approval.decided", async (e) => {
+    if (e.payload.docType !== "purchase_order") return
+    await settleOrder(e.orgId, e.payload.docId, e.payload.approved, e.actorId)
+  })
+
+  // Inventory → Purchasing: a product at its reorder point joins the automatic purchase request.
+  subscribe("purchasing.low-stock-request", "stock.low", async (e) => {
+    await requestLowStock(e.orgId, e.payload.productId)
   })
 
   // Approvals → Expenses: an approved expense is posted to the ledger.

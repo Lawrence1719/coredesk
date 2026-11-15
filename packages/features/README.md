@@ -7,6 +7,7 @@ What each business uses, and how. One settings document per organization, laid o
 - **Business:** default currency and time zone for new modules.
 - **Modules:** switch any module off. Its menu items disappear and its pages return 404; its data stays, and switching it back on brings everything back.
 - **Approvals:** on or off, and whether people may approve their own requests.
+- **Purchasing:** requests required, supplier quotes (never / above an amount / always), quality checks, partial deliveries, over-delivery tolerance, automatic low-stock requests.
 - **Automation:** what happens by itself, e.g. a won deal becoming a draft order.
 
 Owners and admins change them at **Settings → Features**.
