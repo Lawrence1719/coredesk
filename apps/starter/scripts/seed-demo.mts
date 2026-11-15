@@ -89,6 +89,10 @@ const {
   workOrder,
   workOrderCompletion,
   workOrderMaterial,
+  job,
+  jobCost,
+  jobSettings,
+  jobStageLog,
 } = await import("@templates/db/schema")
 const { and, eq, sql } = await import("drizzle-orm")
 const { computeTotals } = await import("@templates/invoicing/definitions")
@@ -2268,6 +2272,175 @@ if (coldBrew && houseBeans && cup12 && lid12 && warehouse) {
   }
 }
 
+// ---------- Jobs ----------
+// Custom work for business customers: fit-outs and machine servicing.
+const jobCustomers = await db
+  .select({ id: customer.id, name: customer.name })
+  .from(customer)
+  .where(
+    and(eq(customer.orgId, org.id), eq(customer.kind, "company"), eq(customer.isCustomer, true)),
+  )
+  .limit(3)
+const stages = ["Design", "Materials", "Fabrication", "Finishing", "Delivery"]
+let jobCount = 0
+const seedJob = async (o: {
+  customer: { id: string; name: string } | undefined
+  title: string
+  specs: string
+  status: "draft" | "in_progress" | "completed"
+  done: number
+  pricing: "fixed" | "cost_plus"
+  price: number
+  estMaterials: number
+  estHours: number
+  ago: number
+  costs: {
+    kind: "labour" | "other"
+    description: string
+    minutes?: number
+    amount: number
+    by: number
+    ago: number
+  }[]
+  signedOff?: string
+}) => {
+  if (!o.customer) return
+  const labour = o.costs.filter((c) => c.kind === "labour")
+  const [j] = await db
+    .insert(job)
+    .values({
+      orgId: org.id,
+      number: `JB-${String(++jobCount).padStart(4, "0")}`,
+      customerId: o.customer.id,
+      title: o.title,
+      specs: o.specs,
+      status: o.status === "completed" ? "in_progress" : o.status,
+      stages,
+      stagesDone: o.done,
+      pricing: o.pricing,
+      quotedPriceCents: o.price,
+      markupPercent: 30,
+      currency: "USD",
+      estMaterialsCents: o.estMaterials,
+      estLabourMinutes: o.estHours * 60,
+      labourRateCents: 1800,
+      labourMinutes: labour.reduce((n, c) => n + (c.minutes ?? 0), 0),
+      labourCostCents: labour.reduce((n, c) => n + c.amount, 0),
+      otherCostCents: o.costs.filter((c) => c.kind === "other").reduce((n, c) => n + c.amount, 0),
+      dueOn: addDay(todayIn(TZ), -o.ago + 21),
+      locationId: warehouse?.id ?? null,
+      assignedTo: people[5]?.id ?? null,
+      startedAt: o.status === "draft" ? null : daysAgo(o.ago),
+      createdBy: owner.id,
+      createdAt: daysAgo(o.ago + 2),
+    })
+    .returning()
+  if (!j) return
+  for (let i = 0; i < o.done; i++)
+    await db.insert(jobStageLog).values({
+      orgId: org.id,
+      jobId: j.id,
+      stageIndex: i,
+      stage: stages[i] ?? "Stage",
+      doneBy: people[5]?.id ?? owner.id,
+      doneAt: daysAgo(Math.max(o.ago - (i + 1) * 3, 0)),
+    })
+  for (const c of o.costs)
+    await db.insert(jobCost).values({
+      orgId: org.id,
+      jobId: j.id,
+      kind: c.kind,
+      description: c.description,
+      minutes: c.minutes ?? null,
+      workerId: c.kind === "labour" ? (people[c.by]?.id ?? null) : null,
+      unitCostCents: c.kind === "labour" ? 1800 : 0,
+      amountCents: c.amount,
+      incurredOn: addDay(todayIn(TZ), -c.ago),
+      createdBy: people[c.by]?.id ?? owner.id,
+      createdAt: daysAgo(c.ago),
+    })
+  if (o.status === "completed")
+    await db
+      .update(job)
+      .set({
+        status: "completed",
+        completedAt: daysAgo(1),
+        signedOffBy: o.signedOff ?? null,
+        signedOffAt: o.signedOff ? daysAgo(1) : null,
+      })
+      .where(eq(job.id, j.id))
+}
+await seedJob({
+  customer: jobCustomers[0],
+  title: "Coffee bar counter fit-out",
+  specs: "Walnut-top counter, 3.2 m, with a built-in knock box and cup shelf.",
+  status: "completed",
+  done: 5,
+  pricing: "fixed",
+  price: 480_000,
+  estMaterials: 140_000,
+  estHours: 60,
+  ago: 24,
+  costs: [
+    {
+      kind: "labour",
+      description: "Design and measuring",
+      minutes: 240,
+      amount: 7200,
+      by: 5,
+      ago: 23,
+    },
+    { kind: "other", description: "Walnut slab and hardware", amount: 152_000, by: 5, ago: 20 },
+    {
+      kind: "labour",
+      description: "Building the counter",
+      minutes: 2700,
+      amount: 81_000,
+      by: 6,
+      ago: 15,
+    },
+    { kind: "labour", description: "Installation", minutes: 480, amount: 14_400, by: 5, ago: 3 },
+  ],
+  signedOff: jobCustomers[0]?.name ?? "Customer",
+})
+await seedJob({
+  customer: jobCustomers[1],
+  title: "Espresso machine overhaul",
+  specs: "Two-group machine: descale, new gaskets and group heads, pressure test.",
+  status: "in_progress",
+  done: 2,
+  pricing: "cost_plus",
+  price: 0,
+  estMaterials: 30_000,
+  estHours: 8,
+  ago: 6,
+  costs: [
+    {
+      kind: "labour",
+      description: "Strip down and descale",
+      minutes: 210,
+      amount: 6300,
+      by: 6,
+      ago: 4,
+    },
+    { kind: "other", description: "Gasket and group head kit", amount: 21_500, by: 6, ago: 3 },
+  ],
+})
+await seedJob({
+  customer: jobCustomers[2],
+  title: "Pop-up coffee kiosk",
+  specs: "Folding kiosk for weekend markets, 2 × 1.2 m, branded panels.",
+  status: "draft",
+  done: 0,
+  pricing: "fixed",
+  price: 320_000,
+  estMaterials: 110_000,
+  estHours: 40,
+  ago: 0,
+  costs: [],
+})
+await db.insert(jobSettings).values({ orgId: org.id, nextNumber: jobCount + 1 })
+
 // ---------- Money ledger ----------
 // The seed writes records directly, so post their money the way the modules
 // would have: till sales and refunds, invoice payments, desk-paid club
@@ -2304,7 +2477,7 @@ await db.execute(sql`
     from expense where org_id = ${org.id} and status = 'approved'`)
 
 console.info(
-  `Seeded "${org.name}" with ${people.length} members, ${rows.length} activity entries, ${crmCount} customers, ${taskCount} tasks, ${docs.length} invoices and quotes, ${productCount} products, ${orderSeed.length} orders, ${bookingCount} bookings, ${posSales} till sales over ${posShifts} shifts, ${staffIds.length} employees with ${entries} time entries, ${leaves} leave requests, ${memberCount} memberships with ${visitCount} visits, ${expenseCount} expenses with approval rules, ${poNo} purchase orders from ${supplierSeed.length} suppliers, ${billNo} supplier bills, and ${woCount} work orders.`,
+  `Seeded "${org.name}" with ${people.length} members, ${rows.length} activity entries, ${crmCount} customers, ${taskCount} tasks, ${docs.length} invoices and quotes, ${productCount} products, ${orderSeed.length} orders, ${bookingCount} bookings, ${posSales} till sales over ${posShifts} shifts, ${staffIds.length} employees with ${entries} time entries, ${leaves} leave requests, ${memberCount} memberships with ${visitCount} visits, ${expenseCount} expenses with approval rules, ${poNo} purchase orders from ${supplierSeed.length} suppliers, ${billNo} supplier bills, ${woCount} work orders, and ${jobCount} jobs.`,
 )
 console.info(`Switch to it from the organization menu as ${ownerEmail}.`)
 process.exit(0)

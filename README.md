@@ -42,6 +42,7 @@ packages/expenses  Money spent, through approvals, posted as money out
 packages/purchasing  Suppliers, requests, quotes, purchase orders, receiving, returns
 packages/payables  Supplier bills, matching, payments, credits, aging
 packages/production  Recipes, work orders, material planning, costing
+packages/jobs     Custom jobs: stages, job costing, sign-off, billing
 ```
 
 ## Quickstart
@@ -63,7 +64,7 @@ docker compose up -d
 pnpm test
 ```
 
-376 integration tests run against a throwaway Postgres database and the real auth handler — no mocked database. They cover sign-in and rate limiting, cross-site request protection, tenant isolation, every role's permissions, the audit log (correct actor, tamper resistance, org scoping, CSV safety), dashboard metrics (day bucketing, period comparison, org scoping), notifications (right recipients, preferences, inbox isolation, email escaping), files (type detection, name sanitizing, org isolation, delete rights), forms (validation, spam protection, members-only access, org isolation), the CRM (search, pipeline moves, money parsing, owner checks, database-level tenant links), tasks (repeat rules, due buckets, delete rights, comment notifications), invoicing (exact money math, gap-free numbering under concurrency, no overpayment, database-locked sent invoices), inventory (no overselling under concurrency, deadlock-free transfers, append-only stock ledger), orders (all-or-nothing fulfillment from stock, locked finished orders, append-only history), bookings (no double booking under concurrency, daylight-saving-safe slots, bot and rate limits), the point of sale (no double charges on retries, no overselling, refunds never exceed the sale, drawer math, locked sales and closed shifts), staff & HR (private fields hidden, no overlapping time or leave, balances that can't be overdrawn under concurrency, no self-approval), memberships (visit limits and double scans under concurrency, one renewal per period, replaced cards stop working, scheduled jobs that are safe to repeat), and the foundations (events only when their change commits, one run per subscriber under racing dispatchers, retries with backoff, multi-step approvals with one decision per step and no self-approval, features that survive bad data), and purchasing (approval and quote rules, one order per request line, racing deliveries that can't over-receive, one receipt per key, quality checks, returns that can't exceed what arrived), and payables (two- and three-way matching, holds, duplicate invoice numbers refused, racing payments that can't overpay, ledger corrections, one credit per return), and production (recipe loops refused, cost rollup by costing level, backflush and manual materials, racing output that can't over-produce, all-or-nothing material use, planning that counts stock, orders and work in progress). CI runs lint, typecheck, tests and build on every push.
+381 integration tests run against a throwaway Postgres database and the real auth handler — no mocked database. They cover sign-in and rate limiting, cross-site request protection, tenant isolation, every role's permissions, the audit log (correct actor, tamper resistance, org scoping, CSV safety), dashboard metrics (day bucketing, period comparison, org scoping), notifications (right recipients, preferences, inbox isolation, email escaping), files (type detection, name sanitizing, org isolation, delete rights), forms (validation, spam protection, members-only access, org isolation), the CRM (search, pipeline moves, money parsing, owner checks, database-level tenant links), tasks (repeat rules, due buckets, delete rights, comment notifications), invoicing (exact money math, gap-free numbering under concurrency, no overpayment, database-locked sent invoices), inventory (no overselling under concurrency, deadlock-free transfers, append-only stock ledger), orders (all-or-nothing fulfillment from stock, locked finished orders, append-only history), bookings (no double booking under concurrency, daylight-saving-safe slots, bot and rate limits), the point of sale (no double charges on retries, no overselling, refunds never exceed the sale, drawer math, locked sales and closed shifts), staff & HR (private fields hidden, no overlapping time or leave, balances that can't be overdrawn under concurrency, no self-approval), memberships (visit limits and double scans under concurrency, one renewal per period, replaced cards stop working, scheduled jobs that are safe to repeat), and the foundations (events only when their change commits, one run per subscriber under racing dispatchers, retries with backoff, multi-step approvals with one decision per step and no self-approval, features that survive bad data), and purchasing (approval and quote rules, one order per request line, racing deliveries that can't over-receive, one receipt per key, quality checks, returns that can't exceed what arrived), and payables (two- and three-way matching, holds, duplicate invoice numbers refused, racing payments that can't overpay, ledger corrections, one credit per return), and production (recipe loops refused, cost rollup by costing level, backflush and manual materials, racing output that can't over-produce, all-or-nothing material use, planning that counts stock, orders and work in progress), and jobs (stages in order, sign-off, fixed and cost-plus billing less deposits, one job per quote, finished jobs locked). CI runs lint, typecheck, tests and build on every push.
 
 ## Modules
 
@@ -83,20 +84,21 @@ All seven core modules are done; business modules are shipping now. Everything i
 
 ### Business
 
-| Module                                     | What it gives you                                                                                    | Status  |
-| ------------------------------------------ | ---------------------------------------------------------------------------------------------------- | ------- |
-| [CRM](packages/crm)                        | Customers, contacts, deals pipeline, activity timeline, CSV export                                   | ✅ v0.1 |
-| [Tasks & projects](packages/tasks)         | Assignments, checklists, due dates, repeating work, project boards                                   | ✅ v0.1 |
-| [Invoicing & payments](packages/invoicing) | Quotes, invoices, payments, customer links, reminders                                                | ✅ v0.1 |
-| [Inventory](packages/inventory)            | Products, locations, stock ledger, transfers, counts, low-stock alerts                               | ✅ v0.1 |
-| [Orders & sales](packages/orders)          | Order workflow: confirm, fulfill from stock, invoice, full history                                   | ✅ v0.1 |
-| [Purchasing](packages/purchasing)          | Suppliers, price lists, requests, approvals, quotes, purchase orders, receiving with QC, returns     | ✅ v0.1 |
-| [Bills to pay](packages/payables)          | Supplier bills with two- or three-way matching, holds, approval, payments, credits, aging            | ✅ v0.1 |
-| [Production](packages/production)          | Recipes with versions and cost rollup, work orders, backflush or manual materials, costing, planning | ✅ v0.1 |
-| [Scheduling & bookings](packages/bookings) | Services, hours, time off, slots, public booking page, no double booking                             | ✅ v0.1 |
-| [Point of sale](packages/pos)              | Till, barcode scan, split payments, receipts, refunds, cash drawer, shifts                           | ✅ v0.1 |
-| [Staff & HR](packages/hr)                  | Employee records, time clock, timesheets, leave with approvals                                       | ✅ v0.1 |
-| [Memberships](packages/memberships)        | Plans, renewals, pause, check-in desk, member cards, reminders                                       | ✅ v0.1 |
+| Module                                     | What it gives you                                                                                             | Status  |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------- | ------- |
+| [CRM](packages/crm)                        | Customers, contacts, deals pipeline, activity timeline, CSV export                                            | ✅ v0.1 |
+| [Tasks & projects](packages/tasks)         | Assignments, checklists, due dates, repeating work, project boards                                            | ✅ v0.1 |
+| [Invoicing & payments](packages/invoicing) | Quotes, invoices, payments, customer links, reminders                                                         | ✅ v0.1 |
+| [Inventory](packages/inventory)            | Products, locations, stock ledger, transfers, counts, low-stock alerts                                        | ✅ v0.1 |
+| [Orders & sales](packages/orders)          | Order workflow: confirm, fulfill from stock, invoice, full history                                            | ✅ v0.1 |
+| [Purchasing](packages/purchasing)          | Suppliers, price lists, requests, approvals, quotes, purchase orders, receiving with QC, returns              | ✅ v0.1 |
+| [Bills to pay](packages/payables)          | Supplier bills with two- or three-way matching, holds, approval, payments, credits, aging                     | ✅ v0.1 |
+| [Production](packages/production)          | Recipes with versions and cost rollup, work orders, backflush or manual materials, costing, planning          | ✅ v0.1 |
+| [Jobs](packages/jobs)                      | Custom jobs from quotes: stages, time and materials, sign-off, estimate vs actual, deposit and final invoices | ✅ v0.1 |
+| [Scheduling & bookings](packages/bookings) | Services, hours, time off, slots, public booking page, no double booking                                      | ✅ v0.1 |
+| [Point of sale](packages/pos)              | Till, barcode scan, split payments, receipts, refunds, cash drawer, shifts                                    | ✅ v0.1 |
+| [Staff & HR](packages/hr)                  | Employee records, time clock, timesheets, leave with approvals                                                | ✅ v0.1 |
+| [Memberships](packages/memberships)        | Plans, renewals, pause, check-in desk, member cards, reminders                                                | ✅ v0.1 |
 
 ### Foundations
 
@@ -143,6 +145,9 @@ without depending on it. Covered by `tests/integration/connections.test.ts` and
 | A customer order with made-to-order products is confirmed | A draft work order per line, once                                                              | Orders → Production         |
 | Work orders are short of bought materials                 | One click (or release) sends Purchasing a request                                              | Production → Purchasing     |
 | Output is reported                                        | Materials leave stock, the product goes in at its real cost                                    | Production → Inventory      |
+| A quote is accepted                                       | It can become a job at the quoted price, once                                                  | Invoicing → Jobs            |
+| A job starts with a deposit / is completed                | A deposit invoice, then the final invoice less the deposit                                     | Jobs → Invoicing            |
+| Materials are used on a job                               | They leave stock at their cost, counted against the job's estimate                             | Jobs → Inventory            |
 
 The dashboard shows money in and out from every source, with the net, and each customer's page shows
 what they've done across the business: money paid, membership, bookings, till

@@ -64,6 +64,14 @@ export type EventMap = {
     unitCostCents: number
     finished: boolean
   }
+  "job.started": { jobId: string; customerId: string; priceCents: number; currency: string }
+  "job.completed": {
+    jobId: string
+    customerId: string
+    priceCents: number
+    costCents: number
+    currency: string
+  }
   "bill.approved": {
     billId: string
     supplierId: string
@@ -117,6 +125,8 @@ export const EVENT_LABELS: Record<EventType, string> = {
   "order.confirmed": "Order confirmed",
   "work_order.released": "Work order released",
   "work_order.completed": "Output reported",
+  "job.started": "Job started",
+  "job.completed": "Job completed",
   "bill.approved": "Bill approved",
   "bill.paid": "Bill paid",
   "supplier.paid": "Supplier paid",

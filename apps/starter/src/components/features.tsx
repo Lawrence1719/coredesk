@@ -101,6 +101,17 @@ export function FeaturesForm({
             workOrdersFromSalesOrders: on("production.mto"),
             requestShortagesOnRelease: on("production.request"),
           },
+          jobs: {
+            stages: String(f.get("jobs.stages") ?? "")
+              .split("\n")
+              .map((x) => x.trim())
+              .filter(Boolean),
+            requireSignOff: on("jobs.signOff"),
+            pricing: String(f.get("jobs.pricing") ?? "fixed") as Features["jobs"]["pricing"],
+            markupPercent: Number(f.get("jobs.markup") || 0),
+            depositPercent: Number(f.get("jobs.deposit") || 0),
+            labourRateCents: Math.round(Number(f.get("jobs.rate") || 0) * 100),
+          },
           automation: { wonDealCreatesOrder: on("automation.dealOrder") },
         }
         start(async () => {
@@ -372,6 +383,64 @@ export function FeaturesForm({
             title="Ask for short materials on release"
             description="Releasing a work order sends Purchasing a request for what's short."
           />
+        </div>
+      </section>
+
+      <section className="grid gap-3">
+        <div>
+          <h2 className="font-semibold">Jobs</h2>
+          <p className="text-sm text-muted-foreground">
+            Custom work for customers. Used when the Jobs module is on; each job keeps the settings
+            it started with.
+          </p>
+        </div>
+        <div className="grid gap-3 lg:grid-cols-[16rem_1fr]">
+          <label className="grid gap-1.5 text-sm">
+            <span className="font-medium">Stages, one per line</span>
+            <textarea
+              name="jobs.stages"
+              rows={6}
+              defaultValue={initial.jobs.stages.join("\n")}
+              className="rounded-md border bg-transparent px-3 py-2 text-sm"
+            />
+          </label>
+          <div className="grid content-start gap-3">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <Choice label="New jobs bill" name="jobs.pricing" defaultValue={initial.jobs.pricing}>
+                <option value="fixed">A fixed price</option>
+                <option value="cost_plus">Cost plus markup</option>
+              </Choice>
+              <Input
+                label="Markup (%)"
+                name="jobs.markup"
+                type="number"
+                min={0}
+                max={1000}
+                defaultValue={initial.jobs.markupPercent}
+              />
+              <Input
+                label="Deposit (%)"
+                name="jobs.deposit"
+                type="number"
+                min={0}
+                max={100}
+                defaultValue={initial.jobs.depositPercent}
+                hint="Of a fixed price, on start"
+              />
+              <Input
+                label="Labour per hour"
+                name="jobs.rate"
+                inputMode="decimal"
+                defaultValue={(initial.jobs.labourRateCents / 100).toFixed(2)}
+              />
+            </div>
+            <Toggle
+              name="jobs.signOff"
+              defaultChecked={initial.jobs.requireSignOff}
+              title="Customer signs off before a job is completed"
+              description="After the last stage, the job waits for the customer's sign-off."
+            />
+          </div>
         </div>
       </section>
 

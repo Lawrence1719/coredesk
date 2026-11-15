@@ -15,6 +15,7 @@ export const MODULES = [
   "purchasing",
   "payables",
   "production",
+  "jobs",
   "pos",
   "invoicing",
   "bookings",
@@ -35,6 +36,10 @@ export const MODULE_LABELS: Record<ModuleKey, { title: string; description: stri
   payables: {
     title: "Bills to pay",
     description: "Supplier bills checked against orders, payments and credits.",
+  },
+  jobs: {
+    title: "Jobs",
+    description: "Custom work to a customer's spec: stages, materials, labour, sign-off, billing.",
   },
   production: {
     title: "Production",
@@ -144,6 +149,20 @@ export const featuresSchema = z.object({
     /** Releasing a work order asks Purchasing for the materials that are short. */
     requestShortagesOnRelease: z.boolean(),
   }),
+  /** How custom jobs work. */
+  jobs: z.object({
+    /** The stages every new job moves through, in order. */
+    stages: z.array(z.string().trim().min(1).max(40)).min(1).max(12),
+    /** The customer signs off the finished work before the job can be completed. */
+    requireSignOff: z.boolean(),
+    /** Bill the quoted price, or what it really cost plus a markup. */
+    pricing: z.enum(["fixed", "cost_plus"]),
+    markupPercent: z.number().int().min(0).max(1000),
+    /** Invoice this share of a fixed price up front when the job starts (0 for none). */
+    depositPercent: z.number().int().min(0).max(100),
+    /** Per hour, in cents, for labour logged without its own rate. */
+    labourRateCents: z.number().int().min(0).max(1e9),
+  }),
   /** What happens on its own when something happens elsewhere. */
   automation: z.object({
     /** A won deal becomes a draft sales order. */
@@ -183,6 +202,14 @@ export const FEATURE_DEFAULTS: Features = {
     autoWorkOrderOnLowStock: true,
     workOrdersFromSalesOrders: true,
     requestShortagesOnRelease: false,
+  },
+  jobs: {
+    stages: ["Design", "Materials", "Fabrication", "Finishing", "Delivery"],
+    requireSignOff: false,
+    pricing: "fixed",
+    markupPercent: 25,
+    depositPercent: 0,
+    labourRateCents: 1500,
   },
   automation: { wonDealCreatesOrder: true },
 }
@@ -233,6 +260,7 @@ export function parsePatch(patch: unknown): FeaturesPatch | null {
       purchasing: featuresSchema.shape.purchasing.partial().strict(),
       payables: featuresSchema.shape.payables.partial().strict(),
       production: featuresSchema.shape.production.partial().strict(),
+      jobs: featuresSchema.shape.jobs.partial().strict(),
       automation: featuresSchema.shape.automation.partial().strict(),
     })
     .partial()

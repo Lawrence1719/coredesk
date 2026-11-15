@@ -232,6 +232,20 @@
       "when": 1794741628453,
       "tag": "0032_production_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1794742936535,
+      "tag": "0033_jobs",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1794742937018,
+      "tag": "0034_jobs_rules",
+      "breakpoints": true
     }
   ]
 }

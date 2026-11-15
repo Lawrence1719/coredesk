@@ -10,6 +10,7 @@ What each business uses, and how. One settings document per organization, laid o
 - **Purchasing:** requests required, supplier quotes (never / above an amount / always), quality checks, partial deliveries, over-delivery tolerance, automatic low-stock requests.
 - **Bills to pay:** two- or three-way matching (or none), hold or refuse mismatches, price and quantity leeway, default payment terms.
 - **Production:** backflush or manual materials, costing level and overhead, product cost updates, over-production, make ahead, make to order, ask for short materials on release.
+- **Jobs:** your own stages, fixed or cost-plus billing, markup, deposit, labour rate, customer sign-off.
 - **Automation:** what happens by itself, e.g. a won deal becoming a draft order.
 
 Owners and admins change them at **Settings → Features**.

@@ -24,6 +24,8 @@ import {
   InvoiceEditor,
   PaymentForm,
 } from "@/components/invoicing"
+import { JobFromQuote } from "@/components/jobs"
+import { currentFeatures } from "@/lib/features"
 
 export const metadata: Metadata = { title: "Invoice" }
 
@@ -48,6 +50,11 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
   const isDraft = inv.status === "draft"
   const balance = inv.totalCents - inv.amountPaidCents
   const kindLabel = inv.kind === "quote" ? "Quote" : "Invoice"
+  const canMakeJob =
+    inv.kind === "quote" &&
+    ["sent", "accepted"].includes(inv.status) &&
+    (await currentFeatures()).modules.jobs &&
+    (await can({ job: ["write"] }))
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
@@ -72,6 +79,7 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
             </Link>
           )}
         </div>
+        {canMakeJob && <JobFromQuote quoteId={inv.id} />}
         <DocumentActions
           id={inv.id}
           kind={inv.kind}
