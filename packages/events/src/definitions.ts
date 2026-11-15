@@ -55,6 +55,27 @@ export type EventMap = {
     acceptedCents: number
     currency: string
   }
+  "bill.approved": {
+    billId: string
+    supplierId: string
+    totalCents: number
+    currency: string
+    dueDate: string
+  }
+  "bill.paid": { billId: string; supplierId: string; totalCents: number; currency: string }
+  "supplier.paid": {
+    paymentId: string
+    billId: string
+    supplierId: string
+    amountCents: number
+    currency: string
+  }
+  "supplier.credited": {
+    creditId: string
+    supplierId: string
+    amountCents: number
+    currency: string
+  }
   "purchase.returned": {
     returnId: string
     purchaseOrderId: string
@@ -84,6 +105,10 @@ export const EVENT_LABELS: Record<EventType, string> = {
   "purchase_order.sent": "Purchase order sent",
   "goods.received": "Goods received",
   "purchase.returned": "Returned to supplier",
+  "bill.approved": "Bill approved",
+  "bill.paid": "Bill paid",
+  "supplier.paid": "Supplier paid",
+  "supplier.credited": "Supplier credit",
 }
 
 export const EVENT_TYPES = Object.keys(EVENT_LABELS) as EventType[]

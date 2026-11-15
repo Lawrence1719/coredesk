@@ -13,6 +13,7 @@ export const MODULES = [
   "crm",
   "orders",
   "purchasing",
+  "payables",
   "pos",
   "invoicing",
   "bookings",
@@ -30,6 +31,10 @@ export type ModuleKey = (typeof MODULES)[number]
 export const MODULE_LABELS: Record<ModuleKey, { title: string; description: string }> = {
   crm: { title: "Customers and deals", description: "Contacts, companies and a sales pipeline." },
   orders: { title: "Orders", description: "Sales orders, picking and delivery." },
+  payables: {
+    title: "Bills to pay",
+    description: "Supplier bills checked against orders, payments and credits.",
+  },
   purchasing: {
     title: "Purchasing",
     description: "Suppliers, purchase requests, orders, receiving and returns.",
@@ -61,6 +66,8 @@ const validTimeZone = (tz: string) => {
 }
 
 export const QUOTE_POLICIES = ["never", "above", "always"] as const
+export const MATCH_MODES = ["none", "two_way", "three_way"] as const
+export type MatchMode = (typeof MATCH_MODES)[number]
 export type QuotePolicy = (typeof QUOTE_POLICIES)[number]
 
 export const featuresSchema = z.object({
@@ -95,6 +102,22 @@ export const featuresSchema = z.object({
     /** Products falling to their reorder point are added to a draft purchase request. */
     autoRequestOnLowStock: z.boolean(),
   }),
+  /** How supplier bills are checked and paid. */
+  payables: z.object({
+    /**
+     * Check bills against the purchase order: none, two-way (ordered
+     * quantity and price) or three-way (also what actually arrived).
+     */
+    matching: z.enum(MATCH_MODES),
+    /** How far a billed price may be from the order's, in percent. */
+    priceTolerancePercent: z.number().int().min(0).max(100),
+    /** How far a billed quantity may exceed what's billable, in percent. */
+    qtyTolerancePercent: z.number().int().min(0).max(100),
+    /** When a bill doesn't match: hold it for someone to release, or refuse it. */
+    onMismatch: z.enum(["hold", "block"]),
+    /** Days to pay when the supplier has no terms. */
+    defaultTermsDays: z.number().int().min(0).max(365),
+  }),
   /** What happens on its own when something happens elsewhere. */
   automation: z.object({
     /** A won deal becomes a draft sales order. */
@@ -117,6 +140,13 @@ export const FEATURE_DEFAULTS: Features = {
     partialReceipts: true,
     overReceiptPercent: 0,
     autoRequestOnLowStock: true,
+  },
+  payables: {
+    matching: "three_way",
+    priceTolerancePercent: 0,
+    qtyTolerancePercent: 0,
+    onMismatch: "hold",
+    defaultTermsDays: 30,
   },
   automation: { wonDealCreatesOrder: true },
 }
@@ -165,6 +195,7 @@ export function parsePatch(patch: unknown): FeaturesPatch | null {
       modules: modulesSchema.partial().strict(),
       approvals: featuresSchema.shape.approvals.partial().strict(),
       purchasing: featuresSchema.shape.purchasing.partial().strict(),
+      payables: featuresSchema.shape.payables.partial().strict(),
       automation: featuresSchema.shape.automation.partial().strict(),
     })
     .partial()

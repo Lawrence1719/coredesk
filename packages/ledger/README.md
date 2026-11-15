@@ -1,6 +1,6 @@
 # Money ledger
 
-One append-only record of money in and out, from every module. In: sales and refunds at the till, invoice payments (and removed payments), finished bookings paid at the visit, and club periods paid at the desk. Out: approved expenses, and purchases and payroll as those modules arrive.
+One append-only record of money in and out, from every module. In: sales and refunds at the till, invoice payments (and removed payments), finished bookings paid at the visit, and club periods paid at the desk. Out: approved expenses and supplier payments (payroll as that module arrives).
 
 ## How it works
 

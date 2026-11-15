@@ -76,6 +76,17 @@ export function FeaturesForm({
             overReceiptPercent: Number(f.get("purchasing.over") || 0),
             autoRequestOnLowStock: on("purchasing.auto"),
           },
+          payables: {
+            matching: String(
+              f.get("payables.matching") ?? "three_way",
+            ) as Features["payables"]["matching"],
+            priceTolerancePercent: Number(f.get("payables.priceTol") || 0),
+            qtyTolerancePercent: Number(f.get("payables.qtyTol") || 0),
+            onMismatch: String(
+              f.get("payables.onMismatch") ?? "hold",
+            ) as Features["payables"]["onMismatch"],
+            defaultTermsDays: Number(f.get("payables.terms") || 30),
+          },
           automation: { wonDealCreatesOrder: on("automation.dealOrder") },
         }
         start(async () => {
@@ -221,6 +232,60 @@ export function FeaturesForm({
             min={0}
             max={100}
             defaultValue={initial.purchasing.overReceiptPercent}
+          />
+        </div>
+      </section>
+
+      <section className="grid gap-3">
+        <div>
+          <h2 className="font-semibold">Bills to pay</h2>
+          <p className="text-sm text-muted-foreground">
+            How supplier bills are checked against purchase orders before they can be paid.
+          </p>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          <Choice
+            label="Check bills"
+            name="payables.matching"
+            defaultValue={initial.payables.matching}
+            className="lg:col-span-2"
+          >
+            <option value="three_way">Against the order and what arrived (three-way)</option>
+            <option value="two_way">Against the order (two-way)</option>
+            <option value="none">Don&apos;t check</option>
+          </Choice>
+          <Choice
+            label="When it doesn't match"
+            name="payables.onMismatch"
+            defaultValue={initial.payables.onMismatch}
+          >
+            <option value="hold">Hold it for someone to release</option>
+            <option value="block">Refuse it</option>
+          </Choice>
+          <Input
+            label="Price leeway (%)"
+            name="payables.priceTol"
+            type="number"
+            min={0}
+            max={100}
+            defaultValue={initial.payables.priceTolerancePercent}
+          />
+          <Input
+            label="Quantity leeway (%)"
+            name="payables.qtyTol"
+            type="number"
+            min={0}
+            max={100}
+            defaultValue={initial.payables.qtyTolerancePercent}
+          />
+          <Input
+            label="Pay within (days)"
+            name="payables.terms"
+            type="number"
+            min={0}
+            max={365}
+            defaultValue={initial.payables.defaultTermsDays}
+            hint="When a supplier has no terms"
           />
         </div>
       </section>

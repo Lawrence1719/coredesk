@@ -1,4 +1,5 @@
 import { can, requirePermission } from "@templates/auth/guards"
+import { listBills } from "@templates/payables"
 import {
   formatMoney,
   formatQuantity,
@@ -12,6 +13,7 @@ import Link from "next/link"
 import { notFound, redirect } from "next/navigation"
 
 import { ApprovalTrail } from "@/components/approvals"
+import { BillStatusBadge } from "@/components/payables"
 import {
   OrderStatus,
   PurchaseOrderActions,
@@ -37,6 +39,9 @@ export default async function PurchaseOrderPage({ params }: PageProps<"/purchasi
     purchasingOptions(orgId),
     currentFeatures(),
   ])
+  const showBills = f.modules.payables && (await can({ payable: ["read"] }))
+  const canBill = showBills && (await can({ payable: ["write"] }))
+  const bills = showBills ? await listBills(orgId, { purchaseOrderId: po.id }) : []
   const hasArrivals = po.lines.some((l) => l.acceptedMilli + l.rejectedMilli > 0)
   const unit = new Map(po.lines.map((l) => [l.id, l]))
 
@@ -213,6 +218,38 @@ export default async function PurchaseOrderPage({ params }: PageProps<"/purchasi
               </li>
             ))}
           </ul>
+        </Card>
+      )}
+      {showBills && !["draft", "pending_approval", "cancelled"].includes(po.status) && (
+        <Card className="grid gap-3 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-semibold">Supplier bills</h2>
+            {canBill && (
+              <Link
+                href={`/payables/bills/new?po=${po.id}`}
+                className="inline-flex h-9 items-center rounded-md border px-3 text-sm font-medium hover:bg-accent"
+              >
+                Enter their bill
+              </Link>
+            )}
+          </div>
+          {bills.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No bills yet.</p>
+          ) : (
+            <ul className="divide-y text-sm">
+              {bills.map(({ b }) => (
+                <li key={b.id} className="flex items-center justify-between gap-2 py-2">
+                  <Link href={`/payables/bills/${b.id}`} className="hover:underline">
+                    <span className="font-medium">{b.number}</span> · {b.supplierRef}
+                  </Link>
+                  <span className="flex items-center gap-3">
+                    <span className="tabular-nums">{formatMoney(b.totalCents, b.currency)}</span>
+                    <BillStatusBadge status={b.status} />
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
         </Card>
       )}
     </>

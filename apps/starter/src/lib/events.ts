@@ -7,6 +7,7 @@ import { dispatchPending, type Event, subscribe } from "@templates/events"
 import { settleExpense } from "@templates/expenses"
 import { getFeatures } from "@templates/features"
 import { OrderError, orderFromDeal } from "@templates/orders"
+import { settleBill } from "@templates/payables"
 import { requestLowStock, settleOrder, settleRequest } from "@templates/purchasing"
 import { and, asc, eq } from "drizzle-orm"
 import { after } from "next/server"
@@ -73,6 +74,12 @@ export function registerSubscribers() {
   subscribe("purchasing.settle-order", "approval.decided", async (e) => {
     if (e.payload.docType !== "purchase_order") return
     await settleOrder(e.orgId, e.payload.docId, e.payload.approved, e.actorId)
+  })
+
+  // Approvals → Payables: an approved bill can be paid.
+  subscribe("payables.settle-bill", "approval.decided", async (e) => {
+    if (e.payload.docType !== "supplier_bill") return
+    await settleBill(e.orgId, e.payload.docId, e.payload.approved, e.actorId)
   })
 
   // Inventory → Purchasing: a product at its reorder point joins the automatic purchase request.

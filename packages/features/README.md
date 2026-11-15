@@ -8,6 +8,7 @@ What each business uses, and how. One settings document per organization, laid o
 - **Modules:** switch any module off. Its menu items disappear and its pages return 404; its data stays, and switching it back on brings everything back.
 - **Approvals:** on or off, and whether people may approve their own requests.
 - **Purchasing:** requests required, supplier quotes (never / above an amount / always), quality checks, partial deliveries, over-delivery tolerance, automatic low-stock requests.
+- **Bills to pay:** two- or three-way matching (or none), hold or refuse mismatches, price and quantity leeway, default payment terms.
 - **Automation:** what happens by itself, e.g. a won deal becoming a draft order.
 
 Owners and admins change them at **Settings → Features**.

@@ -83,6 +83,13 @@ const WINDOW_DAYS = 14
 const LEASE_MS = 5 * 60_000
 
 /**
+ * A time from the database's clock. Due times are compared with the
+ * database's now(), so they must be set from the same clock (the app
+ * server's clock can drift from it).
+ */
+const dbNowPlus = (ms: number) => sql`now() + make_interval(secs => ${ms / 1000})`
+
+/**
  * Runs subscribers for events they haven't handled yet, oldest first.
  * Safe to call from several places at once (after each action, from the
  * cron): each (event, subscriber) is claimed before it runs.
@@ -132,8 +139,7 @@ export async function dispatchPending(opts: { orgId?: string; limit?: number } =
           .set({
             status: "failed",
             lastError: message.slice(0, 1000),
-            nextAttemptAt:
-              attempt >= MAX_ATTEMPTS ? null : new Date(Date.now() + retryDelayMs(attempt)),
+            nextAttemptAt: attempt >= MAX_ATTEMPTS ? null : dbNowPlus(retryDelayMs(attempt)),
             handledAt: new Date(),
           })
           .where(
@@ -155,7 +161,7 @@ export async function dispatchPending(opts: { orgId?: string; limit?: number } =
  * Returns the attempt number, or null if it's not ours to run.
  */
 async function claim(eventId: string, subscriber: string): Promise<number | null> {
-  const lease = new Date(Date.now() + LEASE_MS)
+  const lease = dbNowPlus(LEASE_MS)
   const [row] = await db
     .insert(businessEventDelivery)
     .values({ eventId, subscriber, status: "running", attempts: 1, nextAttemptAt: lease })
@@ -183,7 +189,7 @@ export async function retryDelivery(orgId: string, eventId: string, subscriber: 
   if (!ev) return false
   const rows = await db
     .update(businessEventDelivery)
-    .set({ nextAttemptAt: new Date() })
+    .set({ nextAttemptAt: sql`now()` })
     .where(
       and(
         eq(businessEventDelivery.eventId, eventId),

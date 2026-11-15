@@ -1,4 +1,5 @@
 import { can, requirePermission } from "@templates/auth/guards"
+import { supplierBalance } from "@templates/payables"
 import { formatMoney, getSupplier, listOrders, purchasingOptions } from "@templates/purchasing"
 import { Card, PageHeader } from "@templates/ui/card"
 import type { Metadata } from "next"
@@ -16,11 +17,13 @@ export default async function SupplierPage({ params }: PageProps<"/purchasing/su
   )
   const s = await getSupplier(orgId, id)
   if (!s) notFound()
-  const [canOrder, orders, options] = await Promise.all([
+  const [canOrder, canSeeBills, orders, options] = await Promise.all([
     can({ purchase: ["order"] }),
+    can({ payable: ["read"] }),
     listOrders(orgId, { supplierId: id, limit: 20 }),
     purchasingOptions(orgId),
   ])
+  const owed = canSeeBills ? await supplierBalance(orgId, id) : []
   return (
     <>
       <Link href="/purchasing/suppliers" className="text-sm text-muted-foreground hover:underline">
@@ -28,7 +31,7 @@ export default async function SupplierPage({ params }: PageProps<"/purchasing/su
       </Link>
       <PageHeader
         title={s.name}
-        description={s.isCustomer ? "Also a customer" : "Supplier"}
+        description={`${s.isCustomer ? "Also a customer" : "Supplier"}${owed.length ? ` · owed ${owed.map((o) => formatMoney(o.cents, o.currency)).join(", ")}` : ""}`}
         actions={
           <div className="flex flex-wrap gap-2">
             {s.isCustomer && (

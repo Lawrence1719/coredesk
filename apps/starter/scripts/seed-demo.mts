@@ -77,6 +77,11 @@ const {
   taskComment,
   timeEntry,
   user,
+  moneyEntry,
+  payableSettings,
+  supplierBill,
+  supplierBillLine,
+  supplierPayment,
 } = await import("@templates/db/schema")
 const { and, eq, sql } = await import("drizzle-orm")
 const { computeTotals } = await import("@templates/invoicing/definitions")
@@ -1968,6 +1973,121 @@ await db.insert(purchaseSettings).values({
   receiptNext: grNo + 1,
 })
 
+// ---------- Bills to pay ----------
+const poByNumber = async (n: string) => {
+  const [po] = await db
+    .select()
+    .from(purchaseOrder)
+    .where(and(eq(purchaseOrder.orgId, org.id), eq(purchaseOrder.number, n)))
+  const lines = po
+    ? await db.select().from(purchaseOrderLine).where(eq(purchaseOrderLine.purchaseOrderId, po.id))
+    : []
+  return { po, lines }
+}
+let billNo = 0
+let payNo = 0
+const seedBill = async (
+  number: string,
+  ref: string,
+  ago: number,
+  terms: number,
+  status: "paid" | "approved" | "on_hold",
+  pick: (l: typeof purchaseOrderLine.$inferSelect) => number,
+  issues: string[] = [],
+) => {
+  const { po, lines } = await poByNumber(number)
+  if (!po) return null
+  const billed = lines.map((l) => ({ l, q: pick(l) })).filter((x) => x.q > 0)
+  const subtotal = billed.reduce((n, x) => n + Math.round((x.q * x.l.unitCostCents) / 1000), 0)
+  const tax = Math.round(subtotal * 0.12)
+  const total = subtotal + tax
+  const billDate = addDay(todayIn(TZ), -ago)
+  const [b] = await db
+    .insert(supplierBill)
+    .values({
+      orgId: org.id,
+      number: `BL-${String(++billNo).padStart(4, "0")}`,
+      supplierId: po.supplierId,
+      supplierRef: ref,
+      purchaseOrderId: po.id,
+      status: status === "on_hold" ? "on_hold" : "draft",
+      billDate,
+      dueDate: addDay(billDate, terms),
+      currency: "USD",
+      subtotalCents: subtotal,
+      taxCents: tax,
+      totalCents: total,
+      matchIssues: issues,
+      createdBy: people[7]?.id ?? owner.id,
+      createdAt: daysAgo(ago),
+    })
+    .returning()
+  if (!b) return null
+  await db.insert(supplierBillLine).values(
+    billed.map((x, position) => ({
+      orgId: org.id,
+      billId: b.id,
+      position,
+      purchaseOrderLineId: x.l.id,
+      productId: x.l.productId,
+      description: x.l.description,
+      quantityMilli: x.q,
+      unitCostCents: x.l.unitCostCents,
+      lineTotalCents: Math.round((x.q * x.l.unitCostCents) / 1000),
+    })),
+  )
+  if (status === "on_hold") return b
+  await db
+    .update(supplierBill)
+    .set({ status: "approved", approvedAt: daysAgo(ago - 1) })
+    .where(eq(supplierBill.id, b.id))
+  if (status === "paid") {
+    const [p] = await db
+      .insert(supplierPayment)
+      .values({
+        orgId: org.id,
+        number: `PAY-${String(++payNo).padStart(4, "0")}`,
+        billId: b.id,
+        supplierId: po.supplierId,
+        amountCents: total,
+        currency: "USD",
+        paidOn: addDay(billDate, terms - 2),
+        method: "bank_transfer",
+        reference: `BT-${88000 + payNo}`,
+        createdBy: people[7]?.id ?? owner.id,
+        createdAt: daysAgo(Math.max(ago - terms + 2, 1)),
+      })
+      .returning()
+    await db
+      .update(supplierBill)
+      .set({ paidCents: total, status: "paid", paidAt: daysAgo(Math.max(ago - terms + 2, 1)) })
+      .where(eq(supplierBill.id, b.id))
+    if (p)
+      await db.insert(moneyEntry).values({
+        orgId: org.id,
+        occurredAt: p.createdAt,
+        amountCents: -total,
+        currency: "USD",
+        source: "purchase",
+        refType: "supplier_payment",
+        refId: p.id,
+        memo: `${b.number} · ${ref}`,
+      })
+  }
+  return b
+}
+// Beans: billed on arrival, paid on terms.
+await seedBill("PO-0001", "HCT-20931", 19, 15, "paid", (l) => l.acceptedMilli)
+// Cups: billed for what arrived, due soon.
+await seedBill("PO-0002", "PR-55120", 4, 7, "approved", (l) => l.acceptedMilli)
+// Oat milk: billed before it arrived, so it's held (three-way match).
+await seedBill("PO-0003", "DF-7781", 1, 15, "on_hold", (l) => l.quantityMilli, [
+  "Oat milk: billing 72 L but only 0 L received and not yet billed.",
+])
+await db
+  .insert(payableSettings)
+  .values({ orgId: org.id, billNext: billNo + 1, paymentNext: payNo + 1 })
+
 // ---------- Money ledger ----------
 // The seed writes records directly, so post their money the way the modules
 // would have: till sales and refunds, invoice payments, desk-paid club
@@ -2004,7 +2124,7 @@ await db.execute(sql`
     from expense where org_id = ${org.id} and status = 'approved'`)
 
 console.info(
-  `Seeded "${org.name}" with ${people.length} members, ${rows.length} activity entries, ${crmCount} customers, ${taskCount} tasks, ${docs.length} invoices and quotes, ${productCount} products, ${orderSeed.length} orders, ${bookingCount} bookings, ${posSales} till sales over ${posShifts} shifts, ${staffIds.length} employees with ${entries} time entries, ${leaves} leave requests, ${memberCount} memberships with ${visitCount} visits, ${expenseCount} expenses with approval rules, and ${poNo} purchase orders from ${supplierSeed.length} suppliers.`,
+  `Seeded "${org.name}" with ${people.length} members, ${rows.length} activity entries, ${crmCount} customers, ${taskCount} tasks, ${docs.length} invoices and quotes, ${productCount} products, ${orderSeed.length} orders, ${bookingCount} bookings, ${posSales} till sales over ${posShifts} shifts, ${staffIds.length} employees with ${entries} time entries, ${leaves} leave requests, ${memberCount} memberships with ${visitCount} visits, ${expenseCount} expenses with approval rules, ${poNo} purchase orders from ${supplierSeed.length} suppliers, and ${billNo} supplier bills.`,
 )
 console.info(`Switch to it from the organization menu as ${ownerEmail}.`)
 process.exit(0)
