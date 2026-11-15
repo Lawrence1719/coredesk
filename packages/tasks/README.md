@@ -48,6 +48,11 @@ const mine = await listTasks({ orgId, userId: user.id }) // open tasks assigned 
 
 Service functions throw `TaskError` with a status and, for invalid input, `fieldErrors` keyed by field. See `app/actions/tasks.ts` in the starter.
 
+## Connections
+
+- Other modules raise tasks with `raiseTask` (one open task per source) and close them with `closeSourceTasks`: reorders from Inventory, overdue invoices from Invoicing.
+- Choose who gets them under **Tasks → Automatic tasks** (`setTaskRouting`); empty means the organization's first owner.
+
 ## Make it yours
 
 - **Statuses**: add one (e.g. "review") to `TASK_STATUSES` in `src/definitions.ts` and the schema (a test keeps them in sync), then generate a migration; the board gets a column automatically.

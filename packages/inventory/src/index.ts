@@ -22,6 +22,7 @@ export {
   sendLowStockAlerts,
   setLocationStatus,
   setProductStatus,
+  syncReorderTasks,
   transferStock,
   updateLocation,
   updateProduct,

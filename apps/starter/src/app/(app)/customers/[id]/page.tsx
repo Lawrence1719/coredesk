@@ -1,6 +1,7 @@
 import { can, requirePermission } from "@templates/auth/guards"
 import { ACTIVITY_LABELS, CrmError, crmMembers, formatMoney, getCustomer } from "@templates/crm"
 import { formatBytes, listFiles, MAX_FILE_BYTES } from "@templates/files"
+import { SOURCE_LABELS } from "@templates/ledger"
 import { Card } from "@templates/ui/card"
 import { cn } from "@templates/ui/cn"
 import {
@@ -20,7 +21,6 @@ import {
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound, redirect } from "next/navigation"
-
 import {
   ActivityComposer,
   ContactEditor,
@@ -32,6 +32,7 @@ import {
 import { formatDay, StageBadge, StatusBadge, Tags } from "@/components/crm-badges"
 import { DeleteFileButton, FileDropzone } from "@/components/files"
 import { timeAgo } from "@/components/time-ago"
+import { customer360 } from "@/lib/customer-360"
 
 export const metadata: Metadata = { title: "Customer" }
 
@@ -85,6 +86,11 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
     canDeleteFiles,
     canInvoices,
     canInvoiceWrite,
+    canMoney,
+    canMembers,
+    canBookings,
+    canPos,
+    canOrders,
   ] = await Promise.all([
     can({ customer: ["write"] }),
     can({ customer: ["delete"] }),
@@ -96,12 +102,25 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
     can({ file: ["delete"] }),
     can({ invoice: ["read"] }),
     can({ invoice: ["write"] }),
+    can({ invoice: ["read"], pos: ["read"] }),
+    can({ membership: ["read"] }),
+    can({ booking: ["read"] }),
+    can({ pos: ["read"] }),
+    can({ order: ["read"] }),
   ])
   const attachTo = { type: "customer", id: c.id }
-  const [members, files] = await Promise.all([
+  const [members, files, across] = await Promise.all([
     canWrite || canDealWrite ? crmMembers(ctx) : [],
     canFiles ? listFiles(ctx, { attachedTo: attachTo, limit: 50 }) : [],
+    customer360(ctx.orgId, c.id, {
+      money: canMoney,
+      memberships: canMembers,
+      bookings: canBookings,
+      pos: canPos,
+      orders: canOrders,
+    }),
   ])
+  const shortDate = new Intl.DateTimeFormat("en", { dateStyle: "medium" })
   const KindIcon = c.kind === "company" ? Building2 : UserRound
 
   return (
@@ -197,6 +216,114 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
 
         {/* Side panel */}
         <div className="grid gap-4">
+          <Section title="Across the business">
+            <div className="grid gap-4 text-sm">
+              {across.money && (
+                <div className="grid gap-1.5">
+                  <p className="text-xs text-muted-foreground">Spent with you</p>
+                  {across.money.totals.length === 0 ? (
+                    <p className="text-muted-foreground">Nothing yet.</p>
+                  ) : (
+                    across.money.totals.map((t) => (
+                      <div key={t.currency} className="grid gap-1">
+                        <p className="text-lg font-semibold tabular-nums">
+                          {formatMoney(t.total, t.currency)}
+                        </p>
+                        {(Object.keys(t.bySource) as (keyof typeof t.bySource)[])
+                          .filter((k) => t.bySource[k] !== 0)
+                          .map((k) => (
+                            <p
+                              key={k}
+                              className="flex justify-between text-xs text-muted-foreground"
+                            >
+                              <span>{SOURCE_LABELS[k]}</span>
+                              <span className="tabular-nums">
+                                {formatMoney(t.bySource[k], t.currency)}
+                              </span>
+                            </p>
+                          ))}
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
+              {across.memberships.length > 0 && (
+                <div className="grid gap-1">
+                  <p className="text-xs text-muted-foreground">Membership</p>
+                  {across.memberships.slice(0, 2).map((m) => (
+                    <Link
+                      key={m.id}
+                      href={`/memberships/${m.id}`}
+                      className="flex justify-between gap-2 hover:underline"
+                    >
+                      <span>{m.planName}</span>
+                      <span className="text-xs text-muted-foreground">
+                        {m.status === "active" ? `until ${m.periodEnd}` : m.status}
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+              )}
+              {across.bookings.length > 0 && (
+                <div className="grid gap-1">
+                  <p className="text-xs text-muted-foreground">Bookings</p>
+                  {across.bookings.map((b) => (
+                    <Link
+                      key={b.id}
+                      href={`/bookings/${b.id}`}
+                      className="flex justify-between gap-2 hover:underline"
+                    >
+                      <span>{b.service}</span>
+                      <span className="text-xs text-muted-foreground">
+                        {shortDate.format(b.startsAt)} · {b.status.replace("_", " ")}
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+              )}
+              {across.sales.length > 0 && (
+                <div className="grid gap-1">
+                  <p className="text-xs text-muted-foreground">At the till</p>
+                  {across.sales.map((x) => (
+                    <Link
+                      key={x.id}
+                      href={`/pos/sales/${x.id}`}
+                      className="flex justify-between gap-2 hover:underline"
+                    >
+                      <span className="font-mono">{x.number}</span>
+                      <span className="text-xs text-muted-foreground tabular-nums">
+                        {shortDate.format(x.createdAt)} · {formatMoney(x.totalCents, x.currency)}
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+              )}
+              {across.orders.length > 0 && (
+                <div className="grid gap-1">
+                  <p className="text-xs text-muted-foreground">Orders</p>
+                  {across.orders.map((o) => (
+                    <Link
+                      key={o.id}
+                      href={`/orders/${o.id}`}
+                      className="flex justify-between gap-2 hover:underline"
+                    >
+                      <span className="font-mono">{o.number}</span>
+                      <span className="text-xs text-muted-foreground tabular-nums">
+                        {o.status} · {formatMoney(o.totalCents, o.currency)}
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+              )}
+              {!across.money &&
+                !across.memberships.length &&
+                !across.bookings.length &&
+                !across.sales.length &&
+                !across.orders.length && (
+                  <p className="text-muted-foreground">Nothing in other modules yet.</p>
+                )}
+            </div>
+          </Section>
           <Section title="Details">
             <dl className="grid gap-2.5 text-sm [&_dd]:min-w-0 [&_dd]:break-words [&_div]:flex [&_div]:gap-2.5 [&_dt_svg]:mt-0.5 [&_dt_svg]:size-4 [&_dt_svg]:text-muted-foreground">
               {c.email && (

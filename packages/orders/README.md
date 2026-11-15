@@ -47,6 +47,10 @@ await fulfillOrder(ctx, order.id) // stock out, in one transaction
 const invoice = await invoiceOrder(ctx, order.id) // draft invoice, same totals
 ```
 
+## Connections
+
+- **CRM:** `orderFromDeal(ctx, dealId)` turns a won deal into one draft order (the starter calls it when a deal moves to won).
+
 ## Make it yours
 
 - **Partial shipments**: add a `shipment` table with its own lines and fulfill per shipment instead of per order.

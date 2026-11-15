@@ -14,7 +14,7 @@ import {
 } from "drizzle-orm/pg-core"
 
 import { organization, user } from "./auth"
-import { customer } from "./crm"
+import { customer, deal } from "./crm"
 import { location, product } from "./inventory"
 import { invoice } from "./invoicing"
 
@@ -65,6 +65,8 @@ export const salesOrder = pgTable(
     notes: text("notes"),
     /** The invoice made from this order. */
     invoiceId: uuid("invoice_id"),
+    /** The CRM deal this order came from, when it was won. */
+    dealId: uuid("deal_id").references(() => deal.id, { onDelete: "set null" }),
     cancelReason: text("cancel_reason"),
     confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
     fulfilledAt: timestamp("fulfilled_at", { withTimezone: true }),
@@ -80,6 +82,8 @@ export const salesOrder = pgTable(
     uniqueIndex("sales_order_number_uq").on(t.orgId, t.number),
     index("sales_order_org_idx").on(t.orgId, t.status, t.orderDate.desc()),
     index("sales_order_customer_idx").on(t.customerId),
+    // One order per won deal.
+    uniqueIndex("sales_order_deal_uq").on(t.dealId).where(sql`${t.dealId} is not null`),
     unique("sales_order_id_org_uq").on(t.id, t.orgId),
     foreignKey({
       name: "sales_order_customer_fk",

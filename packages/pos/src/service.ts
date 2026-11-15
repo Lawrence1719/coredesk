@@ -5,6 +5,8 @@ import { db } from "@templates/db"
 import {
   customer,
   location,
+  membership,
+  membershipPlan,
   organization,
   type PosRegister,
   type PosShift,
@@ -21,7 +23,14 @@ import {
   stockLevel,
   user,
 } from "@templates/db/schema"
-import { InventoryError, issueMany, restockMany, sendLowStockAlerts } from "@templates/inventory"
+import {
+  InventoryError,
+  issueMany,
+  restockMany,
+  sendLowStockAlerts,
+  syncReorderTasks,
+} from "@templates/inventory"
+import { recordMoney } from "@templates/ledger"
 import { membersWithRole, notify } from "@templates/notifications"
 import {
   type AnyColumn,
@@ -124,6 +133,7 @@ export async function updatePosSettings(ctx: PosContext, input: SettingsInput) {
       currency: v.currency,
       taxRateBp: v.taxRate,
       pricesIncludeTax: v.pricesIncludeTax,
+      requireClockIn: v.requireClockIn,
       maxDiscountBp: v.maxDiscount,
       timeZone: v.timeZone,
       receiptHeader: v.receiptHeader,
@@ -620,17 +630,29 @@ export async function checkout(ctx: PosContext, input: CheckoutInput, opts: Chec
   const replay = await saleByKey(ctx, v.clientKey)
   if (replay) {
     if (replay.registerId !== v.registerId) throw conflict("This sale key was already used.")
-    return { sale: replay, replay: true as const, changeCents: await changeGiven(replay.id) }
+    return {
+      sale: replay,
+      replay: true as const,
+      changeCents: await changeGiven(replay.id),
+      memberDiscountBp: 0,
+    }
   }
   if (register.status !== "active") throw conflict("This register is archived.")
 
+  // Staff & HR: when the till requires it, the cashier must be on the clock.
+  if (settings.requireClockIn && !(await isClockedIn(ctx)))
+    throw conflict("Clock in under Staff before using the till.")
+
   const errors: Record<string, string> = {}
+  let memberDiscountBp = 0
   if (v.customerId) {
     const [c] = await db
       .select({ id: customer.id })
       .from(customer)
       .where(and(eq(customer.id, v.customerId), eq(customer.orgId, ctx.orgId)))
     if (!c) errors.customerId = "Choose a customer from the list"
+    // Memberships: club members get their plan's discount automatically.
+    else memberDiscountBp = await memberDiscount(ctx, v.customerId, today(settings.timeZone))
   }
   const ids = [...new Set(v.lines.map((l) => l.productId).filter((x): x is string => !!x))]
   const products = new Map(
@@ -664,7 +686,8 @@ export async function checkout(ctx: PosContext, input: CheckoutInput, opts: Chec
         description: p?.name ?? "",
         quantityMilli: l.quantity,
         unitPriceCents: p?.priceCents ?? 0,
-        discountBp: l.discount,
+        // The better of a staff discount and the member discount, never both.
+        discountBp: Math.max(l.discount, memberDiscountBp),
       }
     }
     return {
@@ -672,7 +695,7 @@ export async function checkout(ctx: PosContext, input: CheckoutInput, opts: Chec
       description: l.description ?? "",
       quantityMilli: l.quantity,
       unitPriceCents: parseMoney(String(l.unitPrice ?? "")) ?? 0,
-      discountBp: l.discount,
+      discountBp: Math.max(l.discount, memberDiscountBp),
     }
   })
   if (Object.keys(errors).length) throw invalid(errors)
@@ -787,13 +810,56 @@ export async function checkout(ctx: PosContext, input: CheckoutInput, opts: Chec
           reference: p.reference ?? null,
         })),
       )
+    // Money in, with the sale, so the ledger and the till always agree.
+    await recordMoney(tx, {
+      orgId: ctx.orgId,
+      amountCents: cart.totalCents,
+      currency: settings.currency,
+      source: "pos",
+      refType: "pos_sale",
+      refId: sale.id,
+      customerId: v.customerId,
+      memo: number,
+      createdBy: ctx.user.id,
+    })
     return { sale, replay: false as const }
   })
   if (!result.replay) await sendLowStockAlerts(ctx, low)
   return {
     ...result,
     changeCents: result.replay ? await changeGiven(result.sale.id) : settled.changeCents,
+    memberDiscountBp,
   }
+}
+
+/** Whether the signed-in person has an open time entry in Staff & HR. */
+async function isClockedIn(ctx: PosContext) {
+  const rows = await db.execute<{ open: boolean }>(sql`
+    select exists (
+      select 1 from employee e join time_entry t on t.employee_id = e.id
+      where e.org_id = ${ctx.orgId} and e.user_id = ${ctx.user.id} and t.clock_out is null
+    ) as open`)
+  return !!rows[0]?.open
+}
+
+/** The till discount of the customer's membership that's good today, in basis points. */
+export async function memberDiscount(ctx: Org, customerId: string, day: string) {
+  const [row] = await db
+    .select({ bp: membershipPlan.tillDiscountBp })
+    .from(membership)
+    .innerJoin(membershipPlan, eq(membershipPlan.id, membership.planId))
+    .where(
+      and(
+        eq(membership.orgId, ctx.orgId),
+        eq(membership.customerId, customerId),
+        eq(membership.status, "active"),
+        sql`${membership.periodStart} <= ${day}`,
+        sql`${membership.periodEnd} >= ${day}`,
+      ),
+    )
+    .orderBy(desc(membershipPlan.tillDiscountBp))
+    .limit(1)
+  return row?.bp ?? 0
 }
 
 async function changeGiven(saleId: string) {
@@ -911,6 +977,19 @@ export async function refundSale(ctx: PosContext, saleId: string, input: RefundI
       .set({ refundedCents: sql`${posSale.refundedCents} + ${amount}` })
       .where(eq(posSale.id, saleId))
 
+    // Money going back out is a negative ledger entry.
+    await recordMoney(tx, {
+      orgId: ctx.orgId,
+      amountCents: -amount,
+      currency: settings.currency,
+      source: "pos",
+      refType: "pos_refund",
+      refId: row.id,
+      customerId: sale.customerId,
+      memo: `Refund on ${sale.number}`,
+      createdBy: ctx.user.id,
+    })
+
     const back = items.filter((i) => i.line.productId)
     if (v.restock && back.length)
       await restockMany(
@@ -928,6 +1007,16 @@ export async function refundSale(ctx: PosContext, saleId: string, input: RefundI
       )
     return row
   })
+  if (refund.restocked) {
+    const lines = await db
+      .select({ productId: posSaleLine.productId })
+      .from(posSaleLine)
+      .where(eq(posSaleLine.saleId, saleId))
+    await syncReorderTasks(
+      ctx,
+      lines.map((l) => l.productId).filter((x): x is string => !!x),
+    )
+  }
   await audit(
     ctx,
     "pos_sale.refunded",
@@ -1233,7 +1322,28 @@ export async function tillCatalog(ctx: Org, registerId: string) {
       .orderBy(asc(customer.name))
       .limit(2000),
   ])
-  return { products, customers, settings }
+  // Memberships: who gets a discount today, so the till can show it before charging.
+  const day = today(settings.timeZone)
+  const discounts = await db
+    .select({ customerId: membership.customerId, bp: membershipPlan.tillDiscountBp })
+    .from(membership)
+    .innerJoin(membershipPlan, eq(membershipPlan.id, membership.planId))
+    .where(
+      and(
+        eq(membership.orgId, ctx.orgId),
+        eq(membership.status, "active"),
+        sql`${membership.periodStart} <= ${day}`,
+        sql`${membership.periodEnd} >= ${day}`,
+        sql`${membershipPlan.tillDiscountBp} > 0`,
+      ),
+    )
+  const bpFor = new Map<string, number>()
+  for (const d of discounts) bpFor.set(d.customerId, Math.max(bpFor.get(d.customerId) ?? 0, d.bp))
+  return {
+    products,
+    customers: customers.map((c) => ({ ...c, memberDiscountBp: bpFor.get(c.id) ?? 0 })),
+    settings,
+  }
 }
 
 /** Active registers for pickers, e.g. which till gives a refund. */

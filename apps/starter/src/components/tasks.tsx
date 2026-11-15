@@ -34,6 +34,7 @@ import {
   deleteTaskAction,
   setChecklistItemDoneAction,
   setProjectStatusAction,
+  setTaskRoutingAction,
   setTaskStatusAction,
   type TaskResult,
   updateTaskAction,
@@ -149,6 +150,8 @@ export type TaskRow = {
   checklistTotal: number
   checklistDone: number
   comments: number
+  sourceType?: "product" | "invoice" | null
+  sourceId?: string | null
 }
 
 function TaskLine({ t, showAssignee }: { t: TaskRow; showAssignee: boolean }) {
@@ -168,6 +171,18 @@ function TaskLine({ t, showAssignee }: { t: TaskRow; showAssignee: boolean }) {
             {t.title}
           </Link>
           <PriorityBadge priority={t.priority} />
+          {t.sourceType && t.sourceId && (
+            // Raised by another module; links to what it's about.
+            <Link
+              href={
+                t.sourceType === "product" ? `/inventory/${t.sourceId}` : `/invoices/${t.sourceId}`
+              }
+              className="rounded-full bg-accent px-1.5 py-0.5 text-[11px] hover:underline"
+              title="Raised automatically. Closes by itself when the work is done."
+            >
+              Auto · {t.sourceType === "product" ? "stock" : "invoice"}
+            </Link>
+          )}
           {t.status === "in_progress" && (
             <span className="rounded-full bg-accent px-1.5 py-0.5 text-[11px]">In progress</span>
           )}
@@ -870,5 +885,68 @@ export function StatusSelect({
         </option>
       ))}
     </Select>
+  )
+}
+
+/** Who gets the tasks other modules raise (reorders, overdue invoices). Admins only. */
+export function AutoTaskRouting({
+  members,
+  initial,
+}: {
+  members: { id: string; name: string }[]
+  initial: { reordersAssigneeId: string | null; collectionsAssigneeId: string | null }
+}) {
+  const router = useRouter()
+  const [pending, start] = useTransition()
+  const [saved, setSaved] = useState<string | null>(null)
+  return (
+    <form
+      className="flex flex-wrap items-end gap-3 rounded-xl border p-4 text-sm"
+      onSubmit={(e) => {
+        e.preventDefault()
+        const f = new FormData(e.currentTarget)
+        start(async () => {
+          const r = await setTaskRoutingAction(
+            String(f.get("reorders") ?? ""),
+            String(f.get("collections") ?? ""),
+          )
+          setSaved(r.ok ? "Saved" : r.error)
+          router.refresh()
+        })
+      }}
+    >
+      <p className="w-full text-muted-foreground">
+        Some tasks raise themselves: a product falling to its reorder point, an invoice going
+        overdue. They close by themselves when the work is done.
+      </p>
+      <Choice
+        label="Reorders go to"
+        name="reorders"
+        defaultValue={initial.reordersAssigneeId ?? ""}
+      >
+        <option value="">The owner</option>
+        {members.map((m) => (
+          <option key={m.id} value={m.id}>
+            {m.name}
+          </option>
+        ))}
+      </Choice>
+      <Choice
+        label="Overdue invoices go to"
+        name="collections"
+        defaultValue={initial.collectionsAssigneeId ?? ""}
+      >
+        <option value="">The owner</option>
+        {members.map((m) => (
+          <option key={m.id} value={m.id}>
+            {m.name}
+          </option>
+        ))}
+      </Choice>
+      <Button variant="ghost" disabled={pending}>
+        Save
+      </Button>
+      {saved && <span className="text-xs text-muted-foreground">{saved}</span>}
+    </form>
   )
 }

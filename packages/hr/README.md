@@ -45,6 +45,11 @@ await requestLeave(ctx, { leaveTypeId, startDay: "2027-01-04", endDay: "2027-01-
 const week = await timesheet(ctx, { week: "2027-01-04" })
 ```
 
+## Connections
+
+- **Bookings:** approved leave removes a person's bookable slots, and leave can't be approved over their confirmed bookings.
+- **Point of sale:** the till can require the cashier to be clocked in.
+
 ## Make it yours
 
 - **Payroll**: multiply timesheet hours by each person's hourly rate, or export the CSV to your payroll tool.

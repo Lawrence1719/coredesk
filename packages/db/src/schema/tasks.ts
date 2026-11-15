@@ -9,6 +9,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core"
 
@@ -28,6 +29,7 @@ const timestamps = {
 }
 
 export const TASK_STATUSES = ["todo", "in_progress", "done"] as const
+export const TASK_SOURCES = ["product", "invoice"] as const
 export const TASK_PRIORITIES = ["low", "normal", "high", "urgent"] as const
 export const TASK_RECURRENCES = ["none", "daily", "weekly", "monthly"] as const
 
@@ -71,6 +73,13 @@ export const task = pgTable(
     recurrenceInterval: integer("recurrence_interval").notNull().default(1),
     /** Set once the next occurrence exists, so re-completing doesn't create another. */
     nextTaskId: uuid("next_task_id"),
+    /**
+     * Set on tasks the system raises (a product to reorder, an invoice to
+     * chase). At most one open task per source; finishing the underlying
+     * work closes it.
+     */
+    sourceType: text("source_type", { enum: TASK_SOURCES }),
+    sourceId: uuid("source_id"),
     createdBy: uuid("created_by").references(() => user.id, { onDelete: "set null" }),
     ...timestamps,
   },
@@ -78,6 +87,9 @@ export const task = pgTable(
     index("task_org_status_idx").on(t.orgId, t.status, t.dueOn),
     index("task_assignee_idx").on(t.orgId, t.assigneeId, t.status),
     index("task_project_idx").on(t.projectId),
+    uniqueIndex("task_open_source_uq")
+      .on(t.orgId, t.sourceType, t.sourceId)
+      .where(sql`${t.sourceType} is not null and ${t.status} <> 'done'`),
     unique("task_id_org_uq").on(t.id, t.orgId),
     foreignKey({
       name: "task_project_fk",
@@ -135,3 +147,20 @@ export type TaskPriority = (typeof TASK_PRIORITIES)[number]
 export type TaskRecurrence = (typeof TASK_RECURRENCES)[number]
 export type TaskChecklistItem = typeof taskChecklistItem.$inferSelect
 export type TaskComment = typeof taskComment.$inferSelect
+
+/** Who gets the tasks the system raises. Empty means the organization's first owner. */
+export const taskRouting = pgTable("task_routing", {
+  orgId: uuid("org_id")
+    .primaryKey()
+    .references(() => organization.id, { onDelete: "cascade" }),
+  /** Low-stock reorders. */
+  reordersAssigneeId: uuid("reorders_assignee_id").references(() => user.id, {
+    onDelete: "set null",
+  }),
+  /** Overdue invoices to chase. */
+  collectionsAssigneeId: uuid("collections_assignee_id").references(() => user.id, {
+    onDelete: "set null",
+  }),
+})
+
+export type TaskSource = (typeof TASK_SOURCES)[number]

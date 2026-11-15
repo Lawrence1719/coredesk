@@ -30,6 +30,7 @@
     "@templates/bookings": "workspace:*",
     "@templates/pos": "workspace:*",
     "@templates/hr": "workspace:*",
-    "@templates/memberships": "workspace:*"
+    "@templates/memberships": "workspace:*",
+    "@templates/ledger": "workspace:*"
   }
 }

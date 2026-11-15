@@ -34,6 +34,7 @@ packages/bookings  Services, hours, slots, public booking page
 packages/pos       Till, receipts, refunds, cash drawer, shift reports
 packages/hr        Employee records, time clock, timesheets, leave
 packages/memberships  Plans, renewals, check-in desk, member cards
+packages/ledger    One money ledger every module posts to
 ```
 
 ## Quickstart
@@ -55,7 +56,7 @@ docker compose up -d
 pnpm test
 ```
 
-315 integration tests run against a throwaway Postgres database and the real auth handler — no mocked database. They cover sign-in and rate limiting, cross-site request protection, tenant isolation, every role's permissions, the audit log (correct actor, tamper resistance, org scoping, CSV safety), dashboard metrics (day bucketing, period comparison, org scoping), notifications (right recipients, preferences, inbox isolation, email escaping), files (type detection, name sanitizing, org isolation, delete rights), forms (validation, spam protection, members-only access, org isolation), the CRM (search, pipeline moves, money parsing, owner checks, database-level tenant links), tasks (repeat rules, due buckets, delete rights, comment notifications), invoicing (exact money math, gap-free numbering under concurrency, no overpayment, database-locked sent invoices), inventory (no overselling under concurrency, deadlock-free transfers, append-only stock ledger), orders (all-or-nothing fulfillment from stock, locked finished orders, append-only history), bookings (no double booking under concurrency, daylight-saving-safe slots, bot and rate limits), the point of sale (no double charges on retries, no overselling, refunds never exceed the sale, drawer math, locked sales and closed shifts), staff & HR (private fields hidden, no overlapping time or leave, balances that can't be overdrawn under concurrency, no self-approval), and memberships (visit limits and double scans under concurrency, one renewal per period, replaced cards stop working, scheduled jobs that are safe to repeat). CI runs lint, typecheck, tests and build on every push.
+325 integration tests run against a throwaway Postgres database and the real auth handler — no mocked database. They cover sign-in and rate limiting, cross-site request protection, tenant isolation, every role's permissions, the audit log (correct actor, tamper resistance, org scoping, CSV safety), dashboard metrics (day bucketing, period comparison, org scoping), notifications (right recipients, preferences, inbox isolation, email escaping), files (type detection, name sanitizing, org isolation, delete rights), forms (validation, spam protection, members-only access, org isolation), the CRM (search, pipeline moves, money parsing, owner checks, database-level tenant links), tasks (repeat rules, due buckets, delete rights, comment notifications), invoicing (exact money math, gap-free numbering under concurrency, no overpayment, database-locked sent invoices), inventory (no overselling under concurrency, deadlock-free transfers, append-only stock ledger), orders (all-or-nothing fulfillment from stock, locked finished orders, append-only history), bookings (no double booking under concurrency, daylight-saving-safe slots, bot and rate limits), the point of sale (no double charges on retries, no overselling, refunds never exceed the sale, drawer math, locked sales and closed shifts), staff & HR (private fields hidden, no overlapping time or leave, balances that can't be overdrawn under concurrency, no self-approval), and memberships (visit limits and double scans under concurrency, one renewal per period, replaced cards stop working, scheduled jobs that are safe to repeat). CI runs lint, typecheck, tests and build on every push.
 
 ## Modules
 
@@ -86,6 +87,33 @@ All seven core modules are done; business modules are shipping now. Everything i
 | [Point of sale](packages/pos)              | Till, barcode scan, split payments, receipts, refunds, cash drawer, shifts | ✅ v0.1 |
 | [Staff & HR](packages/hr)                  | Employee records, time clock, timesheets, leave with approvals             | ✅ v0.1 |
 | [Memberships](packages/memberships)        | Plans, renewals, pause, check-in desk, member cards, reminders             | ✅ v0.1 |
+
+## How the modules connect
+
+The business modules share one database and work as one system. Each link is
+made in the same transaction as the record it comes from, and is covered by
+`tests/integration/connections.test.ts`.
+
+| When this happens                         | This follows                                                                                   | Modules                     |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------- | --------------------------- |
+| A sale or refund at the till              | Money in (or out) on the ledger, against the customer                                          | POS → Ledger                |
+| An invoice payment is recorded or removed | Money in, or a correcting entry                                                                | Invoicing → Ledger          |
+| A booking is marked completed             | A person is charged (ledger); a business gets a draft invoice. Never twice; free services skip | Bookings → Ledger/Invoicing |
+| A club period is paid at the desk         | Money in. Invoiced periods post when the invoice is paid                                       | Memberships → Ledger        |
+| A club member buys at the till            | Their plan's till discount applies automatically                                               | Memberships → POS           |
+| Someone uses the till (optional setting)  | They must be clocked in                                                                        | Staff & HR → POS            |
+| Leave is approved                         | That person's bookable slots disappear; leave over their bookings is refused                   | Staff & HR ↔ Bookings       |
+| A deal is won                             | A draft order is created for the customer, once                                                | CRM → Orders                |
+| Stock falls to its reorder point          | A reorder task for whoever handles reorders; stock back above closes it                        | Inventory → Tasks           |
+| An invoice goes overdue (daily job)       | A chase task for whoever handles collections; paying in full closes it                         | Invoicing → Tasks           |
+
+The dashboard shows money in from every source, and each customer's page shows
+what they've done across the business: money paid, membership, bookings, till
+purchases and orders.
+
+**Scheduled work:** call `GET /api/cron/daily` hourly with
+`Authorization: Bearer $CRON_SECRET` to run membership renewals and reminders
+and raise chase tasks for overdue invoices.
 
 ## License
 

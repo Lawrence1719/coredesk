@@ -68,6 +68,20 @@ export default async function BookingPage({ params }: PageProps<"/bookings/[id]"
               <dd>{b.cancelReason}</dd>
             </>
           )}
+          {b.chargedAt && (
+            <>
+              <dt className="text-muted-foreground">Charged</dt>
+              <dd>
+                {b.invoiceId ? (
+                  <Link href={`/invoices/${b.invoiceId}`} className="underline">
+                    Invoiced to the customer (draft)
+                  </Link>
+                ) : (
+                  `Paid at the visit: ${formatMoney(priceCents, currency)}, in today's takings`
+                )}
+              </dd>
+            </>
+          )}
           {b.customerEmail && (
             <>
               <dt className="text-muted-foreground">Email</dt>

@@ -17,6 +17,11 @@ import {
   organization,
   user,
 } from "@templates/db/schema"
+import {
+  createDraft as createInvoiceDraft,
+  getSettings as getInvoiceSettings,
+} from "@templates/invoicing"
+import { recordMoney } from "@templates/ledger"
 import { appUrl, membersWithRole, notify, renderEmail, sendEmail } from "@templates/notifications"
 import { and, asc, count, eq, gt, gte, inArray, lt, type SQL, sql } from "drizzle-orm"
 import { z } from "zod"
@@ -430,6 +435,14 @@ export async function availability(
       ),
   ])
 
+  const leave = await leaveBlocks(
+    orgId,
+    ids,
+    addDays(opts.day, -1),
+    addDays(opts.day, 1),
+    settings.timeZone,
+  )
+
   const byTime = new Map<number, string[]>()
   for (const id of ids) {
     const slots = computeSlots({
@@ -439,7 +452,7 @@ export async function availability(
       durationMinutes: svc.durationMinutes,
       bufferMinutes: svc.bufferMinutes,
       stepMinutes: settings.slotMinutes,
-      busy: [...taken, ...off].filter((b) => b.resourceId === id),
+      busy: [...taken, ...off, ...leave].filter((b) => b.resourceId === id),
       now,
       minNoticeMinutes: settings.minNoticeMinutes,
       maxDaysAhead: settings.maxDaysAhead,
@@ -453,6 +466,36 @@ export async function availability(
       .sort(([a], [b]) => a - b)
       .map(([t, resourceIds]) => ({ startsAt: new Date(t), resourceIds })),
   }
+}
+
+/**
+ * Staff & HR: days a bookable person is on approved leave, as busy blocks in
+ * the booking time zone. Only applies when the resource is linked to a user
+ * who has an employee record.
+ */
+async function leaveBlocks(
+  orgId: string,
+  resourceIds: string[],
+  fromDay: string,
+  toDay: string,
+  timeZone: string,
+) {
+  if (!resourceIds.length) return []
+  const rows = await db.execute<{ resource_id: string; start_day: string; end_day: string }>(sql`
+    select r.id as resource_id, l.start_day::text as start_day, l.end_day::text as end_day
+    from booking_resource r
+    join employee e on e.user_id = r.user_id and e.org_id = r.org_id
+    join leave_request l on l.employee_id = e.id and l.status = 'approved'
+    where r.org_id = ${orgId} and r.id in (${sql.join(
+      resourceIds.map((id) => sql`${id}`),
+      sql`, `,
+    )})
+      and l.end_day >= ${fromDay} and l.start_day <= ${toDay}`)
+  return rows.flatMap((r) => {
+    const start = zonedToUtc(r.start_day, 0, timeZone)
+    const end = zonedToUtc(addDays(r.end_day, 1), 0, timeZone)
+    return start && end ? [{ resourceId: r.resource_id, start, end }] : []
+  })
 }
 
 // ---------- Making bookings ----------
@@ -500,6 +543,11 @@ export async function createBooking(ctx: BookingsContext, input: StaffBookingInp
     if (!c) throw invalid({ customerId: "Choose a customer from the list" })
   }
   const endsAt = new Date(v.startsAt.getTime() + svc.durationMinutes * 60_000)
+  const { timeZone } = await getBookingSettings(ctx)
+  const day = localParts(v.startsAt, timeZone).day
+  const away = await leaveBlocks(ctx.orgId, [res.id], day, day, timeZone)
+  if (away.some((b) => b.start < endsAt && v.startsAt < b.end))
+    throw invalid({ resourceId: `${res.name} is on leave that day` })
   const row = await insertBooking({
     orgId: ctx.orgId,
     serviceId: svc.id,
@@ -806,6 +854,7 @@ export async function setBookingStatus(
     .where(and(eq(booking.id, id), eq(booking.orgId, ctx.orgId), eq(booking.status, b.status)))
     .returning()
   if (!row) throw conflict("Someone else just changed this booking. Refresh and try again.")
+  if (status === "completed") await chargeBooking(ctx, row.id)
   if (status === "confirmed" && b.status === "pending") await emailCustomer(row, "confirmed")
   if (status === "cancelled") await emailCustomer(row, "cancelled")
   await audit(
@@ -817,6 +866,68 @@ export async function setBookingStatus(
     },
   )
   return row
+}
+
+/**
+ * Charges a finished booking, once: a business customer gets a draft invoice
+ * (Invoicing); anyone else paid at the visit, which goes to the money ledger.
+ * Free services aren't charged.
+ */
+async function chargeBooking(ctx: BookingsContext, id: string) {
+  const [row] = await db
+    .select({ b: booking, svc: bookingService, kind: customer.kind })
+    .from(booking)
+    .innerJoin(bookingService, eq(bookingService.id, booking.serviceId))
+    .leftJoin(customer, eq(customer.id, booking.customerId))
+    .where(and(eq(booking.id, id), eq(booking.orgId, ctx.orgId)))
+  if (!row || row.b.chargedAt || row.svc.priceCents <= 0) return
+  const { b, svc } = row
+  if (b.customerId && row.kind === "company") {
+    const [settings, { timeZone }] = await Promise.all([
+      getInvoiceSettings(ctx),
+      getBookingSettings(ctx),
+    ])
+    const issue = today(timeZone)
+    const inv = await createInvoiceDraft(ctx, "invoice", {
+      customerId: b.customerId,
+      issueDate: issue,
+      dueOn: addDays(issue, settings.defaultDueDays),
+      currency: svc.currency as never,
+      notes: `Booking: ${svc.name}`,
+      lines: [
+        {
+          description: `${svc.name} (${issue})`,
+          quantity: "1",
+          unitPrice: (svc.priceCents / 100).toFixed(2),
+          taxRate: "0",
+        },
+      ],
+    })
+    await db
+      .update(booking)
+      .set({ chargedAt: new Date(), invoiceId: inv.id })
+      .where(and(eq(booking.id, id), sql`${booking.chargedAt} is null`))
+    return
+  }
+  await db.transaction(async (tx) => {
+    const [claimed] = await tx
+      .update(booking)
+      .set({ chargedAt: new Date() })
+      .where(and(eq(booking.id, id), sql`${booking.chargedAt} is null`))
+      .returning({ id: booking.id })
+    if (!claimed) return
+    await recordMoney(tx, {
+      orgId: ctx.orgId,
+      amountCents: svc.priceCents,
+      currency: svc.currency,
+      source: "booking",
+      refType: "booking",
+      refId: id,
+      customerId: b.customerId,
+      memo: `${svc.name}, ${b.customerName}`,
+      createdBy: ctx.user.id,
+    })
+  })
 }
 
 export async function bookingSummary(ctx: Pick<BookingsContext, "orgId">) {

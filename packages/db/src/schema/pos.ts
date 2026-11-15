@@ -39,6 +39,8 @@ export const posSettings = pgTable("pos_settings", {
   pricesIncludeTax: boolean("prices_include_tax").notNull().default(true),
   /** The largest line discount a cashier can give without `pos: manage`, in basis points. */
   maxDiscountBp: integer("max_discount_bp").notNull().default(1000),
+  /** Only people clocked in through Staff & HR can use the till. */
+  requireClockIn: boolean("require_clock_in").notNull().default(false),
   /** Used to group sales by day. */
   timeZone: text("time_zone").notNull().default("UTC"),
   receiptHeader: text("receipt_header"),

@@ -63,7 +63,7 @@ const {
   timeEntry,
   user,
 } = await import("@templates/db/schema")
-const { and, eq } = await import("drizzle-orm")
+const { and, eq, sql } = await import("drizzle-orm")
 const { computeTotals } = await import("@templates/invoicing/definitions")
 const {
   zonedToUtc,
@@ -1280,20 +1280,22 @@ const [monthlyPlan, annualPlan, packPlan] = await db
     {
       orgId: org.id,
       name: "Coffee Club monthly",
-      description: "One free drink a day.",
+      description: "One free drink a day, 10% off at the till.",
       priceCents: 2900,
       currency: "USD",
       periodUnit: "month" as const,
       periodCount: 1,
+      tillDiscountBp: 1000,
     },
     {
       orgId: org.id,
       name: "Coffee Club annual",
-      description: "One free drink a day, two months free.",
+      description: "One free drink a day, 10% off at the till, two months free.",
       priceCents: 29000,
       currency: "USD",
       periodUnit: "year" as const,
       periodCount: 1,
+      tillDiscountBp: 1000,
     },
     {
       orgId: org.id,
@@ -1424,6 +1426,36 @@ if (monthlyPlan && annualPlan && packPlan) {
     }
   }
 }
+
+// ---------- Money ledger ----------
+// The seed writes records directly, so post their money the way the modules
+// would have: till sales and refunds, invoice payments, desk-paid club
+// periods, and finished bookings for people (businesses get invoiced).
+await db.execute(sql`
+  insert into money_entry (org_id, occurred_at, amount_cents, currency, source, ref_type, ref_id, customer_id, memo)
+  select org_id, created_at, total_cents, currency, 'pos', 'pos_sale', id, customer_id, number
+    from pos_sale where org_id = ${org.id} and total_cents > 0`)
+await db.execute(sql`
+  insert into money_entry (org_id, occurred_at, amount_cents, currency, source, ref_type, ref_id, customer_id, memo)
+  select r.org_id, r.created_at, -r.amount_cents, s.currency, 'pos', 'pos_refund', r.id, s.customer_id, 'Refund on ' || s.number
+    from pos_refund r join pos_sale s on s.id = r.sale_id where r.org_id = ${org.id} and r.amount_cents > 0`)
+await db.execute(sql`
+  insert into money_entry (org_id, occurred_at, amount_cents, currency, source, ref_type, ref_id, customer_id, memo)
+  select p.org_id, (p.paid_on::timestamp + interval '10 hours') at time zone ${TZ}, p.amount_cents, i.currency, 'invoice', 'invoice_payment', p.id, i.customer_id, i.number
+    from payment p join invoice i on i.id = p.invoice_id where p.org_id = ${org.id}`)
+await db.execute(sql`
+  insert into money_entry (org_id, occurred_at, amount_cents, currency, source, ref_type, ref_id, customer_id, memo)
+  select mp.org_id, mp.created_at, mp.price_cents, mp.currency, 'membership', 'membership_period', mp.id, m.customer_id, 'Club period'
+    from membership_period mp join membership m on m.id = mp.membership_id
+    where mp.org_id = ${org.id} and mp.paid_via in ('cash', 'card', 'other') and mp.price_cents > 0`)
+await db.execute(sql`
+  update booking set charged_at = ends_at where org_id = ${org.id} and status = 'completed'`)
+await db.execute(sql`
+  insert into money_entry (org_id, occurred_at, amount_cents, currency, source, ref_type, ref_id, customer_id, memo)
+  select b.org_id, b.ends_at, s.price_cents, s.currency, 'booking', 'booking', b.id, b.customer_id, s.name
+    from booking b join booking_service s on s.id = b.service_id
+    left join customer c on c.id = b.customer_id
+    where b.org_id = ${org.id} and b.status = 'completed' and s.price_cents > 0 and (c.kind is null or c.kind <> 'company')`)
 
 console.info(
   `Seeded "${org.name}" with ${people.length} members, ${rows.length} activity entries, ${crmCount} customers, ${taskCount} tasks, ${docs.length} invoices and quotes, ${productCount} products, ${orderSeed.length} orders, ${bookingCount} bookings, ${posSales} till sales over ${posShifts} shifts, ${staffIds.length} employees with ${entries} time entries, ${leaves} leave requests, and ${memberCount} memberships with ${visitCount} visits.`,

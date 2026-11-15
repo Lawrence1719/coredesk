@@ -158,7 +158,7 @@ export function Till({
   registerName: string
   shift: { id: string; openedAt: string; openedBy: string | null }
   products: TillProduct[]
-  customers: { id: string; name: string }[]
+  customers: { id: string; name: string; memberDiscountBp: number }[]
   settings: TillSettings
   canDiscountAny: boolean
 }) {
@@ -203,11 +203,13 @@ export function Till({
         p.barcode?.toLowerCase() === q),
   )
 
+  // Memberships: the same rule as the server, so the total shown is the total charged.
+  const memberBp = customers.find((c) => c.id === customerId)?.memberDiscountBp ?? 0
   const cart = computeCart(
     lines.map((l) => ({
       quantityMilli: parseQuantity(l.quantity || "0") ?? 0,
       unitPriceCents: parseMoney(l.unitPrice || "0") ?? 0,
-      discountBp: parsePercent(l.discount || "0") ?? 0,
+      discountBp: Math.max(parsePercent(l.discount || "0") ?? 0, memberBp),
     })),
     settings,
   )
@@ -477,10 +479,16 @@ export function Till({
               {customers.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
+                  {c.memberDiscountBp ? ` · member ${formatPercent(c.memberDiscountBp)} off` : ""}
                 </option>
               ))}
             </Select>
           </label>
+          {memberBp > 0 && (
+            <p className="rounded-md bg-success/10 px-3 py-2 text-xs text-success">
+              Club member: {formatPercent(memberBp)} off every line
+            </p>
+          )}
 
           <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 border-t pt-3 text-sm tabular-nums">
             <dt className="text-muted-foreground">Subtotal</dt>

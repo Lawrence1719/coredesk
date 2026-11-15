@@ -1,10 +1,16 @@
 import { can, requirePermission } from "@templates/auth/guards"
-import { listProjects, listTasks, taskFilterSchema, taskMembers } from "@templates/tasks"
+import {
+  getTaskRouting,
+  listProjects,
+  listTasks,
+  taskFilterSchema,
+  taskMembers,
+} from "@templates/tasks"
 import { PageHeader } from "@templates/ui/card"
 import type { Metadata } from "next"
 import { redirect } from "next/navigation"
 
-import { QuickAdd, TaskFilters, TaskList } from "@/components/tasks"
+import { AutoTaskRouting, QuickAdd, TaskFilters, TaskList } from "@/components/tasks"
 
 export const metadata: Metadata = { title: "Tasks" }
 
@@ -19,11 +25,13 @@ export default async function TasksPage({ searchParams }: PageProps<"/tasks">) {
     ]),
   )
   const filter = taskFilterSchema.parse(raw)
-  const [tasks, members, projects, canWrite] = await Promise.all([
+  const [tasks, members, projects, canWrite, canRoute, routing] = await Promise.all([
     listTasks({ orgId, userId: user.id }, filter),
     taskMembers({ orgId }),
     listProjects({ orgId }),
     can({ task: ["write"] }),
+    can({ project: ["manage"] }),
+    getTaskRouting(orgId),
   ])
   const assignee = filter.assignee ?? "me"
   const mine = assignee === "me"
@@ -44,6 +52,19 @@ export default async function TasksPage({ searchParams }: PageProps<"/tasks">) {
           }
           projectId={filter.project}
         />
+      )}
+      {canRoute && (
+        <details className="group">
+          <summary className="cursor-pointer text-sm text-muted-foreground hover:text-foreground">
+            Automatic tasks
+          </summary>
+          <div className="mt-3">
+            <AutoTaskRouting
+              members={members.map((m) => ({ id: m.id, name: m.name }))}
+              initial={routing}
+            />
+          </div>
+        </details>
       )}
       <TaskFilters
         members={members.filter((m) => m.id !== user.id)}

@@ -548,6 +548,7 @@ type PlanRow = {
   periodUnit: (typeof PERIOD_UNITS)[number]
   periodCount: number
   visitLimit: number | null
+  tillDiscountBp: number
   status: string
   members: number
 }
@@ -572,6 +573,7 @@ export function PlanForm({ plan, onDone }: { plan?: PlanRow; onDone?: () => void
               periodUnit: str(f, "periodUnit") as (typeof PERIOD_UNITS)[number],
               periodCount: str(f, "periodCount"),
               visitLimit: str(f, "visitLimit"),
+              tillDiscount: str(f, "tillDiscount"),
             }),
           () => {
             if (!plan) form.reset()
@@ -636,6 +638,15 @@ export function PlanForm({ plan, onDone }: { plan?: PlanRow; onDone?: () => void
         error={errors.visitLimit}
       />
       <Input
+        label="Till discount (%)"
+        name="tillDiscount"
+        inputMode="decimal"
+        placeholder="Blank = none"
+        hint="Members get this off at the point of sale"
+        defaultValue={plan?.tillDiscountBp ? String(plan.tillDiscountBp / 100) : ""}
+        error={errors.tillDiscount}
+      />
+      <Input
         label="Description"
         name="description"
         maxLength={500}
@@ -679,6 +690,7 @@ export function PlanRowItem({ plan }: { plan: PlanRow }) {
         {plan.status === "archived" && " (archived)"} ·{" "}
         {formatMoney(plan.priceCents, plan.currency)} {formatPeriod(plan)} ·{" "}
         {formatVisits(plan.visitLimit)}
+        {plan.tillDiscountBp > 0 && ` · ${plan.tillDiscountBp / 100}% off at the till`}
         <span className="block text-xs text-muted-foreground">
           {plan.members} {plan.members === 1 ? "member" : "members"}
         </span>

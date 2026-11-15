@@ -17,7 +17,9 @@
     "drizzle-orm": "0.45.4",
     "server-only": "^0.0.1",
     "zod": "4.6.7",
-    "@templates/crm": "workspace:*"
+    "@templates/crm": "workspace:*",
+    "@templates/ledger": "workspace:*",
+    "@templates/tasks": "workspace:*"
   },
   "devDependencies": {
     "@templates/config": "workspace:*",

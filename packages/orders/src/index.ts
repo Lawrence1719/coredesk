@@ -12,6 +12,7 @@ export {
   listOrders,
   OrderError,
   type OrdersContext,
+  orderFromDeal,
   orderOptions,
   orderSummary,
   PAGE_SIZE,

@@ -237,6 +237,10 @@ export const settingsInputSchema = z.object({
     .boolean()
     .nullish()
     .transform((v) => !!v),
+  requireClockIn: z
+    .boolean()
+    .nullish()
+    .transform((v) => !!v),
   maxDiscount: parsed(parsePercent, "Enter a percent from 0 to 100", "0"),
   timeZone: z.string().trim().refine(isValidTimeZone, "Choose a valid time zone"),
   receiptHeader: text(300),

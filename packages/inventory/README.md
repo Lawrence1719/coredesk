@@ -56,6 +56,10 @@ await transferStock(ctx, productId, { fromLocationId, toLocationId, quantity: "6
 
 Each call throws `InventoryError` with field errors like `{ quantity: "Only 2 kg on hand there" }` when it can't be done.
 
+## Connections
+
+- **Tasks:** while a product is at or below its reorder point, whoever handles reorders has one open task for it; a delivery that lifts stock back above closes it.
+
 ## Make it yours
 
 - **Sell from stock**: when an order or invoice is fulfilled, call `issueStock` with `reason: "sold"` and its number as the reference. The Orders module will do this.

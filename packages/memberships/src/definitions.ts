@@ -176,6 +176,21 @@ export const planInputSchema = z.object({
       }
       return n
     }),
+  /** Point of sale: percent off at the till for members on this plan. Blank means none. */
+  tillDiscount: z
+    .union([z.string(), z.number()])
+    .nullish()
+    .transform((v, ctx) => {
+      const s = v === null || v === undefined ? "" : String(v).replace("%", "").trim()
+      if (!s) return 0
+      const m = /^(\d{1,3})(?:\.(\d{1,2}))?$/.exec(s)
+      const bp = m ? Number(m[1]) * 100 + Number((m[2] ?? "").padEnd(2, "0")) : NaN
+      if (!m || bp > 10_000) {
+        ctx.addIssue({ code: "custom", message: "Enter a percent like 10, or leave blank" })
+        return z.NEVER
+      }
+      return bp
+    }),
 })
 export type PlanInput = z.input<typeof planInputSchema>
 

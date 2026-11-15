@@ -66,6 +66,7 @@ export default async function PosSetupPage() {
             currency: settings.currency,
             taxRate: String(settings.taxRateBp / 100),
             pricesIncludeTax: settings.pricesIncludeTax,
+            requireClockIn: settings.requireClockIn,
             maxDiscount: String(settings.maxDiscountBp / 100),
             timeZone: settings.timeZone,
             receiptHeader: settings.receiptHeader ?? "",

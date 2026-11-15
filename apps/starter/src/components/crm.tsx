@@ -712,26 +712,39 @@ export function StageSelect({
 }) {
   const router = useRouter()
   const [pending, start] = useTransition()
+  const [order, setOrder] = useState<{ id: string; number: string } | null>(null)
   return (
-    <Select
-      aria-label={`Stage for ${title}`}
-      value={stage}
-      disabled={disabled || pending}
-      className="h-8 text-xs"
-      onChange={(e) => {
-        const next = e.target.value
-        start(async () => {
-          const r = await moveDealAction(id, next)
-          if (!r.ok) alert(r.error)
-          router.refresh()
-        })
-      }}
-    >
-      {DEAL_STAGES.map((s) => (
-        <option key={s} value={s}>
-          {STAGE_LABELS[s]}
-        </option>
-      ))}
-    </Select>
+    <span className="grid gap-1">
+      <Select
+        aria-label={`Stage for ${title}`}
+        value={stage}
+        disabled={disabled || pending}
+        className="h-8 text-xs"
+        onChange={(e) => {
+          const next = e.target.value
+          start(async () => {
+            const r = await moveDealAction(id, next)
+            if (!r.ok) alert(r.error)
+            else if (r.orderId && r.orderNumber) setOrder({ id: r.orderId, number: r.orderNumber })
+            router.refresh()
+          })
+        }}
+      >
+        {DEAL_STAGES.map((s) => (
+          <option key={s} value={s}>
+            {STAGE_LABELS[s]}
+          </option>
+        ))}
+      </Select>
+      {order && (
+        <a
+          href={`/orders/${order.id}`}
+          className="text-xs text-success hover:underline"
+          role="status"
+        >
+          Draft order {order.number} created →
+        </a>
+      )}
+    </span>
   )
 }

@@ -3,6 +3,7 @@ import "server-only"
 import { db } from "@templates/db"
 import {
   customer,
+  deal,
   invoice,
   location,
   orderSettings,
@@ -690,3 +691,58 @@ export async function orderOptions(ctx: Pick<OrdersContext, "orgId">) {
 
 export const statusLabel = (s: OrderStatus) => STATUS_LABELS[s]
 export type { SalesOrder }
+
+const pgCode = (e: unknown): string | undefined => {
+  const err = e as { code?: string; cause?: unknown } | null
+  return err?.code ?? (err?.cause ? pgCode(err.cause) : undefined)
+}
+
+/**
+ * CRM: turns a won deal into a draft order for its customer, once. The order
+ * has one line for the deal's value; edit it to add products before
+ * confirming. Calling it again returns the order already made.
+ */
+export async function orderFromDeal(ctx: OrdersContext, dealId: string) {
+  if (!isUuid(dealId)) throw notFound()
+  const [d] = await db
+    .select()
+    .from(deal)
+    .where(and(eq(deal.id, dealId), eq(deal.orgId, ctx.orgId)))
+  if (!d) throw notFound()
+  if (d.stage !== "won") throw conflict("Only won deals become orders.")
+  const existing = async () =>
+    (
+      await db
+        .select()
+        .from(salesOrder)
+        .where(and(eq(salesOrder.orgId, ctx.orgId), eq(salesOrder.dealId, dealId)))
+    )[0]
+  const already = await existing()
+  if (already) return { order: already, created: false }
+  const order = await createOrder(ctx, {
+    customerId: d.customerId,
+    orderDate: today(),
+    currency: d.currency as OrderInput["currency"],
+    notes: `From the deal “${d.title}”`,
+    lines: [
+      {
+        description: d.title,
+        quantity: "1",
+        unitPrice: (d.valueCents / 100).toFixed(2),
+        taxRate: "0",
+      },
+    ],
+  })
+  try {
+    await db.update(salesOrder).set({ dealId }).where(eq(salesOrder.id, order.id))
+    await event(db, ctx, order.id, "note", `Made from the won deal “${d.title}”`)
+    return { order: { ...order, dealId }, created: true }
+  } catch (e) {
+    // Someone else made it a moment ago: keep theirs.
+    if (pgCode(e) !== "23505") throw e
+    await deleteDraftOrder(ctx, order.id)
+    const theirs = await existing()
+    if (!theirs) throw e
+    return { order: theirs, created: false }
+  }
+}

@@ -1134,6 +1134,12 @@ export async function decideLeave(
         throw conflict(
           `${e.name} only has ${formatDays(Math.max(0, b.remainingHalfDays ?? 0))} of ${type.name.toLowerCase()} left. Add an adjustment first if they're allowed more.`,
         )
+      // Bookings: they can't be away while customers are booked with them.
+      const clash = await bookingsDuring(tx, ctx.orgId, e.userId, now.startDay, now.endDay)
+      if (clash > 0)
+        throw conflict(
+          `${e.name} has ${clash} ${clash === 1 ? "booking" : "bookings"} in those days. Move or cancel ${clash === 1 ? "it" : "them"} first.`,
+        )
     }
     const [row] = await tx
       .update(leaveRequest)
@@ -1329,4 +1335,26 @@ export async function hrSummary(ctx: Org) {
     offToday: off,
     pendingRequests: pending?.n ?? 0,
   }
+}
+
+/**
+ * Bookings: confirmed or pending bookings with this person between two days
+ * (in the booking time zone). Zero when they aren't bookable.
+ */
+async function bookingsDuring(
+  t: Tx | typeof db,
+  orgId: string,
+  userId: string | null,
+  startDay: string,
+  endDay: string,
+) {
+  if (!userId) return 0
+  const rows = await t.execute<{ n: number }>(sql`
+    select count(*)::int as n
+    from booking b
+    join booking_resource r on r.id = b.resource_id
+    where b.org_id = ${orgId} and r.user_id = ${userId} and b.status in ('pending', 'confirmed')
+      and (b.starts_at at time zone coalesce((select time_zone from booking_settings where org_id = ${orgId}), 'UTC'))::date
+          between ${startDay}::date and ${endDay}::date`)
+  return Number(rows[0]?.n ?? 0)
 }

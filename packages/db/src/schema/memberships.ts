@@ -62,6 +62,8 @@ export const membershipPlan = pgTable(
     periodCount: integer("period_count").notNull().default(1),
     /** Visits per period. Null means unlimited. */
     visitLimit: integer("visit_limit"),
+    /** Members on this plan get this much off at the till (basis points, 1000 = 10%). */
+    tillDiscountBp: integer("till_discount_bp").notNull().default(0),
     status: text("status", { enum: ["active", "archived"] })
       .notNull()
       .default("active"),

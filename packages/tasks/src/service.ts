@@ -171,6 +171,8 @@ export async function listTasks(
       priority: task.priority,
       dueOn: task.dueOn,
       recurrence: task.recurrence,
+      sourceType: task.sourceType,
+      sourceId: task.sourceId,
       completedAt: task.completedAt,
       assigneeId: task.assigneeId,
       assigneeName: assignee.name,

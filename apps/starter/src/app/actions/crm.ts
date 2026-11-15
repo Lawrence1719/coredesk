@@ -22,11 +22,12 @@ import {
   updateCustomer,
   updateDeal,
 } from "@templates/crm"
+import { orderFromDeal } from "@templates/orders"
 import { redirect } from "next/navigation"
 import { z } from "zod"
 
 export type CrmResult =
-  | { ok: true; id?: string }
+  | { ok: true; id?: string; orderId?: string; orderNumber?: string }
   | { ok: false; error: string; fieldErrors?: Record<string, string> }
 
 async function ctxWith(permission: Permissions) {
@@ -35,7 +36,9 @@ async function ctxWith(permission: Permissions) {
 }
 
 /** Turns expected errors into a result the form can show; anything else is a real bug and throws. */
-async function run(fn: () => Promise<{ id?: string } | undefined | void>): Promise<CrmResult> {
+async function run(
+  fn: () => Promise<{ id?: string; orderId?: string; orderNumber?: string } | undefined | void>,
+): Promise<CrmResult> {
   try {
     const r = await fn()
     return { ok: true, ...(r ?? {}) }
@@ -122,7 +125,13 @@ export async function moveDealAction(id: string, stage: string) {
   return run(async () => {
     const parsed = stageSchema.safeParse(stage)
     if (!parsed.success) throw new CrmError("Unknown stage.", 400)
-    await moveDeal(await ctxWith(dealWrite), id, parsed.data)
+    const ctx = await ctxWith(dealWrite)
+    await moveDeal(ctx, id, parsed.data)
+    // Orders: a won deal becomes a draft order, for people who can take orders.
+    if (parsed.data === "won" && (await can({ order: ["write"] }))) {
+      const { order } = await orderFromDeal(ctx, id)
+      return { orderId: order.id, orderNumber: order.number }
+    }
   })
 }
 

@@ -48,6 +48,11 @@ const r = await checkIn(ctx, { code: formatCardCode(m.cardToken) })
 if (!r.ok) console.log(r.reason) // "Already checked in at 9:02."
 ```
 
+## Connections
+
+- Periods paid at the desk (cash, card, other) post to the **money ledger**. Invoiced periods post when the invoice is paid; free ones move no money.
+- **Point of sale:** set a plan's _till discount_ and members get it automatically at the till.
+
 ## Make it yours
 
 - **Card payments online**: create a Stripe Checkout session for renewals and call `renewMembership` from the webhook.

@@ -49,6 +49,13 @@ const { sale, changeCents } = await checkout(ctx, {
 })
 ```
 
+## Connections
+
+- Sales and refunds post to the **money ledger** in the same transaction.
+- **Memberships:** club members get their plan's till discount automatically (the better of that and any staff discount).
+- **Staff & HR:** turn on _Only people clocked in can use the till_ in setup to require an open time entry.
+- **Inventory:** a refund that restocks closes the product's reorder task once stock is back above its reorder point.
+
 ## Make it yours
 
 - **Card terminals**: replace the "card" tender with a call to your terminal's SDK and store its transaction ID as the reference.

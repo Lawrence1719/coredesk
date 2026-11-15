@@ -16,6 +16,7 @@ import {
 
 import { organization, user } from "./auth"
 import { customer } from "./crm"
+import { invoice } from "./invoicing"
 
 const orgId = () =>
   uuid("org_id")
@@ -183,6 +184,9 @@ export const booking = pgTable(
       .default("staff"),
     notes: text("notes"),
     cancelReason: text("cancel_reason"),
+    /** Set when a finished booking is charged: paid at the visit, or invoiced. */
+    chargedAt: timestamp("charged_at", { withTimezone: true }),
+    invoiceId: uuid("invoice_id"),
     /** Unguessable link the customer uses to view or cancel. */
     manageToken: text("manage_token").notNull().unique(),
     /** Salted hash of the booker's IP, for rate limiting online bookings. */
@@ -208,6 +212,11 @@ export const booking = pgTable(
       name: "booking_customer_fk",
       columns: [t.customerId, t.orgId],
       foreignColumns: [customer.id, customer.orgId],
+    }).onDelete("no action"),
+    foreignKey({
+      name: "booking_invoice_fk",
+      columns: [t.invoiceId, t.orgId],
+      foreignColumns: [invoice.id, invoice.orgId],
     }).onDelete("no action"),
     check(
       "booking_time_check",

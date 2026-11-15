@@ -6,6 +6,7 @@ import { audit } from "@templates/audit"
 import { db } from "@templates/db"
 import { location, product, stockLevel, stockMovement, user } from "@templates/db/schema"
 import { membersWithRole, notify } from "@templates/notifications"
+import { announceTask, closeSourceTasks, raiseTask } from "@templates/tasks"
 import { and, asc, count, desc, eq, gte, ilike, inArray, lt, or, type SQL, sql } from "drizzle-orm"
 import { z } from "zod"
 
@@ -479,6 +480,49 @@ async function alertIfLow(
       link: `/inventory/${p.id}`,
     })
   }
+  await syncReorderTask(ctx, p, after)
+}
+
+/**
+ * Tasks: while a product is at or below its reorder point, whoever handles
+ * reorders has one open task for it; once stock is back above, it closes.
+ */
+async function syncReorderTask(
+  ctx: Pick<InventoryContext, "orgId">,
+  p: {
+    id: string
+    name: string
+    unit: string
+    reorderPointMilli: number
+    reorderQtyMilli?: number
+  },
+  onHand?: number,
+) {
+  const after = onHand ?? (await totalOnHand(p.id))
+  if (p.reorderPointMilli > 0 && after <= p.reorderPointMilli) {
+    const t = await raiseTask({
+      orgId: ctx.orgId,
+      title: `Reorder ${p.name} (${formatQuantity(after, p.unit)} left)`,
+      duty: "reorders",
+      dueOn: new Date(Date.now() + 86_400_000).toISOString().slice(0, 10),
+      source: { type: "product", id: p.id },
+      description: p.reorderQtyMilli
+        ? `Suggested order: ${formatQuantity(p.reorderQtyMilli, p.unit)}. This task closes by itself when stock is back above ${formatQuantity(p.reorderPointMilli, p.unit)}.`
+        : undefined,
+    })
+    await announceTask(ctx.orgId, t)
+  } else await closeSourceTasks(ctx.orgId, { type: "product", id: p.id })
+}
+
+/** Re-checks reorder tasks after stock came back (a delivery, a refund put back on the shelf). */
+export async function syncReorderTasks(ctx: Pick<InventoryContext, "orgId">, productIds: string[]) {
+  const ids = [...new Set(productIds)].filter(isUuid)
+  if (!ids.length) return
+  const rows = await db
+    .select()
+    .from(product)
+    .where(and(eq(product.orgId, ctx.orgId), inArray(product.id, ids)))
+  for (const p of rows) await syncReorderTask(ctx, p)
 }
 
 async function activeProduct(ctx: Pick<InventoryContext, "orgId">, productId: string) {
@@ -514,6 +558,7 @@ export async function receiveStock(ctx: InventoryContext, productId: string, inp
       p.unit,
     )
   })
+  await syncReorderTask(ctx, p)
   return movement
 }
 

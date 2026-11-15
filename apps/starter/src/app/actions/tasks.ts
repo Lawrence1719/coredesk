@@ -14,6 +14,7 @@ import {
   type ProjectInput,
   setChecklistItemDone,
   setProjectStatus,
+  setTaskRouting,
   setTaskStatus,
   TASK_STATUSES,
   TaskError,
@@ -136,4 +137,23 @@ export async function deleteProjectAction(id: string) {
   })
   if (r.ok) redirect("/projects")
   return r
+}
+
+/** Who gets automatic tasks. Admins and owners (project: manage). */
+export async function setTaskRoutingAction(
+  reordersAssigneeId: string,
+  collectionsAssigneeId: string,
+) {
+  try {
+    const { orgId } = await requirePermission({ project: ["manage"] })
+    await setTaskRouting(orgId, {
+      reordersAssigneeId: reordersAssigneeId || null,
+      collectionsAssigneeId: collectionsAssigneeId || null,
+    })
+    return { ok: true as const }
+  } catch (e) {
+    if (e instanceof AuthError)
+      return { ok: false as const, error: "You don't have permission to do that." }
+    return { ok: false as const, error: "Choose people from your organization." }
+  }
 }

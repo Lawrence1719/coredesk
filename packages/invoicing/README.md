@@ -53,6 +53,11 @@ await recordPayment(ctx, invoice.id, {
 })
 ```
 
+## Connections
+
+- Payments post to the **money ledger**; removing one posts a correcting entry.
+- **Tasks:** `chaseOverdueInvoices(orgId)` (run by the daily job) raises one chase task per overdue invoice for whoever handles collections. Paying in full or voiding closes it.
+
 ## Make it yours
 
 - **Online payments**: add a "Pay now" button on `/i/[token]` that creates a Stripe Checkout session, and call `recordPayment` from the webhook.

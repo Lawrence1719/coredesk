@@ -1,4 +1,6 @@
 import { can, requireOrg } from "@templates/auth/guards"
+import { moneyByDay } from "@templates/ledger"
+import { getPosSettings } from "@templates/pos"
 import { parseRange } from "@templates/reports"
 import { computeBreakdowns, computeMetrics, recentActivity } from "@templates/reports/server"
 import {
@@ -11,6 +13,7 @@ import {
 import { PageHeader } from "@templates/ui/card"
 import type { Metadata } from "next"
 
+import { MoneyIn } from "@/components/money-in"
 import { dashboard } from "@/config/dashboard"
 
 export const metadata: Metadata = { title: "Dashboard" }
@@ -18,7 +21,18 @@ export const metadata: Metadata = { title: "Dashboard" }
 export default async function DashboardPage({ searchParams }: PageProps<"/dashboard">) {
   const { user, orgId } = await requireOrg()
   const range = parseRange((await searchParams).range)
-  const canSeeActivity = await can({ audit: ["read"] })
+  const [canSeeActivity, canSeeMoney] = await Promise.all([
+    can({ audit: ["read"] }),
+    can({ invoice: ["read"], pos: ["read"] }),
+  ])
+  // Money in from every module, in the business's own time zone.
+  const moneyDays = Math.min(range.days, 90)
+  const money = canSeeMoney
+    ? await moneyByDay(orgId, {
+        days: moneyDays,
+        timeZone: (await getPosSettings({ orgId })).timeZone,
+      })
+    : null
 
   // Activity data comes from the audit log, so only roles allowed to read it see it.
   const tiles = dashboard.tiles.filter((m) => canSeeActivity || m.id !== "activity")
@@ -53,6 +67,8 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
           <StatTile key={m.id} metric={m} periodLabel={period} />
         ))}
       </div>
+
+      {money && <MoneyIn series={money} days={moneyDays} />}
 
       {trend && <TrendChart metric={trend} />}
 

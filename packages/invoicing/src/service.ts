@@ -14,7 +14,9 @@ import {
   payment,
   user,
 } from "@templates/db/schema"
+import { recordMoney } from "@templates/ledger"
 import { appUrl, membersWithRole, notify, renderEmail, sendEmail } from "@templates/notifications"
+import { announceTask, closeSourceTasks, raiseTask } from "@templates/tasks"
 import {
   and,
   asc,
@@ -585,6 +587,7 @@ export async function voidInvoice(ctx: InvoicingContext, id: string) {
     .set({ status: "void", voidedAt: new Date() })
     .where(and(eq(invoice.id, id), eq(invoice.orgId, ctx.orgId)))
     .returning()
+  await closeSourceTasks(ctx.orgId, { type: "invoice", id })
   await audit(ctx, `${inv.kind}.voided`, `Voided ${inv.kind} ${inv.number}`, {
     target: { type: "invoice", id },
   })
@@ -634,6 +637,22 @@ export async function recordPayment(ctx: InvoicingContext, invoiceId: string, in
       .set({ amountPaidCents: sql`${invoice.amountPaidCents} + ${v.amount}` })
       .where(eq(invoice.id, invoiceId))
       .returning()
+    if (!p) throw new Error("insert failed")
+    // Money in, in the same transaction, so the ledger and the invoice always agree.
+    await recordMoney(tx, {
+      orgId: ctx.orgId,
+      amountCents: v.amount,
+      currency: inv.currency,
+      source: "invoice",
+      refType: "invoice_payment",
+      refId: p.id,
+      customerId: inv.customerId,
+      memo: inv.number,
+      createdBy: ctx.user.id,
+    })
+    // Paid in full: nobody needs to chase it any more.
+    if ((updated?.amountPaidCents ?? 0) >= inv.totalCents)
+      await closeSourceTasks(ctx.orgId, { type: "invoice", id: inv.id }, tx)
     return { payment: p, invoice: updated ?? inv }
   })
 
@@ -679,6 +698,18 @@ export async function deletePayment(ctx: InvoicingContext, paymentId: string) {
       .update(invoice)
       .set({ amountPaidCents: sql`${invoice.amountPaidCents} - ${p.amountCents}` })
       .where(eq(invoice.id, inv.id))
+    // The ledger is append-only: the money going back out is a negative entry.
+    await recordMoney(tx, {
+      orgId: ctx.orgId,
+      amountCents: -p.amountCents,
+      currency: inv.currency,
+      source: "invoice",
+      refType: "invoice_payment",
+      refId: p.id,
+      customerId: inv.customerId,
+      memo: `${inv.number} payment removed`,
+      createdBy: ctx.user.id,
+    })
     return { p, inv }
   })
   await audit(
@@ -744,4 +775,48 @@ export async function overdueInvoices(ctx: Pick<InvoicingContext, "orgId">, toda
     )
     .orderBy(asc(invoice.dueOn))
     .limit(500)
+}
+
+/**
+ * Raises a chase task for every overdue invoice that doesn't have one open,
+ * for whoever handles collections. Safe to run as often as you like.
+ */
+export async function chaseOverdueInvoices(orgId: string, todayStr = today()) {
+  const overdue = await db
+    .select({
+      id: invoice.id,
+      number: invoice.number,
+      totalCents: invoice.totalCents,
+      amountPaidCents: invoice.amountPaidCents,
+      currency: invoice.currency,
+      dueOn: invoice.dueOn,
+      customerName: customer.name,
+    })
+    .from(invoice)
+    .innerJoin(customer, eq(customer.id, invoice.customerId))
+    .where(
+      and(
+        eq(invoice.orgId, orgId),
+        eq(invoice.kind, "invoice"),
+        eq(invoice.status, "sent"),
+        lt(invoice.dueOn, todayStr),
+        sql`${invoice.amountPaidCents} < ${invoice.totalCents}`,
+      ),
+    )
+  let raised = 0
+  for (const inv of overdue) {
+    const t = await raiseTask({
+      orgId,
+      title: `Chase ${inv.number}: ${inv.customerName} owes ${formatMoney(inv.totalCents - inv.amountPaidCents, inv.currency)}`,
+      duty: "collections",
+      dueOn: todayStr,
+      source: { type: "invoice", id: inv.id },
+      description: `Due ${inv.dueOn}. This task closes by itself when the invoice is paid in full.`,
+    })
+    if (t) {
+      raised++
+      await announceTask(orgId, t)
+    }
+  }
+  return raised
 }

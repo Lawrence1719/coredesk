@@ -241,6 +241,7 @@ export function PosSettingsForm({
     currency: string
     taxRate: string
     pricesIncludeTax: boolean
+    requireClockIn: boolean
     maxDiscount: string
     timeZone: string
     receiptHeader: string
@@ -262,6 +263,7 @@ export function PosSettingsForm({
             currency: s("currency") as (typeof CURRENCIES)[number],
             taxRate: s("taxRate"),
             pricesIncludeTax: f.get("pricesIncludeTax") === "on",
+            requireClockIn: f.get("requireClockIn") === "on",
             maxDiscount: s("maxDiscount"),
             timeZone: s("timeZone"),
             receiptHeader: s("receiptHeader"),
@@ -318,6 +320,15 @@ export function PosSettingsForm({
           className="size-4"
         />
         Shelf prices already include tax
+      </label>
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          name="requireClockIn"
+          defaultChecked={initial.requireClockIn}
+          className="size-4"
+        />
+        Only people clocked in under Staff can use the till
       </label>
       <Input
         label="Receipt header"

@@ -34,7 +34,8 @@
     "@templates/bookings": "workspace:*",
     "@templates/pos": "workspace:*",
     "@templates/hr": "workspace:*",
-    "@templates/memberships": "workspace:*"
+    "@templates/memberships": "workspace:*",
+    "@templates/ledger": "workspace:*"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "4.3.5",

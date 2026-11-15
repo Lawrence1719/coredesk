@@ -22,6 +22,7 @@ import {
   deleteDraft as deleteInvoiceDraft,
   getSettings as getInvoiceSettings,
 } from "@templates/invoicing"
+import { recordMoney } from "@templates/ledger"
 import { appUrl, renderEmail, sendEmail } from "@templates/notifications"
 import {
   and,
@@ -146,6 +147,7 @@ export async function listPlans(ctx: Org, opts: { includeArchived?: boolean } = 
       periodUnit: membershipPlan.periodUnit,
       periodCount: membershipPlan.periodCount,
       visitLimit: membershipPlan.visitLimit,
+      tillDiscountBp: membershipPlan.tillDiscountBp,
       status: membershipPlan.status,
       members:
         sql<number>`count(${membership.id}) filter (where ${membership.status} <> 'cancelled')::int`.mapWith(
@@ -174,6 +176,7 @@ export async function savePlan(ctx: MembershipContext, id: string | null, input:
     periodUnit: v.periodUnit,
     periodCount: v.periodCount,
     visitLimit: v.visitLimit,
+    tillDiscountBp: v.tillDiscount,
   }
   try {
     if (id) {
@@ -218,6 +221,32 @@ export async function setPlanStatus(
     `membership_plan.${status === "archived" ? "archived" : "restored"}`,
     `${status === "archived" ? "Archived" : "Restored"} plan ${row.name}`,
   )
+}
+
+/**
+ * Money ledger: a period paid at the desk (cash, card, other) is money in now.
+ * Invoiced periods post when the invoice is paid; free ones move no money.
+ */
+async function paidAtDesk(
+  tx: Tx,
+  ctx: MembershipContext,
+  periodId: string | undefined,
+  paidVia: PaidVia,
+  plan: { name: string; priceCents: number; currency: string },
+  customerId: string,
+) {
+  if (!periodId || paidVia === "invoice" || paidVia === "free") return
+  await recordMoney(tx, {
+    orgId: ctx.orgId,
+    amountCents: plan.priceCents,
+    currency: plan.currency,
+    source: "membership",
+    refType: "membership_period",
+    refId: periodId,
+    customerId,
+    memo: plan.name,
+    createdBy: ctx.user.id,
+  })
 }
 
 // ---------- Memberships ----------
@@ -328,17 +357,21 @@ export async function startMembership(ctx: MembershipContext, input: StartInput)
         })
         .returning()
       if (!m) throw new Error("insert failed")
-      await tx.insert(membershipPeriod).values({
-        orgId: ctx.orgId,
-        membershipId: m.id,
-        startDay: v.startDay,
-        endDay: end,
-        priceCents: plan.priceCents,
-        currency: plan.currency,
-        paidVia: v.paidVia,
-        invoiceId: inv?.id ?? null,
-        createdBy: ctx.user.id,
-      })
+      const [period] = await tx
+        .insert(membershipPeriod)
+        .values({
+          orgId: ctx.orgId,
+          membershipId: m.id,
+          startDay: v.startDay,
+          endDay: end,
+          priceCents: plan.priceCents,
+          currency: plan.currency,
+          paidVia: v.paidVia,
+          invoiceId: inv?.id ?? null,
+          createdBy: ctx.user.id,
+        })
+        .returning({ id: membershipPeriod.id })
+      await paidAtDesk(tx, ctx, period?.id, v.paidVia, plan, c.id)
       await event(
         tx,
         ctx,
@@ -391,17 +424,21 @@ export async function renewMembership(ctx: MembershipContext, id: string, input:
         .set({ periodStart: start, periodEnd: end, remindedFor: null })
         .where(eq(membership.id, id))
         .returning()
-      await tx.insert(membershipPeriod).values({
-        orgId: ctx.orgId,
-        membershipId: id,
-        startDay: start,
-        endDay: end,
-        priceCents: plan.priceCents,
-        currency: plan.currency,
-        paidVia: v.paidVia,
-        invoiceId: inv?.id ?? null,
-        createdBy: ctx.user.id,
-      })
+      const [period] = await tx
+        .insert(membershipPeriod)
+        .values({
+          orgId: ctx.orgId,
+          membershipId: id,
+          startDay: start,
+          endDay: end,
+          priceCents: plan.priceCents,
+          currency: plan.currency,
+          paidVia: v.paidVia,
+          invoiceId: inv?.id ?? null,
+          createdBy: ctx.user.id,
+        })
+        .returning({ id: membershipPeriod.id })
+      await paidAtDesk(tx, ctx, period?.id, v.paidVia, plan, pre.customerId)
       await event(
         tx,
         ctx,

@@ -46,6 +46,11 @@ await createBooking(ctx, {
 })
 ```
 
+## Connections
+
+- Marking a booking **completed** charges it once: a person pays at the visit (money ledger); a business customer gets a draft invoice (Invoicing). Free services aren't charged.
+- **Staff & HR:** when a bookable person is linked to a user with an employee record, their approved leave removes their slots and staff can't book them on those days.
+
 ## Make it yours
 
 - **Take deposits**: create a Stripe Checkout session after `bookOnline` and confirm the booking from the webhook (use `requireApproval` until paid).

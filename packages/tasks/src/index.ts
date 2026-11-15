@@ -1,3 +1,12 @@
+export {
+  announceTask,
+  assigneeFor,
+  closeSourceTasks,
+  type Duty,
+  getTaskRouting,
+  raiseTask,
+  setTaskRouting,
+} from "./auto"
 export * from "./definitions"
 export {
   addChecklistItem,
