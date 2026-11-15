@@ -29,6 +29,16 @@ export const notificationTypes = {
     description: "Sent to owners and admins.",
     defaults: { inApp: true, email: false },
   },
+  "approval.needed": {
+    label: "Something needs your approval",
+    description: "Purchases, bills and expenses waiting on you.",
+    defaults: { inApp: true, email: true },
+  },
+  "approval.decided": {
+    label: "Your request is approved or rejected",
+    description: "When the last approver decides.",
+    defaults: { inApp: true, email: false },
+  },
   "task.assigned": {
     label: "A task is assigned to you",
     description: "When someone else assigns you a task.",

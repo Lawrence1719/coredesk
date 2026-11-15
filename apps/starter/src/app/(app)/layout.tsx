@@ -1,5 +1,6 @@
 import { auth } from "@templates/auth"
 import { requireOrg } from "@templates/auth/guards"
+import { getFeatures, type ModuleKey } from "@templates/features"
 import { unreadCount } from "@templates/notifications"
 import { allowedHrefs } from "@templates/shell/server"
 import { headers } from "next/headers"
@@ -10,9 +11,10 @@ import { nav } from "@/config/nav"
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const { user, orgId } = await requireOrg()
+  const features = await getFeatures(orgId)
   const [orgs, allowed, unread] = await Promise.all([
     auth.api.listOrganizations({ headers: await headers() }),
-    allowedHrefs(nav),
+    allowedHrefs(nav, (f) => features.modules[f as ModuleKey] !== false),
     unreadCount({ userId: user.id, orgId }),
   ])
 

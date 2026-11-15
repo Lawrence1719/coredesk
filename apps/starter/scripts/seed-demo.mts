@@ -12,6 +12,10 @@ if (existsSync("../../.env")) process.loadEnvFile("../../.env")
 
 const { db } = await import("@templates/db")
 const {
+  approvalDecision,
+  approvalRequest,
+  approvalRule,
+  approvalRuleStep,
   auditLog,
   booking,
   bookingHours,
@@ -23,6 +27,7 @@ const {
   customerContact,
   deal,
   employee,
+  expense,
   hrDepartment,
   hrHoliday,
   hrSettings,
@@ -40,6 +45,7 @@ const {
   membershipPlan,
   membershipSettings,
   orderSettings,
+  orgFeatures,
   organization,
   payment,
   posPayment,
@@ -1427,6 +1433,224 @@ if (monthlyPlan && annualPlan && packPlan) {
   }
 }
 
+// ---------- Features, approvals and expenses ----------
+await db.insert(orgFeatures).values({
+  orgId: org.id,
+  settings: { business: { currency: "USD", timeZone: TZ } },
+})
+// Department heads approve their department's requests.
+const [leadershipDept, storesDept, warehouseDept, financeDept] = depts
+for (const [d, head] of [
+  [leadershipDept, staffIds[0]],
+  [storesDept, staffIds[1]],
+  [warehouseDept, staffIds[5]],
+  [financeDept, staffIds[7]],
+] as const)
+  if (d && head)
+    await db.update(hrDepartment).set({ headEmployeeId: head }).where(eq(hrDepartment.id, d.id))
+
+type SeedStep = {
+  approverType: "role" | "department_head"
+  approverRole: "owner" | "admin" | null
+  approverUserId: null
+}
+const rule = async (
+  name: string,
+  where: { minAmountCents?: number; category?: string },
+  steps: SeedStep[],
+) => {
+  const [r] = await db
+    .insert(approvalRule)
+    .values({
+      orgId: org.id,
+      docType: "expense",
+      name,
+      minAmountCents: where.minAmountCents ?? null,
+      currency: where.minAmountCents != null ? "USD" : null,
+      category: where.category ?? null,
+    })
+    .returning()
+  if (!r) throw new Error("rule insert failed")
+  await db
+    .insert(approvalRuleStep)
+    .values(steps.map((st, position) => ({ orgId: org.id, ruleId: r.id, position, ...st })))
+  return { ...r, steps }
+}
+const head: SeedStep = { approverType: "department_head", approverRole: null, approverUserId: null }
+const ownerStep: SeedStep = { approverType: "role", approverRole: "owner", approverUserId: null }
+const deptRule = await rule("Department sign-off", { minAmountCents: 20_000 }, [head])
+const bigRule = await rule("Big spend", { minAmountCents: 100_000 }, [head, ownerStep])
+await rule("Equipment", { category: "equipment" }, [ownerStep])
+
+type ExpenseSeed = {
+  ago: number
+  cents: number
+  category: string
+  description: string
+  by: number
+  dept: typeof storesDept
+  status: "approved" | "submitted" | "rejected"
+  via?: "cash" | "card" | "bank"
+}
+const monthly = (
+  days: number[],
+  cents: () => number,
+  category: string,
+  description: string,
+  via: "card" | "bank",
+): ExpenseSeed[] =>
+  days.map((ago) => ({
+    ago,
+    cents: cents(),
+    category,
+    description,
+    by: 7,
+    dept: financeDept,
+    status: "approved",
+    via,
+  }))
+const expenseSeed: ExpenseSeed[] = [
+  ...monthly([85, 55, 25], () => 90_000, "rent", "Shop rent", "bank"),
+  ...monthly(
+    [80, 50, 20],
+    () => 14_500 + Math.floor(Math.random() * 3000),
+    "utilities",
+    "Electricity and water",
+    "bank",
+  ),
+  ...monthly([70, 42, 12], () => 12_900, "software", "Accounting software", "card"),
+  ...Array.from(
+    { length: 14 },
+    (_, k): ExpenseSeed => ({
+      ago: 88 - k * 6,
+      cents: 1_500 + Math.floor(Math.random() * 14_000),
+      category: pick(["supplies", "supplies", "travel", "meals", "repairs"]),
+      description: pick([
+        "Cleaning supplies",
+        "Cups and lids",
+        "Taxi to supplier",
+        "Team lunch",
+        "Fix grinder hopper",
+        "Printer paper",
+      ]),
+      by: pick([1, 2, 3, 5, 6]),
+      dept: pick([storesDept, warehouseDept]),
+      status: "approved",
+    }),
+  ),
+  {
+    ago: 30,
+    cents: 145_000,
+    category: "marketing",
+    description: "Market stall for the weekend fair",
+    by: 1,
+    dept: storesDept,
+    status: "approved",
+  },
+  {
+    ago: 9,
+    cents: 64_000,
+    category: "repairs",
+    description: "Delivery van service",
+    by: 9,
+    dept: warehouseDept,
+    status: "rejected",
+  },
+  {
+    ago: 2,
+    cents: 32_500,
+    category: "supplies",
+    description: "Shelving for the stock room",
+    by: 6,
+    dept: warehouseDept,
+    status: "submitted",
+  },
+  {
+    ago: 1,
+    cents: 180_000,
+    category: "marketing",
+    description: "Window signage and printing",
+    by: 2,
+    dept: storesDept,
+    status: "submitted",
+  },
+]
+let expenseCount = 0
+for (const x of expenseSeed) {
+  const by = people[x.by]
+  if (!by) continue
+  const at = daysAgo(x.ago)
+  const [e] = await db
+    .insert(expense)
+    .values({
+      orgId: org.id,
+      spentOn: addDay(todayIn(TZ), -x.ago),
+      amountCents: x.cents,
+      currency: "USD",
+      category: x.category,
+      description: x.description,
+      paidVia: x.via ?? pick(["cash", "card"] as const),
+      departmentId: x.dept?.id ?? null,
+      status: x.status,
+      submittedBy: by.id,
+      postedAt: x.status === "approved" ? new Date(at.getTime() + 3_600_000) : null,
+      createdAt: at,
+    })
+    .returning()
+  if (!e) continue
+  expenseCount++
+  // Rent and bills are filed by the accountant, who heads Finance: one sign-off from the owner.
+  const r = x.cents >= 100_000 ? bigRule : x.cents >= 20_000 ? deptRule : null
+  if (!r) continue
+  const headUser =
+    x.dept?.id === storesDept?.id
+      ? people[1]
+      : x.dept?.id === warehouseDept?.id
+        ? people[5]
+        : people[0]
+  const decided = x.status !== "submitted"
+  const last = r.steps.length - 1
+  // A waiting multi-step request has its first sign-off and waits on the next.
+  const current = decided ? last : Math.min(1, last)
+  const [req] = await db
+    .insert(approvalRequest)
+    .values({
+      orgId: org.id,
+      docType: "expense",
+      docId: e.id,
+      title: `$${(x.cents / 100).toFixed(2)} · ${x.description}`,
+      link: `/expenses/${e.id}`,
+      amountCents: x.cents,
+      currency: "USD",
+      departmentId: x.dept?.id ?? null,
+      category: x.category,
+      requesterId: by.id,
+      ruleId: r.id,
+      steps: r.steps,
+      currentStep: current,
+      status: x.status === "submitted" ? "pending" : x.status,
+      decidedAt: decided ? new Date(at.getTime() + 3_600_000) : null,
+      createdAt: at,
+    })
+    .returning()
+  if (!req) continue
+  const decisions = []
+  for (let step = 0; step < (decided ? r.steps.length : current); step++) {
+    const rejected = step === last && x.status === "rejected"
+    const decider = r.steps[step]?.approverType === "role" ? people[0] : headUser
+    decisions.push({
+      orgId: org.id,
+      requestId: req.id,
+      step,
+      deciderId: decider?.id ?? null,
+      approved: !rejected,
+      note: rejected ? "Wait for the warranty check first" : null,
+      decidedAt: new Date(at.getTime() + (step + 1) * 1_800_000),
+    })
+  }
+  if (decisions.length) await db.insert(approvalDecision).values(decisions)
+}
+
 // ---------- Money ledger ----------
 // The seed writes records directly, so post their money the way the modules
 // would have: till sales and refunds, invoice payments, desk-paid club
@@ -1456,9 +1680,14 @@ await db.execute(sql`
     from booking b join booking_service s on s.id = b.service_id
     left join customer c on c.id = b.customer_id
     where b.org_id = ${org.id} and b.status = 'completed' and s.price_cents > 0 and (c.kind is null or c.kind <> 'company')`)
+// Money out: approved expenses.
+await db.execute(sql`
+  insert into money_entry (org_id, occurred_at, amount_cents, currency, source, ref_type, ref_id, memo)
+  select org_id, posted_at, -amount_cents, currency, 'expense', 'expense', id, category || ': ' || description
+    from expense where org_id = ${org.id} and status = 'approved'`)
 
 console.info(
-  `Seeded "${org.name}" with ${people.length} members, ${rows.length} activity entries, ${crmCount} customers, ${taskCount} tasks, ${docs.length} invoices and quotes, ${productCount} products, ${orderSeed.length} orders, ${bookingCount} bookings, ${posSales} till sales over ${posShifts} shifts, ${staffIds.length} employees with ${entries} time entries, ${leaves} leave requests, and ${memberCount} memberships with ${visitCount} visits.`,
+  `Seeded "${org.name}" with ${people.length} members, ${rows.length} activity entries, ${crmCount} customers, ${taskCount} tasks, ${docs.length} invoices and quotes, ${productCount} products, ${orderSeed.length} orders, ${bookingCount} bookings, ${posSales} till sales over ${posShifts} shifts, ${staffIds.length} employees with ${entries} time entries, ${leaves} leave requests, ${memberCount} memberships with ${visitCount} visits, and ${expenseCount} expenses with approval rules.`,
 )
 console.info(`Switch to it from the organization menu as ${ownerEmail}.`)
 process.exit(0)

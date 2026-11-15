@@ -1,5 +1,6 @@
 import type { NavGroup } from "@templates/shell"
 import {
+  Activity,
   Bell,
   Boxes,
   Building2,
@@ -12,13 +13,17 @@ import {
   Handshake,
   IdCard,
   LayoutDashboard,
+  ListChecks,
   ReceiptText,
   ScrollText,
   ShoppingCart,
+  Stamp,
   Store,
+  ToggleRight,
   UserRound,
   Users,
   UsersRound,
+  Wallet,
 } from "lucide-react"
 
 /**
@@ -38,6 +43,7 @@ export const nav: NavGroup[] = [
       {
         title: "Customers",
         href: "/customers",
+        feature: "crm",
         icon: Users,
         permission: { customer: ["read"] },
         keywords: ["crm", "clients", "contacts", "companies", "leads"],
@@ -45,6 +51,7 @@ export const nav: NavGroup[] = [
       {
         title: "Deals",
         href: "/deals",
+        feature: "crm",
         icon: Handshake,
         permission: { deal: ["read"] },
         keywords: ["pipeline", "sales", "opportunities"],
@@ -52,6 +59,7 @@ export const nav: NavGroup[] = [
       {
         title: "Orders",
         href: "/orders",
+        feature: "orders",
         icon: ShoppingCart,
         permission: { order: ["read"] },
         keywords: ["sales orders", "fulfillment", "shipping", "delivery"],
@@ -59,6 +67,7 @@ export const nav: NavGroup[] = [
       {
         title: "Point of sale",
         href: "/pos",
+        feature: "pos",
         icon: Store,
         permission: { pos: ["read"] },
         keywords: ["pos", "till", "register", "checkout", "cash", "receipt", "shift", "retail"],
@@ -66,6 +75,7 @@ export const nav: NavGroup[] = [
       {
         title: "Invoices",
         href: "/invoices",
+        feature: "invoicing",
         icon: ReceiptText,
         permission: { invoice: ["read"] },
         keywords: ["billing", "quotes", "estimates", "payments", "receivables"],
@@ -78,6 +88,7 @@ export const nav: NavGroup[] = [
       {
         title: "Bookings",
         href: "/bookings",
+        feature: "bookings",
         icon: CalendarDays,
         permission: { booking: ["read"] },
         keywords: ["appointments", "calendar", "schedule", "reservations", "slots"],
@@ -85,6 +96,7 @@ export const nav: NavGroup[] = [
       {
         title: "Memberships",
         href: "/memberships",
+        feature: "memberships",
         icon: IdCard,
         permission: { membership: ["read"] },
         keywords: ["members", "plans", "subscriptions", "check-in", "gym", "renewals", "passes"],
@@ -92,6 +104,7 @@ export const nav: NavGroup[] = [
       {
         title: "Staff",
         href: "/hr",
+        feature: "hr",
         icon: UsersRound,
         permission: { hr: ["self"] },
         keywords: ["hr", "employees", "people", "team", "directory", "leave", "timesheets"],
@@ -99,6 +112,7 @@ export const nav: NavGroup[] = [
       {
         title: "My time & leave",
         href: "/hr/me",
+        feature: "hr",
         icon: Clock,
         permission: { hr: ["self"] },
         keywords: ["clock in", "clock out", "attendance", "vacation", "time off", "leave request"],
@@ -106,6 +120,7 @@ export const nav: NavGroup[] = [
       {
         title: "Inventory",
         href: "/inventory",
+        feature: "inventory",
         icon: Boxes,
         permission: { inventory: ["read"] },
         keywords: ["stock", "products", "warehouse", "sku", "reorder", "locations"],
@@ -116,8 +131,23 @@ export const nav: NavGroup[] = [
     label: "Workspace",
     items: [
       {
+        title: "Approvals",
+        href: "/approvals",
+        icon: Stamp,
+        keywords: ["approve", "reject", "sign off", "requests", "inbox"],
+      },
+      {
+        title: "Expenses",
+        href: "/expenses",
+        icon: Wallet,
+        feature: "expenses",
+        permission: { expense: ["submit"] },
+        keywords: ["spend", "receipts", "costs", "money out", "reimbursement"],
+      },
+      {
         title: "Tasks",
         href: "/tasks",
+        feature: "tasks",
         icon: CheckSquare,
         permission: { task: ["read"] },
         keywords: ["todo", "to-do", "assignments", "my tasks", "checklist"],
@@ -125,6 +155,7 @@ export const nav: NavGroup[] = [
       {
         title: "Projects",
         href: "/projects",
+        feature: "projects",
         icon: FolderKanban,
         permission: { project: ["read"] },
         keywords: ["board", "kanban", "progress"],
@@ -132,6 +163,7 @@ export const nav: NavGroup[] = [
       {
         title: "Files",
         href: "/files",
+        feature: "files",
         icon: FolderOpen,
         permission: { file: ["read"] },
         keywords: ["upload", "documents", "attachments"],
@@ -139,6 +171,7 @@ export const nav: NavGroup[] = [
       {
         title: "Forms",
         href: "/forms",
+        feature: "forms",
         icon: ClipboardList,
         permission: { form: ["manage"] },
         keywords: ["survey", "intake", "responses"],
@@ -165,6 +198,27 @@ export const nav: NavGroup[] = [
         href: "/settings/organization",
         icon: Building2,
         keywords: ["team", "members", "invite"],
+      },
+      {
+        title: "Features",
+        href: "/settings/features",
+        icon: ToggleRight,
+        permission: { organization: ["update"] },
+        keywords: ["modules", "switch", "turn on", "turn off", "business", "currency", "time zone"],
+      },
+      {
+        title: "Approval rules",
+        href: "/settings/approvals",
+        icon: ListChecks,
+        permission: { approval: ["manage"] },
+        keywords: ["approvers", "thresholds", "levels", "sign off"],
+      },
+      {
+        title: "Event log",
+        href: "/settings/events",
+        icon: Activity,
+        permission: { audit: ["read"] },
+        keywords: ["events", "automation", "subscribers", "webhooks", "connections"],
       },
       {
         title: "Audit log",

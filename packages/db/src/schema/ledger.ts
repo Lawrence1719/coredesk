@@ -1,13 +1,28 @@
 import { sql } from "drizzle-orm"
-import { bigint, foreignKey, index, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core"
+import {
+  bigint,
+  date,
+  foreignKey,
+  index,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from "drizzle-orm/pg-core"
 
 import { organization, user } from "./auth"
 import { customer } from "./crm"
+import { hrDepartment } from "./hr"
 
-export const MONEY_SOURCES = ["pos", "invoice", "booking", "membership"] as const
+/** Money in. */
+export const MONEY_IN_SOURCES = ["pos", "invoice", "booking", "membership"] as const
+/** Money out (recorded as negative amounts). */
+export const MONEY_OUT_SOURCES = ["purchase", "expense", "payroll"] as const
+export const MONEY_SOURCES = [...MONEY_IN_SOURCES, ...MONEY_OUT_SOURCES] as const
 
 /**
- * Money in, from every module, in one append-only ledger. A sale at the till,
+ * Money in and out, from every module, in one append-only ledger. A sale at the till,
  * an invoice payment, a finished booking and a club renewal paid at the desk
  * each add a row in the same transaction as the record they come from.
  * Refunds and reversals are negative rows; nothing is ever edited.
@@ -45,3 +60,45 @@ export const moneyEntry = pgTable(
 
 export type MoneyEntry = typeof moneyEntry.$inferSelect
 export type MoneySource = (typeof MONEY_SOURCES)[number]
+
+export const EXPENSE_STATUSES = ["submitted", "approved", "rejected", "cancelled"] as const
+export const EXPENSE_PAID_VIA = ["cash", "card", "bank", "other"] as const
+
+/**
+ * Money spent outside purchasing: rent, a taxi, a repair. Goes through
+ * approvals when a rule says so; once approved it's posted to the money
+ * ledger as money out.
+ */
+export const expense = pgTable(
+  "expense",
+  {
+    id: uuid("id").default(sql`gen_random_uuid()`).primaryKey(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    spentOn: date("spent_on").notNull(),
+    amountCents: bigint("amount_cents", { mode: "number" }).notNull(),
+    currency: text("currency").notNull(),
+    category: text("category").notNull(),
+    description: text("description").notNull(),
+    paidVia: text("paid_via", { enum: EXPENSE_PAID_VIA }).notNull(),
+    departmentId: uuid("department_id"),
+    status: text("status", { enum: EXPENSE_STATUSES }).notNull().default("submitted"),
+    submittedBy: uuid("submitted_by").references(() => user.id, { onDelete: "set null" }),
+    /** When it went into the money ledger. */
+    postedAt: timestamp("posted_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index("expense_org_idx").on(t.orgId, t.spentOn.desc()),
+    index("expense_status_idx").on(t.orgId, t.status),
+    unique("expense_id_org_uq").on(t.id, t.orgId),
+    foreignKey({
+      name: "expense_department_fk",
+      columns: [t.departmentId, t.orgId],
+      foreignColumns: [hrDepartment.id, hrDepartment.orgId],
+    }).onDelete("no action"),
+  ],
+)
+
+export type Expense = typeof expense.$inferSelect

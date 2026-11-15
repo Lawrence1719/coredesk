@@ -34,7 +34,11 @@ packages/bookings  Services, hours, slots, public booking page
 packages/pos       Till, receipts, refunds, cash drawer, shift reports
 packages/hr        Employee records, time clock, timesheets, leave
 packages/memberships  Plans, renewals, check-in desk, member cards
-packages/ledger    One money ledger every module posts to
+packages/ledger    One money ledger every module posts to, in and out
+packages/features  Per-business switches: modules, approvals, automation
+packages/events    Business events: outbox, subscribers, retries
+packages/approvals  Approval rules, steps and inbox for any document
+packages/expenses  Money spent, through approvals, posted as money out
 ```
 
 ## Quickstart
@@ -56,7 +60,7 @@ docker compose up -d
 pnpm test
 ```
 
-325 integration tests run against a throwaway Postgres database and the real auth handler — no mocked database. They cover sign-in and rate limiting, cross-site request protection, tenant isolation, every role's permissions, the audit log (correct actor, tamper resistance, org scoping, CSV safety), dashboard metrics (day bucketing, period comparison, org scoping), notifications (right recipients, preferences, inbox isolation, email escaping), files (type detection, name sanitizing, org isolation, delete rights), forms (validation, spam protection, members-only access, org isolation), the CRM (search, pipeline moves, money parsing, owner checks, database-level tenant links), tasks (repeat rules, due buckets, delete rights, comment notifications), invoicing (exact money math, gap-free numbering under concurrency, no overpayment, database-locked sent invoices), inventory (no overselling under concurrency, deadlock-free transfers, append-only stock ledger), orders (all-or-nothing fulfillment from stock, locked finished orders, append-only history), bookings (no double booking under concurrency, daylight-saving-safe slots, bot and rate limits), the point of sale (no double charges on retries, no overselling, refunds never exceed the sale, drawer math, locked sales and closed shifts), staff & HR (private fields hidden, no overlapping time or leave, balances that can't be overdrawn under concurrency, no self-approval), and memberships (visit limits and double scans under concurrency, one renewal per period, replaced cards stop working, scheduled jobs that are safe to repeat). CI runs lint, typecheck, tests and build on every push.
+345 integration tests run against a throwaway Postgres database and the real auth handler — no mocked database. They cover sign-in and rate limiting, cross-site request protection, tenant isolation, every role's permissions, the audit log (correct actor, tamper resistance, org scoping, CSV safety), dashboard metrics (day bucketing, period comparison, org scoping), notifications (right recipients, preferences, inbox isolation, email escaping), files (type detection, name sanitizing, org isolation, delete rights), forms (validation, spam protection, members-only access, org isolation), the CRM (search, pipeline moves, money parsing, owner checks, database-level tenant links), tasks (repeat rules, due buckets, delete rights, comment notifications), invoicing (exact money math, gap-free numbering under concurrency, no overpayment, database-locked sent invoices), inventory (no overselling under concurrency, deadlock-free transfers, append-only stock ledger), orders (all-or-nothing fulfillment from stock, locked finished orders, append-only history), bookings (no double booking under concurrency, daylight-saving-safe slots, bot and rate limits), the point of sale (no double charges on retries, no overselling, refunds never exceed the sale, drawer math, locked sales and closed shifts), staff & HR (private fields hidden, no overlapping time or leave, balances that can't be overdrawn under concurrency, no self-approval), memberships (visit limits and double scans under concurrency, one renewal per period, replaced cards stop working, scheduled jobs that are safe to repeat), and the foundations (events only when their change commits, one run per subscriber under racing dispatchers, retries with backoff, multi-step approvals with one decision per step and no self-approval, features that survive bad data). CI runs lint, typecheck, tests and build on every push.
 
 ## Modules
 
@@ -88,11 +92,25 @@ All seven core modules are done; business modules are shipping now. Everything i
 | [Staff & HR](packages/hr)                  | Employee records, time clock, timesheets, leave with approvals             | ✅ v0.1 |
 | [Memberships](packages/memberships)        | Plans, renewals, pause, check-in desk, member cards, reminders             | ✅ v0.1 |
 
+### Foundations
+
+Shared pieces the business modules build on. Every business chooses how it works.
+
+| Module                                 | What it gives you                                                                        | Status  |
+| -------------------------------------- | ---------------------------------------------------------------------------------------- | ------- |
+| [Business features](packages/features) | Per-business switches: modules on/off, approvals, automation, currency and time zone     | ✅ v0.1 |
+| [Business events](packages/events)     | Modules announce what happened; others react. Outbox, retries, an event log              | ✅ v0.1 |
+| [Approvals](packages/approvals)        | One engine for every sign-off: none, one step, or levels by amount, department, category | ✅ v0.1 |
+| [Money ledger](packages/ledger)        | Money in and out from every module, append-only; profit on the dashboard                 | ✅ v0.1 |
+| [Expenses](packages/expenses)          | Money spent outside purchasing, through approvals, posted as money out                   | ✅ v0.1 |
+
 ## How the modules connect
 
-The business modules share one database and work as one system. Each link is
-made in the same transaction as the record it comes from, and is covered by
-`tests/integration/connections.test.ts`.
+The business modules share one database and work as one system. Direct links
+are made in the same transaction as the record they come from; looser ones go
+through [business events](packages/events), so a module can react to another
+without depending on it. Covered by `tests/integration/connections.test.ts` and
+`tests/integration/foundations.test.ts`.
 
 | When this happens                         | This follows                                                                                   | Modules                     |
 | ----------------------------------------- | ---------------------------------------------------------------------------------------------- | --------------------------- |
@@ -103,17 +121,20 @@ made in the same transaction as the record it comes from, and is covered by
 | A club member buys at the till            | Their plan's till discount applies automatically                                               | Memberships → POS           |
 | Someone uses the till (optional setting)  | They must be clocked in                                                                        | Staff & HR → POS            |
 | Leave is approved                         | That person's bookable slots disappear; leave over their bookings is refused                   | Staff & HR ↔ Bookings       |
-| A deal is won                             | A draft order is created for the customer, once                                                | CRM → Orders                |
+| A deal is won                             | A draft order is created for the customer, once (an event; can be switched off)                | CRM → Orders                |
 | Stock falls to its reorder point          | A reorder task for whoever handles reorders; stock back above closes it                        | Inventory → Tasks           |
 | An invoice goes overdue (daily job)       | A chase task for whoever handles collections; paying in full closes it                         | Invoicing → Tasks           |
+| Something needs a sign-off                | The approvers for the matching rule are notified; the requester hears the outcome              | Approvals → Notifications   |
+| An expense is approved                    | Money out on the ledger, so the dashboard shows profit                                         | Expenses → Ledger           |
 
-The dashboard shows money in from every source, and each customer's page shows
+The dashboard shows money in and out from every source, with the net, and each customer's page shows
 what they've done across the business: money paid, membership, bookings, till
 purchases and orders.
 
 **Scheduled work:** call `GET /api/cron/daily` hourly with
-`Authorization: Bearer $CRON_SECRET` to run membership renewals and reminders
-and raise chase tasks for overdue invoices.
+`Authorization: Bearer $CRON_SECRET` to run membership renewals and reminders,
+raise chase tasks for overdue invoices, and retry any event subscribers that
+failed.
 
 ## License
 

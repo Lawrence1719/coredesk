@@ -22,9 +22,11 @@ import {
   updateCustomer,
   updateDeal,
 } from "@templates/crm"
-import { orderFromDeal } from "@templates/orders"
+import { orderForDeal } from "@templates/orders"
 import { redirect } from "next/navigation"
 import { z } from "zod"
+
+import { flushEvents, flushEventsLater } from "@/lib/events"
 
 export type CrmResult =
   | { ok: true; id?: string; orderId?: string; orderNumber?: string }
@@ -32,6 +34,8 @@ export type CrmResult =
 
 async function ctxWith(permission: Permissions) {
   const { user, orgId } = await requirePermission(permission)
+  // Whatever this action announces runs after the response.
+  flushEventsLater(orgId)
   return { orgId, user: { id: user.id, name: user.name, email: user.email } }
 }
 
@@ -127,10 +131,13 @@ export async function moveDealAction(id: string, stage: string) {
     if (!parsed.success) throw new CrmError("Unknown stage.", 400)
     const ctx = await ctxWith(dealWrite)
     await moveDeal(ctx, id, parsed.data)
-    // Orders: a won deal becomes a draft order, for people who can take orders.
-    if (parsed.data === "won" && (await can({ order: ["write"] }))) {
-      const { order } = await orderFromDeal(ctx, id)
-      return { orderId: order.id, orderNumber: order.number }
+    // Orders: a won deal becomes a draft order (an event subscriber does it).
+    // Run it now so the board can link to the order.
+    if (parsed.data === "won") {
+      await flushEvents(ctx.orgId)
+      const order = await orderForDeal(ctx.orgId, id)
+      if (order && (await can({ order: ["read"] })))
+        return { orderId: order.id, orderNumber: order.number }
     }
   })
 }

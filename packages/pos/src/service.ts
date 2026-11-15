@@ -23,6 +23,7 @@ import {
   stockLevel,
   user,
 } from "@templates/db/schema"
+import { emit } from "@templates/events"
 import {
   InventoryError,
   issueMany,
@@ -822,6 +823,18 @@ export async function checkout(ctx: PosContext, input: CheckoutInput, opts: Chec
       memo: number,
       createdBy: ctx.user.id,
     })
+    await emit(tx, {
+      orgId: ctx.orgId,
+      type: "sale.completed",
+      payload: {
+        saleId: sale.id,
+        customerId: v.customerId ?? null,
+        totalCents: cart.totalCents,
+        currency: settings.currency,
+      },
+      ref: { type: "pos_sale", id: sale.id },
+      actorId: ctx.user.id,
+    })
     return { sale, replay: false as const }
   })
   if (!result.replay) await sendLowStockAlerts(ctx, low)
@@ -988,6 +1001,13 @@ export async function refundSale(ctx: PosContext, saleId: string, input: RefundI
       customerId: sale.customerId,
       memo: `Refund on ${sale.number}`,
       createdBy: ctx.user.id,
+    })
+    await emit(tx, {
+      orgId: ctx.orgId,
+      type: "sale.refunded",
+      payload: { saleId, refundId: row.id, amountCents: amount, currency: settings.currency },
+      ref: { type: "pos_sale", id: saleId },
+      actorId: ctx.user.id,
     })
 
     const back = items.filter((i) => i.line.productId)

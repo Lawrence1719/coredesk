@@ -1,17 +1,29 @@
 import "server-only"
 
 import { db } from "@templates/db"
-import { MONEY_SOURCES, type MoneySource, moneyEntry } from "@templates/db/schema"
+import {
+  MONEY_IN_SOURCES,
+  MONEY_OUT_SOURCES,
+  MONEY_SOURCES,
+  type MoneySource,
+  moneyEntry,
+} from "@templates/db/schema"
 import { and, desc, eq, sql } from "drizzle-orm"
 
-export { MONEY_SOURCES, type MoneySource }
+export { MONEY_IN_SOURCES, MONEY_OUT_SOURCES, MONEY_SOURCES, type MoneySource }
 
 export const SOURCE_LABELS: Record<MoneySource, string> = {
   pos: "Till",
   invoice: "Invoices paid",
   booking: "Bookings",
   membership: "Memberships",
+  purchase: "Purchases",
+  expense: "Expenses",
+  payroll: "Payroll",
 }
+
+const OUT = new Set<string>(MONEY_OUT_SOURCES)
+export const isMoneyOut = (s: MoneySource) => OUT.has(s)
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0]
 
@@ -28,9 +40,10 @@ export type MoneyInput = {
 }
 
 /**
- * Records money in (or, when negative, back out). Call it inside the same
- * transaction as the record it comes from, so the two can never disagree.
- * Zero amounts are skipped (a free sale moves no money).
+ * Records money moving. Money in is positive (a refund of it is negative);
+ * money out (purchases, expenses, payroll) is negative (money coming back
+ * is positive). Call it inside the same transaction as the record it comes
+ * from, so the two can never disagree. Zero amounts are skipped.
  */
 export async function recordMoney(t: Tx | typeof db, m: MoneyInput) {
   if (!Number.isInteger(m.amountCents)) throw new Error("ledger amounts are whole cents")
@@ -145,4 +158,26 @@ export async function entriesFor(orgId: string, refType: string, refId: string) 
       ),
     )
     .orderBy(desc(moneyEntry.occurredAt))
+}
+
+/**
+ * Money in, money out and what's left (net) per day for the last `days`
+ * days, one series per currency. Money out is reported as a positive
+ * number. Built on `moneyByDay`, so the split by source is there too.
+ */
+export async function moneyFlow(orgId: string, opts: { days?: number; timeZone?: string } = {}) {
+  const series = await moneyByDay(orgId, opts)
+  return series.map((s) => {
+    const days = s.days.map((d) => {
+      const inCents = MONEY_IN_SOURCES.reduce((n, k) => n + d.bySource[k], 0)
+      const outCents = -MONEY_OUT_SOURCES.reduce((n, k) => n + d.bySource[k], 0)
+      return { day: d.day, inCents, outCents, netCents: inCents - outCents, bySource: d.bySource }
+    })
+    const sum = (k: "inCents" | "outCents" | "netCents") => days.reduce((n, d) => n + d[k], 0)
+    return {
+      currency: s.currency,
+      days,
+      totals: { inCents: sum("inCents"), outCents: sum("outCents"), netCents: sum("netCents") },
+    }
+  })
 }

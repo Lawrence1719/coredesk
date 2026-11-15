@@ -702,6 +702,16 @@ const pgCode = (e: unknown): string | undefined => {
  * has one line for the deal's value; edit it to add products before
  * confirming. Calling it again returns the order already made.
  */
+/** The order made from a deal, if any. */
+export async function orderForDeal(orgId: string, dealId: string) {
+  if (!isUuid(dealId)) return null
+  const [o] = await db
+    .select({ id: salesOrder.id, number: salesOrder.number })
+    .from(salesOrder)
+    .where(and(eq(salesOrder.orgId, orgId), eq(salesOrder.dealId, dealId)))
+  return o ?? null
+}
+
 export async function orderFromDeal(ctx: OrdersContext, dealId: string) {
   if (!isUuid(dealId)) throw notFound()
   const [d] = await db

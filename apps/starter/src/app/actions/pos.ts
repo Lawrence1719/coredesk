@@ -21,6 +21,8 @@ import {
   updatePosSettings,
 } from "@templates/pos"
 
+import { flushEventsLater } from "@/lib/events"
+
 export type PosResult =
   | {
       ok: true
@@ -33,6 +35,8 @@ export type PosResult =
 
 async function ctxWith(permission: Permissions) {
   const { user, orgId } = await requirePermission(permission)
+  // Whatever this action announces runs after the response.
+  flushEventsLater(orgId)
   return { orgId, user: { id: user.id, name: user.name, email: user.email } }
 }
 

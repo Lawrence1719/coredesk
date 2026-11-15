@@ -17,6 +17,7 @@ import {
   organization,
   user,
 } from "@templates/db/schema"
+import { emit } from "@templates/events"
 import {
   createDraft as createInvoiceDraft,
   getSettings as getInvoiceSettings,
@@ -845,15 +846,31 @@ export async function setBookingStatus(
     )
   if ((status === "completed" || status === "no_show") && b.startsAt.getTime() > Date.now())
     throw conflict("You can mark it completed or a no-show once it has started.")
-  const [row] = await db
-    .update(booking)
-    .set({
-      status,
-      cancelReason: status === "cancelled" ? reason?.trim().slice(0, 500) || null : b.cancelReason,
-    })
-    .where(and(eq(booking.id, id), eq(booking.orgId, ctx.orgId), eq(booking.status, b.status)))
-    .returning()
-  if (!row) throw conflict("Someone else just changed this booking. Refresh and try again.")
+  const row = await db.transaction(async (tx) => {
+    const [r] = await tx
+      .update(booking)
+      .set({
+        status,
+        cancelReason:
+          status === "cancelled" ? reason?.trim().slice(0, 500) || null : b.cancelReason,
+      })
+      .where(and(eq(booking.id, id), eq(booking.orgId, ctx.orgId), eq(booking.status, b.status)))
+      .returning()
+    if (!r) throw conflict("Someone else just changed this booking. Refresh and try again.")
+    if (status === "completed")
+      await emit(tx, {
+        orgId: ctx.orgId,
+        type: "booking.completed",
+        payload: {
+          bookingId: r.id,
+          customerId: r.customerId ?? null,
+          serviceId: r.serviceId ?? null,
+        },
+        ref: { type: "booking", id: r.id },
+        actorId: ctx.user.id,
+      })
+    return r
+  })
   if (status === "completed") await chargeBooking(ctx, row.id)
   if (status === "confirmed" && b.status === "pending") await emailCustomer(row, "confirmed")
   if (status === "cancelled") await emailCustomer(row, "cancelled")

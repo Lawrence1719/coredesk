@@ -14,6 +14,7 @@ import {
   payment,
   user,
 } from "@templates/db/schema"
+import { emit } from "@templates/events"
 import { recordMoney } from "@templates/ledger"
 import { appUrl, membersWithRole, notify, renderEmail, sendEmail } from "@templates/notifications"
 import { announceTask, closeSourceTasks, raiseTask } from "@templates/tasks"
@@ -653,6 +654,20 @@ export async function recordPayment(ctx: InvoicingContext, invoiceId: string, in
     // Paid in full: nobody needs to chase it any more.
     if ((updated?.amountPaidCents ?? 0) >= inv.totalCents)
       await closeSourceTasks(ctx.orgId, { type: "invoice", id: inv.id }, tx)
+    // Announce it once: when this payment is the one that settles it.
+    if (inv.amountPaidCents < inv.totalCents && (updated?.amountPaidCents ?? 0) >= inv.totalCents)
+      await emit(tx, {
+        orgId: ctx.orgId,
+        type: "invoice.paid",
+        payload: {
+          invoiceId: inv.id,
+          customerId: inv.customerId,
+          totalCents: inv.totalCents,
+          currency: inv.currency,
+        },
+        ref: { type: "invoice", id: inv.id },
+        actorId: ctx.user.id,
+      })
     return { payment: p, invoice: updated ?? inv }
   })
 

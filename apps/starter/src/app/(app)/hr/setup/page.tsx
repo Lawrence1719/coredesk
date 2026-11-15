@@ -1,5 +1,11 @@
 import { requirePermission } from "@templates/auth/guards"
-import { getHrSettings, listDepartments, listHolidays, listLeaveTypes } from "@templates/hr"
+import {
+  getHrSettings,
+  listDepartments,
+  listEmployees,
+  listHolidays,
+  listLeaveTypes,
+} from "@templates/hr"
 import { addDays, today } from "@templates/hr/definitions"
 import { Card, PageHeader } from "@templates/ui/card"
 import type { Metadata } from "next"
@@ -13,8 +19,9 @@ export default async function HrSetupPage() {
   const ctx = await requirePermission({ hr: ["manage"] }).catch(() => redirect("/hr"))
   const settings = await getHrSettings(ctx)
   const t = today(settings.timeZone)
-  const [departments, types, holidays] = await Promise.all([
+  const [departments, staff, types, holidays] = await Promise.all([
     listDepartments(ctx),
+    listEmployees(ctx, { status: "active" }),
     listLeaveTypes(ctx, { includeArchived: true }),
     listHolidays(ctx, { from: addDays(t, -30), to: addDays(t, 400) }),
   ])
@@ -52,8 +59,17 @@ export default async function HrSetupPage() {
         <HolidayEditor holidays={holidays} />
       </Card>
       <Card className="grid gap-4 p-5">
-        <h2 className="font-semibold">Departments</h2>
-        <DepartmentEditor departments={departments} />
+        <div>
+          <h2 className="font-semibold">Departments</h2>
+          <p className="text-sm text-muted-foreground">
+            The head approves the department&apos;s requests when an approval rule asks for the
+            department head.
+          </p>
+        </div>
+        <DepartmentEditor
+          departments={departments}
+          people={staff.rows.map((e) => ({ id: e.id, name: e.name }))}
+        />
       </Card>
     </div>
   )

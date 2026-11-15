@@ -20,6 +20,9 @@ importers:
 
   apps/starter:
     dependencies:
+      '@templates/approvals':
+        specifier: workspace:*
+        version: link:../../packages/approvals
       '@templates/audit':
         specifier: workspace:*
         version: link:../../packages/audit
@@ -35,6 +38,15 @@ importers:
       '@templates/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@templates/events':
+        specifier: workspace:*
+        version: link:../../packages/events
+      '@templates/expenses':
+        specifier: workspace:*
+        version: link:../../packages/expenses
+      '@templates/features':
+        specifier: workspace:*
+        version: link:../../packages/features
       '@templates/files':
         specifier: workspace:*
         version: link:../../packages/files
@@ -124,6 +136,43 @@ importers:
         specifier: ^5
         version: 5.9.3
 
+  packages/approvals:
+    dependencies:
+      '@templates/crm':
+        specifier: workspace:*
+        version: link:../crm
+      '@templates/db':
+        specifier: workspace:*
+        version: link:../db
+      '@templates/events':
+        specifier: workspace:*
+        version: link:../events
+      '@templates/features':
+        specifier: workspace:*
+        version: link:../features
+      '@templates/notifications':
+        specifier: workspace:*
+        version: link:../notifications
+      drizzle-orm:
+        specifier: 0.45.4
+        version: 0.45.4(kysely@0.29.8)(postgres@4.1.0)
+      server-only:
+        specifier: ^0.0.1
+        version: 0.0.1
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@templates/config':
+        specifier: workspace:*
+        version: link:../config
+      '@types/node':
+        specifier: ^24
+        version: 24.19.2
+      typescript:
+        specifier: ^5
+        version: 5.9.3
+
   packages/audit:
     dependencies:
       '@templates/db':
@@ -200,6 +249,9 @@ importers:
       '@templates/db':
         specifier: workspace:*
         version: link:../db
+      '@templates/events':
+        specifier: workspace:*
+        version: link:../events
       '@templates/invoicing':
         specifier: workspace:*
         version: link:../invoicing
@@ -239,6 +291,9 @@ importers:
       '@templates/db':
         specifier: workspace:*
         version: link:../db
+      '@templates/events':
+        specifier: workspace:*
+        version: link:../events
       '@templates/notifications':
         specifier: workspace:*
         version: link:../notifications
@@ -283,6 +338,93 @@ importers:
       drizzle-kit:
         specifier: 0.31.11
         version: 0.31.11
+      typescript:
+        specifier: ^5
+        version: 5.9.3
+
+  packages/events:
+    dependencies:
+      '@templates/db':
+        specifier: workspace:*
+        version: link:../db
+      drizzle-orm:
+        specifier: 0.45.4
+        version: 0.45.4(kysely@0.29.8)(postgres@4.1.0)
+      server-only:
+        specifier: ^0.0.1
+        version: 0.0.1
+    devDependencies:
+      '@templates/config':
+        specifier: workspace:*
+        version: link:../config
+      '@types/node':
+        specifier: ^24
+        version: 24.19.2
+      typescript:
+        specifier: ^5
+        version: 5.9.3
+
+  packages/expenses:
+    dependencies:
+      '@templates/approvals':
+        specifier: workspace:*
+        version: link:../approvals
+      '@templates/crm':
+        specifier: workspace:*
+        version: link:../crm
+      '@templates/db':
+        specifier: workspace:*
+        version: link:../db
+      '@templates/events':
+        specifier: workspace:*
+        version: link:../events
+      '@templates/features':
+        specifier: workspace:*
+        version: link:../features
+      '@templates/ledger':
+        specifier: workspace:*
+        version: link:../ledger
+      drizzle-orm:
+        specifier: 0.45.4
+        version: 0.45.4(kysely@0.29.8)(postgres@4.1.0)
+      server-only:
+        specifier: ^0.0.1
+        version: 0.0.1
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@templates/config':
+        specifier: workspace:*
+        version: link:../config
+      '@types/node':
+        specifier: ^24
+        version: 24.19.2
+      typescript:
+        specifier: ^5
+        version: 5.9.3
+
+  packages/features:
+    dependencies:
+      '@templates/db':
+        specifier: workspace:*
+        version: link:../db
+      drizzle-orm:
+        specifier: 0.45.4
+        version: 0.45.4(kysely@0.29.8)(postgres@4.1.0)
+      server-only:
+        specifier: ^0.0.1
+        version: 0.0.1
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@templates/config':
+        specifier: workspace:*
+        version: link:../config
+      '@types/node':
+        specifier: ^24
+        version: 24.19.2
       typescript:
         specifier: ^5
         version: 5.9.3
@@ -357,6 +499,9 @@ importers:
       '@templates/db':
         specifier: workspace:*
         version: link:../db
+      '@templates/events':
+        specifier: workspace:*
+        version: link:../events
       '@templates/invoicing':
         specifier: workspace:*
         version: link:../invoicing
@@ -394,6 +539,9 @@ importers:
       '@templates/db':
         specifier: workspace:*
         version: link:../db
+      '@templates/events':
+        specifier: workspace:*
+        version: link:../events
       '@templates/notifications':
         specifier: workspace:*
         version: link:../notifications
@@ -431,6 +579,9 @@ importers:
       '@templates/db':
         specifier: workspace:*
         version: link:../db
+      '@templates/events':
+        specifier: workspace:*
+        version: link:../events
       '@templates/ledger':
         specifier: workspace:*
         version: link:../ledger
@@ -493,6 +644,9 @@ importers:
       '@templates/db':
         specifier: workspace:*
         version: link:../db
+      '@templates/events':
+        specifier: workspace:*
+        version: link:../events
       '@templates/invoicing':
         specifier: workspace:*
         version: link:../invoicing
@@ -598,6 +752,9 @@ importers:
       '@templates/db':
         specifier: workspace:*
         version: link:../db
+      '@templates/events':
+        specifier: workspace:*
+        version: link:../events
       '@templates/inventory':
         specifier: workspace:*
         version: link:../inventory
@@ -780,6 +937,9 @@ importers:
 
   tests:
     devDependencies:
+      '@templates/approvals':
+        specifier: workspace:*
+        version: link:../packages/approvals
       '@templates/audit':
         specifier: workspace:*
         version: link:../packages/audit
@@ -798,6 +958,15 @@ importers:
       '@templates/db':
         specifier: workspace:*
         version: link:../packages/db
+      '@templates/events':
+        specifier: workspace:*
+        version: link:../packages/events
+      '@templates/expenses':
+        specifier: workspace:*
+        version: link:../packages/expenses
+      '@templates/features':
+        specifier: workspace:*
+        version: link:../packages/features
       '@templates/files':
         specifier: workspace:*
         version: link:../packages/files

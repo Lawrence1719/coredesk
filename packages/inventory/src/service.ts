@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto"
 import { audit } from "@templates/audit"
 import { db } from "@templates/db"
 import { location, product, stockLevel, stockMovement, user } from "@templates/db/schema"
+import { emit } from "@templates/events"
 import { membersWithRole, notify } from "@templates/notifications"
 import { announceTask, closeSourceTasks, raiseTask } from "@templates/tasks"
 import { and, asc, count, desc, eq, gte, ilike, inArray, lt, or, type SQL, sql } from "drizzle-orm"
@@ -478,6 +479,13 @@ async function alertIfLow(
           : `Low stock: ${p.name} (${formatQuantity(after, p.unit)} left)`,
       body: `${p.sku} is at or below its reorder point of ${formatQuantity(p.reorderPointMilli, p.unit)}.`,
       link: `/inventory/${p.id}`,
+    })
+    await emit(db, {
+      orgId: ctx.orgId,
+      type: "stock.low",
+      payload: { productId: p.id, onHand: after, reorderPoint: p.reorderPointMilli },
+      ref: { type: "product", id: p.id },
+      actorId: ctx.user.id,
     })
   }
   await syncReorderTask(ctx, p, after)

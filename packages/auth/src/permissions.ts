@@ -24,6 +24,8 @@ export const statements = {
   pos: ["read", "sell", "refund", "manage"],
   hr: ["self", "read", "approve", "manage"],
   membership: ["read", "checkin", "sell", "manage"],
+  approval: ["read", "manage"],
+  expense: ["submit", "read", "manage"],
 } as const
 
 export const ac = createAccessControl(statements)
@@ -57,6 +59,8 @@ export const admin = ac.newRole({
   pos: ["read", "sell", "refund", "manage"],
   hr: ["self", "read", "approve", "manage"],
   membership: ["read", "checkin", "sell", "manage"],
+  approval: ["read", "manage"],
+  expense: ["submit", "read", "manage"],
 })
 
 /** Regular staff: uses the app, cannot manage the org. */
@@ -86,6 +90,9 @@ export const member = ac.newRole({
   hr: ["self"],
   // Members check people in, sign them up, renew and pause; plans, cancelling and undoing old check-ins are for admins.
   membership: ["read", "checkin", "sell"],
+  // Members decide approvals they're named on (checked per request) and submit expenses;
+  // seeing everyone's requests and expenses, and setting rules, is for admins.
+  expense: ["submit"],
 })
 
 export const roles = { owner, admin, member }

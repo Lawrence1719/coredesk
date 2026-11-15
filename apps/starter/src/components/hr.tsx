@@ -12,7 +12,7 @@ import {
 } from "@templates/hr/definitions"
 import { Button } from "@templates/ui/button"
 import { cn } from "@templates/ui/cn"
-import { ErrorText } from "@templates/ui/form"
+import { ErrorText, Select } from "@templates/ui/form"
 import { Clock, Trash2 } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useEffect, useState, useTransition } from "react"
@@ -852,8 +852,11 @@ export function HrSettingsForm({
 
 export function DepartmentEditor({
   departments,
+  people,
 }: {
-  departments: (Option & { people: number })[]
+  departments: (Option & { people: number; headEmployeeId: string | null })[]
+  /** Active staff, for choosing a department head. */
+  people: Option[]
 }) {
   const { pending, submit, errors, formError } = useAction()
   const del = useAction()
@@ -886,12 +889,31 @@ export function DepartmentEditor({
       <ul className="divide-y text-sm">
         {departments.map((d) => (
           <li key={d.id} className="flex items-center justify-between py-2">
-            <span>
+            <span className="min-w-0 flex-1">
               {d.name}{" "}
               <span className="text-muted-foreground">
                 · {d.people} {d.people === 1 ? "person" : "people"}
               </span>
             </span>
+            <Select
+              aria-label={`Head of ${d.name}`}
+              title="Approves this department's requests when a rule asks for the department head"
+              className="mr-2 h-8 max-w-44"
+              defaultValue={d.headEmployeeId ?? ""}
+              disabled={del.pending}
+              onChange={(e) =>
+                del.submit(() =>
+                  saveDepartmentAction(d.id, { name: d.name, headEmployeeId: e.target.value }),
+                )
+              }
+            >
+              <option value="">No head</option>
+              {people.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </Select>
             <Button
               variant="quiet"
               size="sm"

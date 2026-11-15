@@ -35,7 +35,11 @@
     "@templates/pos": "workspace:*",
     "@templates/hr": "workspace:*",
     "@templates/memberships": "workspace:*",
-    "@templates/ledger": "workspace:*"
+    "@templates/ledger": "workspace:*",
+    "@templates/approvals": "workspace:*",
+    "@templates/events": "workspace:*",
+    "@templates/expenses": "workspace:*",
+    "@templates/features": "workspace:*"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "4.3.5",

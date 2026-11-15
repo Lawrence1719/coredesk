@@ -12,6 +12,7 @@ import {
   member,
   user,
 } from "@templates/db/schema"
+import { emit } from "@templates/events"
 import { membersWithRole, notify } from "@templates/notifications"
 import {
   and,
@@ -564,18 +565,22 @@ export async function createDeal(ctx: CrmContext, customerId: string, input: Dea
   await assertMember(ctx, v.ownerId)
   const closed = v.stage === "won" || v.stage === "lost"
   const { value, ...rest } = v
-  const [row] = await db
-    .insert(deal)
-    .values({
-      ...rest,
-      valueCents: value,
-      orgId: ctx.orgId,
-      customerId: c.id,
-      closedAt: closed ? new Date() : null,
-      createdBy: ctx.user.id,
-    })
-    .returning()
-  if (!row) throw new Error("insert failed")
+  const row = await db.transaction(async (tx) => {
+    const [r] = await tx
+      .insert(deal)
+      .values({
+        ...rest,
+        valueCents: value,
+        orgId: ctx.orgId,
+        customerId: c.id,
+        closedAt: closed ? new Date() : null,
+        createdBy: ctx.user.id,
+      })
+      .returning()
+    if (!r) throw new Error("insert failed")
+    await announceWon(tx, ctx, null, r)
+    return r
+  })
   await Promise.all([
     timeline(
       ctx,
@@ -596,12 +601,16 @@ export async function updateDeal(ctx: CrmContext, id: string, input: DealInput) 
   const v = parse(dealInputSchema, input)
   if (v.ownerId !== before.ownerId) await assertMember(ctx, v.ownerId)
   const { value, ...rest } = v
-  const [row] = await db
-    .update(deal)
-    .set({ ...rest, valueCents: value, closedAt: closedAtFor(before, v.stage) })
-    .where(and(eq(deal.id, id), eq(deal.orgId, ctx.orgId)))
-    .returning()
-  if (!row) throw notFound()
+  const row = await db.transaction(async (tx) => {
+    const [r] = await tx
+      .update(deal)
+      .set({ ...rest, valueCents: value, closedAt: closedAtFor(before, v.stage) })
+      .where(and(eq(deal.id, id), eq(deal.orgId, ctx.orgId)))
+      .returning()
+    if (!r) throw notFound()
+    await announceWon(tx, ctx, before, r)
+    return r
+  })
   await Promise.all([
     audit(ctx, "deal.updated", `Updated deal ${row.title}`, { target: { type: "deal", id } }),
     before.stage !== row.stage ? afterStageChange(ctx, before, row) : null,
@@ -621,14 +630,37 @@ export async function updateDeal(ctx: CrmContext, id: string, input: DealInput) 
 export async function moveDeal(ctx: CrmContext, id: string, stage: DealStage) {
   const before = await ownDeal(ctx, id)
   if (before.stage === stage) return before
-  const [row] = await db
-    .update(deal)
-    .set({ stage, closedAt: closedAtFor(before, stage) })
-    .where(and(eq(deal.id, id), eq(deal.orgId, ctx.orgId)))
-    .returning()
-  if (!row) throw notFound()
+  const row = await db.transaction(async (tx) => {
+    const [r] = await tx
+      .update(deal)
+      .set({ stage, closedAt: closedAtFor(before, stage) })
+      .where(and(eq(deal.id, id), eq(deal.orgId, ctx.orgId)))
+      .returning()
+    if (!r) throw notFound()
+    await announceWon(tx, ctx, before, r)
+    return r
+  })
   await afterStageChange(ctx, before, row)
   return row
+}
+
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0]
+
+/** Emits `deal.won` when a deal becomes won, in the same transaction. */
+async function announceWon(tx: Tx, ctx: CrmContext, before: Deal | null, after: Deal) {
+  if (after.stage !== "won" || before?.stage === "won") return
+  await emit(tx, {
+    orgId: ctx.orgId,
+    type: "deal.won",
+    payload: {
+      dealId: after.id,
+      customerId: after.customerId,
+      valueCents: after.valueCents,
+      currency: after.currency,
+    },
+    ref: { type: "deal", id: after.id },
+    actorId: ctx.user.id,
+  })
 }
 
 function closedAtFor(before: Deal, stage: DealStage) {

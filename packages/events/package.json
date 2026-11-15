@@ -1,0 +1,23 @@
+{
+  "name": "@templates/events",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./definitions": "./src/definitions.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "@templates/db": "workspace:*",
+    "drizzle-orm": "0.45.4",
+    "server-only": "^0.0.1"
+  },
+  "devDependencies": {
+    "@templates/config": "workspace:*",
+    "@types/node": "^24",
+    "typescript": "^5"
+  }
+}

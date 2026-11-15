@@ -17,6 +17,7 @@ import {
   organization,
   user,
 } from "@templates/db/schema"
+import { emit } from "@templates/events"
 import {
   createDraft as createInvoiceDraft,
   deleteDraft as deleteInvoiceDraft,
@@ -372,6 +373,13 @@ export async function startMembership(ctx: MembershipContext, input: StartInput)
         })
         .returning({ id: membershipPeriod.id })
       await paidAtDesk(tx, ctx, period?.id, v.paidVia, plan, c.id)
+      await emit(tx, {
+        orgId: ctx.orgId,
+        type: "membership.joined",
+        payload: { membershipId: m.id, customerId: c.id, planId: plan.id },
+        ref: { type: "membership", id: m.id },
+        actorId: ctx.user.id,
+      })
       await event(
         tx,
         ctx,
@@ -439,6 +447,14 @@ export async function renewMembership(ctx: MembershipContext, id: string, input:
         })
         .returning({ id: membershipPeriod.id })
       await paidAtDesk(tx, ctx, period?.id, v.paidVia, plan, pre.customerId)
+      if (period)
+        await emit(tx, {
+          orgId: ctx.orgId,
+          type: "membership.renewed",
+          payload: { membershipId: id, customerId: pre.customerId, periodId: period.id },
+          ref: { type: "membership", id },
+          actorId: ctx.user.id,
+        })
       await event(
         tx,
         ctx,

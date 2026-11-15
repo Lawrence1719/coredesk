@@ -1,5 +1,5 @@
 import { can, requireOrg } from "@templates/auth/guards"
-import { moneyByDay } from "@templates/ledger"
+import { moneyFlow } from "@templates/ledger"
 import { getPosSettings } from "@templates/pos"
 import { parseRange } from "@templates/reports"
 import { computeBreakdowns, computeMetrics, recentActivity } from "@templates/reports/server"
@@ -13,7 +13,7 @@ import {
 import { PageHeader } from "@templates/ui/card"
 import type { Metadata } from "next"
 
-import { MoneyIn } from "@/components/money-in"
+import { MoneyFlow } from "@/components/money-flow"
 import { dashboard } from "@/config/dashboard"
 
 export const metadata: Metadata = { title: "Dashboard" }
@@ -25,10 +25,10 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
     can({ audit: ["read"] }),
     can({ invoice: ["read"], pos: ["read"] }),
   ])
-  // Money in from every module, in the business's own time zone.
+  // Money in and out from every module, in the business's own time zone.
   const moneyDays = Math.min(range.days, 90)
   const money = canSeeMoney
-    ? await moneyByDay(orgId, {
+    ? await moneyFlow(orgId, {
         days: moneyDays,
         timeZone: (await getPosSettings({ orgId })).timeZone,
       })
@@ -68,7 +68,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
         ))}
       </div>
 
-      {money && <MoneyIn series={money} days={moneyDays} />}
+      {money && <MoneyFlow series={money} days={moneyDays} />}
 
       {trend && <TrendChart metric={trend} />}
 

@@ -165,7 +165,15 @@ describe("one money ledger", () => {
       {
         currency: "USD",
         total: 500,
-        bySource: { pos: 500, invoice: 0, booking: 0, membership: 0 },
+        bySource: {
+          pos: 500,
+          invoice: 0,
+          booking: 0,
+          membership: 0,
+          purchase: 0,
+          expense: 0,
+          payroll: 0,
+        },
       },
     ])
     // Append-only, even with direct SQL.

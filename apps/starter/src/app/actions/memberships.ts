@@ -25,12 +25,16 @@ import {
   voidCheckIn,
 } from "@templates/memberships"
 
+import { flushEventsLater } from "@/lib/events"
+
 export type MembershipResult =
   | { ok: true; id?: string; emailed?: boolean }
   | { ok: false; error: string; fieldErrors?: Record<string, string> }
 
 async function ctxWith(permission: Permissions) {
   const { user, orgId } = await requirePermission(permission)
+  // Whatever this action announces runs after the response.
+  flushEventsLater(orgId)
   return { orgId, user: { id: user.id, name: user.name, email: user.email } }
 }
 

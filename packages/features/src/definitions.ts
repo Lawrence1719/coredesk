@@ -1,0 +1,136 @@
+import { z } from "zod"
+
+/**
+ * What a business uses, and how. Every module and option has a default, so a
+ * new business works out of the box and a stored document only holds what
+ * was changed. Safe to import in the browser.
+ *
+ * Adding an option: add it to `featuresSchema` with a default and to
+ * `FEATURE_DEFAULTS`. Nothing to migrate.
+ */
+
+export const MODULES = [
+  "crm",
+  "orders",
+  "pos",
+  "invoicing",
+  "bookings",
+  "memberships",
+  "hr",
+  "inventory",
+  "tasks",
+  "projects",
+  "files",
+  "forms",
+  "expenses",
+] as const
+export type ModuleKey = (typeof MODULES)[number]
+
+export const MODULE_LABELS: Record<ModuleKey, { title: string; description: string }> = {
+  crm: { title: "Customers and deals", description: "Contacts, companies and a sales pipeline." },
+  orders: { title: "Orders", description: "Sales orders, picking and delivery." },
+  pos: { title: "Point of sale", description: "A till for walk-in sales, shifts and refunds." },
+  invoicing: { title: "Invoices", description: "Quotes, invoices and payments received." },
+  bookings: { title: "Bookings", description: "Appointments for services, staff and rooms." },
+  memberships: { title: "Memberships", description: "Plans, renewals and check-ins." },
+  hr: { title: "Staff", description: "People, departments, time and leave." },
+  inventory: { title: "Inventory", description: "Products, stock levels and reordering." },
+  tasks: { title: "Tasks", description: "To-dos, including ones the system raises." },
+  projects: { title: "Projects", description: "Boards that group tasks." },
+  files: { title: "Files", description: "Shared documents and attachments." },
+  forms: { title: "Forms", description: "Intake forms and surveys." },
+  expenses: { title: "Expenses", description: "Money spent, with optional approval." },
+}
+
+const modulesSchema = z.object(
+  Object.fromEntries(MODULES.map((m) => [m, z.boolean()])) as Record<ModuleKey, z.ZodBoolean>,
+)
+
+const validTimeZone = (tz: string) => {
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: tz })
+    return true
+  } catch {
+    return false
+  }
+}
+
+export const featuresSchema = z.object({
+  /** Defaults new modules start from. */
+  business: z.object({
+    currency: z.string().regex(/^[A-Z]{3}$/, "Use a 3-letter currency code"),
+    timeZone: z.string().min(1).max(64).refine(validTimeZone, "Unknown time zone"),
+  }),
+  modules: modulesSchema,
+  approvals: z.object({
+    /** Off: every document is approved as soon as it's submitted. */
+    enabled: z.boolean(),
+    /** Let someone approve their own request when they're an eligible approver. */
+    allowSelfApproval: z.boolean(),
+  }),
+  /** What happens on its own when something happens elsewhere. */
+  automation: z.object({
+    /** A won deal becomes a draft sales order. */
+    wonDealCreatesOrder: z.boolean(),
+  }),
+})
+
+export type Features = z.infer<typeof featuresSchema>
+
+export const FEATURE_DEFAULTS: Features = {
+  business: { currency: "USD", timeZone: "UTC" },
+  modules: Object.fromEntries(MODULES.map((m) => [m, true])) as Record<ModuleKey, boolean>,
+  approvals: { enabled: true, allowSelfApproval: false },
+  automation: { wonDealCreatesOrder: true },
+}
+
+/** A partial change, e.g. `{ modules: { pos: false } }`. */
+export type FeaturesPatch = {
+  [K in keyof Features]?: Partial<Features[K]>
+}
+
+function isObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === "object" && v !== null && !Array.isArray(v)
+}
+
+/**
+ * Lays `stored` over `base`, key by key, keeping only keys `base` knows and
+ * values of the same kind. Unknown or malformed values fall back to the
+ * default, so an old or hand-edited document can never break the app.
+ */
+export function mergeFeatures(base: Features, stored: unknown): Features {
+  const walk = (b: unknown, s: unknown): unknown => {
+    if (isObject(b)) {
+      const out: Record<string, unknown> = {}
+      for (const k of Object.keys(b)) out[k] = walk(b[k], isObject(s) ? s[k] : undefined)
+      return out
+    }
+    return typeof s === typeof b ? s : b
+  }
+  const merged = walk(base, stored) as Record<string, Record<string, unknown>>
+  const r = featuresSchema.safeParse(merged)
+  if (r.success) return r.data
+  // Put back the default for each value that doesn't validate.
+  for (const issue of r.error.issues) {
+    const [group, key] = issue.path as [string, string]
+    const g = merged[group]
+    const d = (base as unknown as Record<string, Record<string, unknown>>)[group]
+    if (g && d && key in d) g[key] = d[key]
+  }
+  return featuresSchema.parse(merged)
+}
+
+/** Validates a patch: only known keys, right types. Returns null if invalid. */
+export function parsePatch(patch: unknown): FeaturesPatch | null {
+  const r = featuresSchema
+    .extend({
+      business: featuresSchema.shape.business.partial().strict(),
+      modules: modulesSchema.partial().strict(),
+      approvals: featuresSchema.shape.approvals.partial().strict(),
+      automation: featuresSchema.shape.automation.partial().strict(),
+    })
+    .partial()
+    .strict()
+    .safeParse(patch)
+  return r.success ? (r.data as FeaturesPatch) : null
+}

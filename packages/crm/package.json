@@ -13,6 +13,7 @@
   "dependencies": {
     "@templates/audit": "workspace:*",
     "@templates/db": "workspace:*",
+    "@templates/events": "workspace:*",
     "@templates/notifications": "workspace:*",
     "drizzle-orm": "0.45.4",
     "server-only": "^0.0.1",

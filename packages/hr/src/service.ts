@@ -15,6 +15,7 @@ import {
   timeEntry,
   user,
 } from "@templates/db/schema"
+import { emit } from "@templates/events"
 import { membersWithRole, notify } from "@templates/notifications"
 import {
   and,
@@ -134,6 +135,7 @@ export async function listDepartments(ctx: Org) {
     .select({
       id: hrDepartment.id,
       name: hrDepartment.name,
+      headEmployeeId: hrDepartment.headEmployeeId,
       people: sql<number>`count(${employee.id})::int`.mapWith(Number),
     })
     .from(hrDepartment)
@@ -148,12 +150,25 @@ export async function listDepartments(ctx: Org) {
 
 export async function saveDepartment(ctx: HrContext, id: string | null, input: DepartmentInput) {
   const v = parse(departmentInputSchema, input)
+  if (v.headEmployeeId) {
+    const [head] = await db
+      .select({ status: employee.status })
+      .from(employee)
+      .where(and(eq(employee.id, v.headEmployeeId), eq(employee.orgId, ctx.orgId)))
+    if (!head || head.status !== "active")
+      throw invalid({ headEmployeeId: "Choose someone who works here" })
+  }
   try {
     if (id) {
       if (!isUuid(id)) throw notFound()
       const [row] = await db
         .update(hrDepartment)
-        .set({ name: v.name })
+        // Leaving the head out keeps it (a rename doesn't clear it).
+        .set(
+          input.headEmployeeId === undefined
+            ? { name: v.name }
+            : { name: v.name, headEmployeeId: v.headEmployeeId },
+        )
         .where(and(eq(hrDepartment.id, id), eq(hrDepartment.orgId, ctx.orgId)))
         .returning()
       if (!row) throw notFound()
@@ -161,7 +176,7 @@ export async function saveDepartment(ctx: HrContext, id: string | null, input: D
     }
     const [row] = await db
       .insert(hrDepartment)
-      .values({ orgId: ctx.orgId, name: v.name })
+      .values({ orgId: ctx.orgId, name: v.name, headEmployeeId: v.headEmployeeId })
       .returning()
     if (!row) throw new Error("insert failed")
     await audit(ctx, "hr_department.created", `Added department ${v.name}`)
@@ -183,7 +198,8 @@ export async function deleteDepartment(ctx: HrContext, id: string) {
     if (!row) throw notFound()
     await audit(ctx, "hr_department.deleted", `Deleted department ${row.name}`)
   } catch (e) {
-    if (pgCode(e) === "23503") throw conflict("Move everyone out of this department first.")
+    if (pgCode(e) === "23503")
+      throw conflict("Move everyone (and any expenses) out of this department first.")
     throw e
   }
 }
@@ -1152,6 +1168,19 @@ export async function decideLeave(
       .where(eq(leaveRequest.id, id))
       .returning()
     if (!row) throw new Error("update failed")
+    if (v.approve)
+      await emit(tx, {
+        orgId: ctx.orgId,
+        type: "leave.approved",
+        payload: {
+          leaveRequestId: row.id,
+          employeeId: row.employeeId,
+          startDate: row.startDay,
+          endDate: row.endDay,
+        },
+        ref: { type: "leave_request", id: row.id },
+        actorId: ctx.user.id,
+      })
     return row
   })
   await audit(

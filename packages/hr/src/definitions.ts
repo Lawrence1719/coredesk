@@ -298,7 +298,14 @@ export const settingsInputSchema = z.object({
 })
 export type SettingsInput = z.input<typeof settingsInputSchema>
 
-export const departmentInputSchema = z.object({ name: required(80, "Name the department") })
+export const departmentInputSchema = z.object({
+  name: required(80, "Name the department"),
+  /** Approves the department's requests when an approval rule says "department head". */
+  headEmployeeId: z
+    .union([z.uuid(), z.literal(""), z.null()])
+    .optional()
+    .transform((v) => v || null),
+})
 export type DepartmentInput = z.input<typeof departmentInputSchema>
 
 export const leaveTypeInputSchema = z.object({

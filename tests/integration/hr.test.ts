@@ -136,7 +136,9 @@ describe("employee records", () => {
       ["departmentName", "id", "jobTitle", "name", "phone", "workEmail"].sort(),
     )
     expect((await getEmployee(s.ctx, s.boss.id)).reports.map((r) => r.name)).toEqual(["Dana Cruz"])
-    expect(await listDepartments(s.ctx)).toEqual([{ id: s.ops.id, name: "Operations", people: 1 }])
+    expect(await listDepartments(s.ctx)).toEqual([
+      { id: s.ops.id, name: "Operations", headEmployeeId: null, people: 1 },
+    ])
 
     // The audit log names the changed fields, never the private values.
     await updateEmployee(s.ctx, s.dana.id, {

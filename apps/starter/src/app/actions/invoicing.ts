@@ -24,12 +24,16 @@ import {
 import { redirect } from "next/navigation"
 import { z } from "zod"
 
+import { flushEventsLater } from "@/lib/events"
+
 export type InvoiceResult =
   | { ok: true; id?: string; message?: string }
   | { ok: false; error: string; fieldErrors?: Record<string, string> }
 
 async function ctxWith(permission: Permissions) {
   const { user, orgId } = await requirePermission(permission)
+  // Whatever this action announces runs after the response.
+  flushEventsLater(orgId)
   return { orgId, user: { id: user.id, name: user.name, email: user.email } }
 }
 

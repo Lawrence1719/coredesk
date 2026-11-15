@@ -55,6 +55,8 @@ export const hrDepartment = pgTable(
     id: uuid("id").default(sql`gen_random_uuid()`).primaryKey(),
     orgId: orgId(),
     name: text("name").notNull(),
+    /** Approves requests from this department when a rule says "department head". */
+    headEmployeeId: uuid("head_employee_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [

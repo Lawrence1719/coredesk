@@ -7,6 +7,8 @@ export type NavItem = {
   icon: LucideIcon
   /** Hidden unless the user's role grants this. The page must still check it. */
   permission?: Permissions
+  /** Hidden when the business has switched this module off (e.g. "pos"). */
+  feature?: string
   /** Extra words the command palette matches on. */
   keywords?: string[]
 }

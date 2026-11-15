@@ -1,0 +1,70 @@
+/**
+ * Every business event and what it carries. A module announces one when
+ * something happened ("a deal was won"); any module can react to it without
+ * the two knowing about each other. Safe to import in the browser.
+ *
+ * Adding an event: add it here, emit it from the module, and list it in
+ * EVENT_LABELS. Payloads hold IDs and the few values a subscriber needs;
+ * subscribers load anything else themselves.
+ */
+export type EventMap = {
+  "deal.won": {
+    dealId: string
+    customerId: string | null
+    valueCents: number | null
+    currency: string | null
+  }
+  "sale.completed": {
+    saleId: string
+    customerId: string | null
+    totalCents: number
+    currency: string
+  }
+  "sale.refunded": { saleId: string; refundId: string; amountCents: number; currency: string }
+  "invoice.paid": {
+    invoiceId: string
+    customerId: string | null
+    totalCents: number
+    currency: string
+  }
+  "stock.low": { productId: string; onHand: number; reorderPoint: number }
+  "booking.completed": { bookingId: string; customerId: string | null; serviceId: string | null }
+  "membership.joined": { membershipId: string; customerId: string; planId: string }
+  "membership.renewed": { membershipId: string; customerId: string; periodId: string }
+  "leave.approved": {
+    leaveRequestId: string
+    employeeId: string
+    startDate: string
+    endDate: string
+  }
+  "approval.requested": { requestId: string; docType: string; docId: string }
+  "approval.decided": { requestId: string; docType: string; docId: string; approved: boolean }
+  "expense.approved": { expenseId: string; amountCents: number; currency: string }
+}
+
+export type EventType = keyof EventMap
+
+export const EVENT_LABELS: Record<EventType, string> = {
+  "deal.won": "Deal won",
+  "sale.completed": "Sale completed",
+  "sale.refunded": "Sale refunded",
+  "invoice.paid": "Invoice paid",
+  "stock.low": "Stock running low",
+  "booking.completed": "Booking completed",
+  "membership.joined": "Member joined",
+  "membership.renewed": "Membership renewed",
+  "leave.approved": "Leave approved",
+  "approval.requested": "Approval requested",
+  "approval.decided": "Approval decided",
+  "expense.approved": "Expense approved",
+}
+
+export const EVENT_TYPES = Object.keys(EVENT_LABELS) as EventType[]
+
+/** How many times a subscriber is tried before its delivery stays failed. */
+export const MAX_ATTEMPTS = 6
+
+/** Wait before retry number `attempt` (1-based): 1, 4, 16, 64 minutes... capped at 6 hours. */
+export function retryDelayMs(attempt: number) {
+  return Math.min(60_000 * 4 ** (attempt - 1), 6 * 3_600_000)
+}
