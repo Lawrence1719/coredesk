@@ -9,11 +9,12 @@ import {
 } from "@templates/orders/definitions"
 import { Button } from "@templates/ui/button"
 import { cn } from "@templates/ui/cn"
+import { confirm, prompt } from "@templates/ui/confirm"
 import { ErrorText, Select } from "@templates/ui/form"
+import { toast } from "@templates/ui/toast"
 import { Plus, Trash2, X } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useState, useTransition } from "react"
-
 import {
   addOrderNoteAction,
   cancelOrderAction,
@@ -56,7 +57,14 @@ function useOrderAction() {
   const [result, setResult] = useState<OrderResult | null>(null)
   const submit = (fn: () => Promise<OrderResult>, onOk?: (r: OrderResult & { ok: true }) => void) =>
     start(async () => {
-      const r = await fn()
+      let r: Awaited<ReturnType<typeof fn>>
+      try {
+        r = await fn()
+      } catch (e) {
+        // A crash or a dropped connection: say so instead of breaking the page.
+        toast.error(e)
+        return
+      }
       setResult(r)
       if (r.ok) {
         onOk?.(r)
@@ -334,7 +342,7 @@ export function OrderEditor({
             <dd className="border-t pt-1 text-right font-semibold">{money(preview.totalCents)}</dd>
             <dt className="sr-only">Currency</dt>
             <dd className="col-span-2 pt-1">
-              <select
+              <Select
                 aria-label="Currency"
                 value={currency}
                 onChange={(e) => setCurrency(e.target.value)}
@@ -343,7 +351,7 @@ export function OrderEditor({
                 {CURRENCIES.map((c) => (
                   <option key={c}>{c}</option>
                 ))}
-              </select>
+              </Select>
             </dd>
           </dl>
         </div>
@@ -439,11 +447,11 @@ export function OrderActions({
             )}
             <Button
               disabled={pending || (hasStockLines && !shipFrom)}
-              onClick={() => {
+              onClick={async () => {
                 if (
-                  !confirm(
+                  !(await confirm(
                     `Mark ${number} as fulfilled?${hasStockLines ? " Its products are taken out of stock now." : ""}`,
-                  )
+                  ))
                 )
                   return
                 act(() => fulfillOrderAction(id, shipFrom || null))
@@ -485,8 +493,15 @@ export function OrderActions({
           <Button
             variant="danger"
             disabled={pending}
-            onClick={() => {
-              const reason = prompt(`Why is ${number} being cancelled?`)
+            onClick={async () => {
+              const reason = await prompt({
+                title: `Why is ${number} being cancelled?`,
+                label: "Reason",
+                required: false,
+                tone: "danger",
+                confirmLabel: "Yes, cancel",
+                cancelLabel: "Keep it",
+              })
               if (reason !== null) act(() => cancelOrderAction(id, reason))
             }}
           >
@@ -497,8 +512,15 @@ export function OrderActions({
           <Button
             variant="danger"
             disabled={pending}
-            onClick={() => {
-              if (confirm(`Delete draft ${number}?`)) act(() => deleteDraftOrderAction(id))
+            onClick={async () => {
+              if (
+                await confirm({
+                  title: `Delete draft ${number}?`,
+                  tone: "danger",
+                  confirmLabel: "Delete",
+                })
+              )
+                act(() => deleteDraftOrderAction(id))
             }}
           >
             <Trash2 /> Delete

@@ -11,12 +11,13 @@ import {
 } from "@templates/payables/definitions"
 import { Button } from "@templates/ui/button"
 import { cn } from "@templates/ui/cn"
+import { confirm, prompt } from "@templates/ui/confirm"
 import { ErrorText } from "@templates/ui/form"
+import { toast } from "@templates/ui/toast"
 import { Plus, Trash2 } from "lucide-react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { useState, useTransition } from "react"
-
 import {
   applyCreditAction,
   createBillAction,
@@ -30,7 +31,6 @@ import {
   updateBillAction,
   voidBillAction,
 } from "@/app/actions/payables"
-
 import { Choice, Input } from "./fields"
 
 type Currency = (typeof CURRENCIES)[number]
@@ -41,7 +41,14 @@ function useAction() {
   const [result, setResult] = useState<PayablesResult | null>(null)
   const submit = (fn: () => Promise<PayablesResult>, onOk?: () => void) =>
     start(async () => {
-      const r = await fn()
+      let r: Awaited<ReturnType<typeof fn>>
+      try {
+        r = await fn()
+      } catch (e) {
+        // A crash or a dropped connection: say so instead of breaking the page.
+        toast.error(e)
+        return
+      }
       setResult(r)
       if (r.ok) {
         onOk?.()
@@ -421,8 +428,14 @@ export function BillActions({
           <Button
             variant="ghost"
             disabled={pending}
-            onClick={() => {
-              const reason = prompt("Why are you voiding this bill?")
+            onClick={async () => {
+              const reason = await prompt({
+                title: "Why are you voiding this bill?",
+                label: "Reason",
+                tone: "danger",
+                confirmLabel: "Yes, cancel",
+                cancelLabel: "Keep it",
+              })
               if (reason) submit(() => voidBillAction(id, reason))
             }}
           >
@@ -433,8 +446,15 @@ export function BillActions({
           <Button
             variant="danger"
             disabled={pending}
-            onClick={() => {
-              if (confirm("Delete this draft bill?")) submit(() => deleteBillAction(id))
+            onClick={async () => {
+              if (
+                await confirm({
+                  title: "Delete this draft bill?",
+                  tone: "danger",
+                  confirmLabel: "Delete",
+                })
+              )
+                submit(() => deleteBillAction(id))
             }}
           >
             Delete
@@ -542,8 +562,15 @@ export function DeletePayment({ id }: { id: string }) {
         variant="quiet"
         size="sm"
         disabled={pending}
-        onClick={() => {
-          if (confirm("Remove this payment? The money goes back on the ledger as a correction."))
+        onClick={async () => {
+          if (
+            await confirm({
+              title: "Remove this payment?",
+              description: "The money goes back on the ledger as a correction.",
+              tone: "danger",
+              confirmLabel: "Remove",
+            })
+          )
             submit(() => deletePaymentAction(id))
         }}
       >

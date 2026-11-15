@@ -12,11 +12,12 @@ import {
 } from "@templates/hr/definitions"
 import { Button } from "@templates/ui/button"
 import { cn } from "@templates/ui/cn"
+import { confirm } from "@templates/ui/confirm"
 import { ErrorText, Select } from "@templates/ui/form"
+import { toast } from "@templates/ui/toast"
 import { Clock, Trash2 } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useEffect, useState, useTransition } from "react"
-
 import {
   addAdjustmentAction,
   addHolidayAction,
@@ -48,7 +49,14 @@ function useAction() {
   const [result, setResult] = useState<HrResult | null>(null)
   const submit = (fn: () => Promise<HrResult>, onOk?: (r: HrResult & { ok: true }) => void) =>
     start(async () => {
-      const r = await fn()
+      let r: Awaited<ReturnType<typeof fn>>
+      try {
+        r = await fn()
+      } catch (e) {
+        // A crash or a dropped connection: say so instead of breaking the page.
+        toast.error(e)
+        return
+      }
       setResult(r)
       if (r.ok) {
         onOk?.(r)
@@ -245,8 +253,16 @@ export function CancelLeaveButton({ id, label = "Cancel" }: { id: string; label?
         variant="quiet"
         size="sm"
         disabled={pending}
-        onClick={() => {
-          if (confirm("Cancel this leave?")) submit(() => cancelLeaveAction(id))
+        onClick={async () => {
+          if (
+            await confirm({
+              title: "Cancel this leave?",
+              tone: "danger",
+              confirmLabel: "Yes, cancel",
+              cancelLabel: "Keep it",
+            })
+          )
+            submit(() => cancelLeaveAction(id))
         }}
       >
         {pending ? "Cancelling…" : label}
@@ -467,8 +483,14 @@ export function TimeEntryRow({
               aria-label="Delete this entry"
               disabled={pending}
               className="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-danger/10 hover:text-danger [&_svg]:size-4"
-              onClick={() => {
-                if (confirm("Delete this time entry?"))
+              onClick={async () => {
+                if (
+                  await confirm({
+                    title: "Delete this time entry?",
+                    tone: "danger",
+                    confirmLabel: "Delete",
+                  })
+                )
                   submit(() => deleteTimeEntryAction(entry.id))
               }}
             >
@@ -742,8 +764,15 @@ export function EmployeeForm({
               type="button"
               variant="danger"
               disabled={del.pending}
-              onClick={() => {
-                if (confirm("Delete this record? Only for records added by mistake."))
+              onClick={async () => {
+                if (
+                  await confirm({
+                    title: "Delete this record?",
+                    description: "Only for records added by mistake.",
+                    tone: "danger",
+                    confirmLabel: "Delete",
+                  })
+                )
                   del.submit(
                     () => deleteEmployeeAction(id),
                     () => router.push("/hr"),

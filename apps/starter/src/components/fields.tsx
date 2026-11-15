@@ -1,7 +1,8 @@
 "use client"
 
 import { cn } from "@templates/ui/cn"
-import { Select } from "@templates/ui/form"
+import { DatePicker } from "@templates/ui/date-picker"
+import { Select, type SelectProps } from "@templates/ui/form"
 import { type ReactNode, useId } from "react"
 
 /** Labeled inputs with inline errors, shared by the module forms. */
@@ -55,15 +56,37 @@ export function Input({
 }: React.ComponentProps<"input"> & { label: string; error?: string; hint?: string }) {
   return (
     <Labeled label={label} error={error} hint={hint} className={className}>
-      {(id, d) => (
-        <input
-          id={id}
-          aria-invalid={!!error || undefined}
-          aria-describedby={d}
-          className={cn(control, "h-9")}
-          {...props}
-        />
-      )}
+      {(id, d) =>
+        props.type === "date" ? (
+          // Same calendar in every browser; posts "YYYY-MM-DD" under `name` like the native one.
+          <DatePicker
+            id={id}
+            aria-invalid={!!error || undefined}
+            aria-describedby={d}
+            name={props.name}
+            value={props.value as string | undefined}
+            defaultValue={props.defaultValue as string | undefined}
+            min={props.min as string | undefined}
+            max={props.max as string | undefined}
+            disabled={props.disabled}
+            clearable={!props.required}
+            onChange={
+              props.onChange
+                ? (e) => props.onChange?.(e as unknown as React.ChangeEvent<HTMLInputElement>)
+                : undefined
+            }
+            className="w-full"
+          />
+        ) : (
+          <input
+            id={id}
+            aria-invalid={!!error || undefined}
+            aria-describedby={d}
+            className={cn(control, "h-9")}
+            {...props}
+          />
+        )
+      }
     </Labeled>
   )
 }
@@ -74,7 +97,7 @@ export function Choice({
   className,
   children,
   ...props
-}: React.ComponentProps<"select"> & { label: string; error?: string }) {
+}: SelectProps & { label: string; error?: string }) {
   return (
     <Labeled label={label} error={error} className={className}>
       {(id, d) => (

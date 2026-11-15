@@ -12,12 +12,13 @@ import {
 } from "@templates/crm/definitions"
 import { Button } from "@templates/ui/button"
 import { cn } from "@templates/ui/cn"
+import { confirm } from "@templates/ui/confirm"
 import { ErrorText, Select } from "@templates/ui/form"
 import { Dialog, DialogContent } from "@templates/ui/sheet"
+import { toast } from "@templates/ui/toast"
 import { Pencil, Plus, Trash2, X } from "lucide-react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { type ReactNode, useState, useTransition } from "react"
-
 import {
   addContactAction,
   type CrmResult,
@@ -43,7 +44,14 @@ function useCrmAction() {
   const [result, setResult] = useState<CrmResult | null>(null)
   const submit = (fn: () => Promise<CrmResult>, onOk?: (r: CrmResult & { ok: true }) => void) =>
     start(async () => {
-      const r = await fn()
+      let r: Awaited<ReturnType<typeof fn>>
+      try {
+        r = await fn()
+      } catch (e) {
+        // A crash or a dropped connection: say so instead of breaking the page.
+        toast.error(e)
+        return
+      }
       setResult(r)
       if (r.ok) {
         onOk?.(r)
@@ -213,11 +221,11 @@ export function DeleteCustomerButton({ id, name }: { id: string; name: string })
     <Button
       variant="danger"
       disabled={pending}
-      onClick={() => {
+      onClick={async () => {
         if (
-          !confirm(
+          !(await confirm(
             `Delete ${name}? Their contacts, deals and timeline go too. This can't be undone.`,
-          )
+          ))
         )
           return
         start(async () => {
@@ -410,8 +418,15 @@ export function ContactEditor({
               className="size-7"
               aria-label={`Remove ${contact.name}`}
               disabled={deleting}
-              onClick={() => {
-                if (!confirm(`Remove ${contact.name}?`)) return
+              onClick={async () => {
+                if (
+                  !(await confirm({
+                    title: `Remove ${contact.name}?`,
+                    tone: "danger",
+                    confirmLabel: "Remove",
+                  }))
+                )
+                  return
                 startDelete(async () => {
                   const r = await deleteContactAction(contact.id)
                   if (!r.ok) alert(r.error)
@@ -545,8 +560,15 @@ export function DeleteActivityButton({ id }: { id: string }) {
       className="size-7 text-muted-foreground"
       aria-label="Delete entry"
       disabled={pending}
-      onClick={() => {
-        if (!confirm("Delete this entry from the timeline?")) return
+      onClick={async () => {
+        if (
+          !(await confirm({
+            title: "Delete this entry from the timeline?",
+            tone: "danger",
+            confirmLabel: "Delete",
+          }))
+        )
+          return
         start(async () => {
           const r = await deleteActivityAction(id)
           if (!r.ok) alert(r.error)
@@ -678,8 +700,15 @@ export function DealDialog({
                 variant="danger"
                 className="ml-auto"
                 disabled={deleting}
-                onClick={() => {
-                  if (!confirm(`Delete the deal "${initial.title}"?`)) return
+                onClick={async () => {
+                  if (
+                    !(await confirm({
+                      title: `Delete the deal "${initial.title}"?`,
+                      tone: "danger",
+                      confirmLabel: "Delete",
+                    }))
+                  )
+                    return
                   startDelete(async () => {
                     const r = await deleteDealAction(initial.id ?? "")
                     if (!r.ok) return alert(r.error)

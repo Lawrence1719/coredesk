@@ -11,9 +11,9 @@ import {
 } from "@templates/pos/definitions"
 import { Button } from "@templates/ui/button"
 import { ErrorText } from "@templates/ui/form"
+import { toast } from "@templates/ui/toast"
 import { useRouter } from "next/navigation"
 import { useState, useTransition } from "react"
-
 import {
   type PosResult,
   refundAction,
@@ -31,7 +31,14 @@ function useAction() {
   const [result, setResult] = useState<PosResult | null>(null)
   const submit = (fn: () => Promise<PosResult>, onOk?: (r: PosResult & { ok: true }) => void) =>
     start(async () => {
-      const r = await fn()
+      let r: Awaited<ReturnType<typeof fn>>
+      try {
+        r = await fn()
+      } catch (e) {
+        // A crash or a dropped connection: say so instead of breaking the page.
+        toast.error(e)
+        return
+      }
       setResult(r)
       if (r.ok) {
         onOk?.(r)

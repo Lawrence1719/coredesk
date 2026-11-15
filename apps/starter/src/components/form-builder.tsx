@@ -9,15 +9,14 @@ import {
 } from "@templates/forms/definitions"
 import { Button } from "@templates/ui/button"
 import { Card } from "@templates/ui/card"
+import { confirm } from "@templates/ui/confirm"
 import { Dropdown, DropdownContent, DropdownItem, DropdownTrigger } from "@templates/ui/dropdown"
 import { Select, Field as TextField } from "@templates/ui/form"
 import { ArrowDown, ArrowUp, Check, Copy, ExternalLink, Plus, Trash2 } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useState, useTransition } from "react"
-
 import { deleteFormAction, saveFormAction, setFormStatusAction } from "@/app/actions/forms"
-
 import { FormRenderer } from "./form-renderer"
 
 type Settings = Omit<FormSettings, "description" | "confirmation"> & {
@@ -342,8 +341,15 @@ export function FormBuilder({
             variant="danger"
             className="justify-self-start"
             disabled={pending}
-            onClick={() => {
-              if (confirm("Delete this form and all its responses? This can't be undone."))
+            onClick={async () => {
+              if (
+                await confirm({
+                  title: "Delete this form and all its responses?",
+                  description: "This can't be undone.",
+                  tone: "danger",
+                  confirmLabel: "Delete",
+                })
+              )
                 start(() => deleteFormAction(id))
             }}
           >

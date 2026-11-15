@@ -11,11 +11,11 @@ import {
 } from "@templates/inventory"
 import { Card, PageHeader } from "@templates/ui/card"
 import { cn } from "@templates/ui/cn"
+import { Select } from "@templates/ui/form"
 import { Plus } from "lucide-react"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { redirect } from "next/navigation"
-
 import { InventoryTabs, StockBadge } from "@/components/inventory-shared"
 
 export const metadata: Metadata = { title: "Inventory" }
@@ -130,7 +130,7 @@ export default async function InventoryPage({ searchParams }: PageProps<"/invent
           className="h-9 basis-full rounded-md border bg-transparent px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring sm:basis-64 sm:grow"
         />
         {categories.length > 0 && (
-          <select
+          <Select
             name="category"
             aria-label="Category"
             defaultValue={filter.category ?? ""}
@@ -140,9 +140,9 @@ export default async function InventoryPage({ searchParams }: PageProps<"/invent
             {categories.map((c) => (
               <option key={c}>{c}</option>
             ))}
-          </select>
+          </Select>
         )}
-        <select
+        <Select
           name="stock"
           aria-label="Stock level"
           defaultValue={filter.stock ?? ""}
@@ -151,8 +151,8 @@ export default async function InventoryPage({ searchParams }: PageProps<"/invent
           <option value="">Any stock level</option>
           <option value="low">Low</option>
           <option value="out">Out of stock</option>
-        </select>
-        <select
+        </Select>
+        <Select
           name="status"
           aria-label="Status"
           defaultValue={filter.status}
@@ -160,7 +160,7 @@ export default async function InventoryPage({ searchParams }: PageProps<"/invent
         >
           <option value="active">Active</option>
           <option value="archived">Archived</option>
-        </select>
+        </Select>
         <button type="submit" className="h-9 rounded-md border px-4 text-sm hover:bg-accent">
           Filter
         </button>

@@ -12,12 +12,13 @@ import {
 } from "@templates/purchasing/definitions"
 import { Button } from "@templates/ui/button"
 import { cn } from "@templates/ui/cn"
+import { confirm, prompt } from "@templates/ui/confirm"
 import { ErrorText } from "@templates/ui/form"
+import { toast } from "@templates/ui/toast"
 import { Plus, Trash2 } from "lucide-react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { useState, useTransition } from "react"
-
 import {
   addQuoteAction,
   cancelOrderAction,
@@ -43,7 +44,6 @@ import {
   updateRequestAction,
   updateSupplierAction,
 } from "@/app/actions/purchasing"
-
 import { Choice, Input } from "./fields"
 
 type Currency = (typeof CURRENCIES)[number]
@@ -73,7 +73,14 @@ function useAction() {
     onOk?: (r: PurchasingResult & { ok: true }) => void,
   ) =>
     start(async () => {
-      const r = await fn()
+      let r: Awaited<ReturnType<typeof fn>>
+      try {
+        r = await fn()
+      } catch (e) {
+        // A crash or a dropped connection: say so instead of breaking the page.
+        toast.error(e)
+        return
+      }
       setResult(r)
       if (r.ok) {
         onOk?.(r)
@@ -788,8 +795,16 @@ export function RequestActions({
           <Button
             variant="ghost"
             disabled={pending}
-            onClick={() => {
-              if (confirm("Cancel this request?")) submit(() => cancelRequestAction(id))
+            onClick={async () => {
+              if (
+                await confirm({
+                  title: "Cancel this request?",
+                  tone: "danger",
+                  confirmLabel: "Yes, cancel",
+                  cancelLabel: "Keep it",
+                })
+              )
+                submit(() => cancelRequestAction(id))
             }}
           >
             Cancel request
@@ -1157,8 +1172,15 @@ export function PurchaseOrderActions({
           <Button
             variant="ghost"
             disabled={pending}
-            onClick={() => {
-              if (confirm("Close this order? Nothing more will be received against it."))
+            onClick={async () => {
+              if (
+                await confirm({
+                  title: "Close this order?",
+                  description: "Nothing more will be received against it.",
+                  tone: "danger",
+                  confirmLabel: "Close order",
+                })
+              )
                 submit(() => closeOrderAction(id))
             }}
           >
@@ -1169,8 +1191,14 @@ export function PurchaseOrderActions({
           <Button
             variant="ghost"
             disabled={pending}
-            onClick={() => {
-              const reason = prompt("Why are you cancelling this order?")
+            onClick={async () => {
+              const reason = await prompt({
+                title: "Why are you cancelling this order?",
+                label: "Reason",
+                tone: "danger",
+                confirmLabel: "Yes, cancel",
+                cancelLabel: "Keep it",
+              })
               if (reason) submit(() => cancelOrderAction(id, reason))
             }}
           >
@@ -1181,8 +1209,15 @@ export function PurchaseOrderActions({
           <Button
             variant="danger"
             disabled={pending}
-            onClick={() => {
-              if (confirm("Delete this draft?")) submit(() => deleteOrderAction(id))
+            onClick={async () => {
+              if (
+                await confirm({
+                  title: "Delete this draft?",
+                  tone: "danger",
+                  confirmLabel: "Delete",
+                })
+              )
+                submit(() => deleteOrderAction(id))
             }}
           >
             Delete

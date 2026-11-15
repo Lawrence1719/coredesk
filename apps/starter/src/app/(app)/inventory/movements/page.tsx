@@ -9,10 +9,11 @@ import {
 } from "@templates/inventory"
 import { Card, PageHeader } from "@templates/ui/card"
 import { cn } from "@templates/ui/cn"
+import { DatePicker } from "@templates/ui/date-picker"
+import { Select } from "@templates/ui/form"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { redirect } from "next/navigation"
-
 import { InventoryTabs } from "@/components/inventory-shared"
 
 export const metadata: Metadata = { title: "Stock movements" }
@@ -64,7 +65,7 @@ export default async function MovementsPage({ searchParams }: PageProps<"/invent
 
       <form action="/inventory/movements" className="flex flex-wrap gap-2 [&>*]:min-w-0">
         {filter.product && <input type="hidden" name="product" value={filter.product} />}
-        <select
+        <Select
           name="location"
           aria-label="Location"
           defaultValue={filter.location ?? ""}
@@ -76,28 +77,28 @@ export default async function MovementsPage({ searchParams }: PageProps<"/invent
               {l.name}
             </option>
           ))}
-        </select>
-        <select name="kind" aria-label="Type" defaultValue={filter.kind ?? ""} className={field}>
+        </Select>
+        <Select name="kind" aria-label="Type" defaultValue={filter.kind ?? ""} className={field}>
           <option value="">All types</option>
           {MOVEMENT_KINDS.map((k) => (
             <option key={k} value={k}>
               {KIND_LABELS[k]}
             </option>
           ))}
-        </select>
-        <input
-          type="date"
+        </Select>
+        <DatePicker
           name="from"
           aria-label="From"
+          placeholder="From"
           defaultValue={filter.from ?? ""}
-          className={field}
+          className="w-40"
         />
-        <input
-          type="date"
+        <DatePicker
           name="to"
           aria-label="To"
+          placeholder="To"
           defaultValue={filter.to ?? ""}
-          className={field}
+          className="w-40"
         />
         <button type="submit" className="h-9 rounded-md border px-4 text-sm hover:bg-accent">
           Filter

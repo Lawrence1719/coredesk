@@ -14,12 +14,13 @@ import {
 } from "@templates/approvals/definitions"
 import { Button } from "@templates/ui/button"
 import { Card } from "@templates/ui/card"
+import { confirm } from "@templates/ui/confirm"
 import { ErrorText } from "@templates/ui/form"
+import { toast } from "@templates/ui/toast"
 import { Plus, Trash2 } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useState, useTransition } from "react"
-
 import {
   type ApprovalResult,
   createRuleAction,
@@ -27,7 +28,6 @@ import {
   deleteRuleAction,
   updateRuleAction,
 } from "@/app/actions/approvals"
-
 import { Choice, Input } from "./fields"
 
 function useAction() {
@@ -36,7 +36,14 @@ function useAction() {
   const [result, setResult] = useState<ApprovalResult | null>(null)
   const submit = (fn: () => Promise<ApprovalResult>, onOk?: () => void) =>
     start(async () => {
-      const r = await fn()
+      let r: Awaited<ReturnType<typeof fn>>
+      try {
+        r = await fn()
+      } catch (e) {
+        // A crash or a dropped connection: say so instead of breaking the page.
+        toast.error(e)
+        return
+      }
       setResult(r)
       if (r.ok) {
         onOk?.()
@@ -571,9 +578,9 @@ export function RuleList({ rules, options }: { rules: RuleView[]; options: Optio
                             variant="danger"
                             size="sm"
                             disabled={del.pending}
-                            onClick={() => {
+                            onClick={async () => {
                               if (
-                                confirm(
+                                await confirm(
                                   `Delete the rule "${r.name}"? Requests already waiting keep their steps.`,
                                 )
                               )

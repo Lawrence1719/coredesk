@@ -17,11 +17,12 @@ import {
 } from "@templates/invoicing/definitions"
 import { Button } from "@templates/ui/button"
 import { cn } from "@templates/ui/cn"
-import { ErrorText } from "@templates/ui/form"
+import { type ConfirmOptions, confirm } from "@templates/ui/confirm"
+import { ErrorText, Select } from "@templates/ui/form"
+import { toast } from "@templates/ui/toast"
 import { ArrowDown, ArrowUp, Check, Copy, Plus, Trash2, X } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useState, useTransition } from "react"
-
 import {
   convertQuoteAction,
   deleteDraftAction,
@@ -49,7 +50,14 @@ function useInvoiceAction() {
     onOk?: (r: InvoiceResult & { ok: true }) => void,
   ) =>
     start(async () => {
-      const r = await fn()
+      let r: Awaited<ReturnType<typeof fn>>
+      try {
+        r = await fn()
+      } catch (e) {
+        // A crash or a dropped connection: say so instead of breaking the page.
+        toast.error(e)
+        return
+      }
       setResult(r)
       if (r.ok) {
         onOk?.(r)
@@ -305,7 +313,7 @@ export function InvoiceEditor({
             <dd className="border-t pt-1 text-right font-semibold">{money(preview.totalCents)}</dd>
             <dt className="sr-only">Currency</dt>
             <dd className="col-span-2 pt-1">
-              <select
+              <Select
                 aria-label="Currency"
                 value={currency}
                 onChange={(e) => setCurrency(e.target.value)}
@@ -314,7 +322,7 @@ export function InvoiceEditor({
                 {CURRENCIES.map((c) => (
                   <option key={c}>{c}</option>
                 ))}
-              </select>
+              </Select>
             </dd>
           </dl>
         </div>
@@ -359,8 +367,15 @@ export function InvoiceEditor({
             variant="danger"
             className="ml-auto"
             disabled={deleting}
-            onClick={() => {
-              if (!confirm("Delete this draft?")) return
+            onClick={async () => {
+              if (
+                !(await confirm({
+                  title: "Delete this draft?",
+                  tone: "danger",
+                  confirmLabel: "Delete",
+                }))
+              )
+                return
               startDelete(async () => {
                 const r = await deleteDraftAction(id)
                 if (r && !r.ok) alert(r.error)
@@ -386,7 +401,7 @@ function ActionButton({
 }: {
   label: string
   run: () => Promise<InvoiceResult>
-  confirmText?: string
+  confirmText?: string | ConfirmOptions
   variant?: "primary" | "ghost" | "danger"
   onDone?: (r: InvoiceResult & { ok: true }) => void
 }) {
@@ -396,8 +411,8 @@ function ActionButton({
     <Button
       variant={variant}
       disabled={pending}
-      onClick={() => {
-        if (confirmText && !confirm(confirmText)) return
+      onClick={async () => {
+        if (confirmText && !(await confirm(confirmText))) return
         start(async () => {
           const r = await run()
           if (!r.ok) alert(r.error)
@@ -514,7 +529,12 @@ export function DocumentActions({
         <ActionButton
           variant="danger"
           label="Void"
-          confirmText={`Void ${number}? It stays on record as void and can't be undone.`}
+          confirmText={{
+            title: `Void ${number}?`,
+            description: "It stays on record as void and can't be undone.",
+            tone: "danger",
+            confirmLabel: "Void",
+          }}
           run={() => voidInvoiceAction(id)}
         />
       )}
@@ -593,8 +613,16 @@ export function DeletePaymentButton({ id }: { id: string }) {
       type="button"
       aria-label="Remove payment"
       disabled={pending}
-      onClick={() => {
-        if (!confirm("Remove this payment? The balance goes back up.")) return
+      onClick={async () => {
+        if (
+          !(await confirm({
+            title: "Remove this payment?",
+            description: "The balance goes back up.",
+            tone: "danger",
+            confirmLabel: "Remove",
+          }))
+        )
+          return
         start(async () => {
           const r = await deletePaymentAction(id)
           if (!r.ok) alert(r.error)

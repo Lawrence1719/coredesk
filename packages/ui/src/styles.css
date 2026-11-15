@@ -20,6 +20,8 @@
   --accent: oklch(0.96 0 0);
   --danger: oklch(0.58 0.22 27);
   --success: oklch(0.6 0.15 150);
+  --warning: oklch(0.8 0.15 80);
+  --warning-foreground: oklch(0.45 0.11 65);
   --sidebar: oklch(0.985 0 0);
   /* Charts: validated single-series accent (dataviz palette slot 1) + recessive ink. */
   --chart-1: #2a78d6;
@@ -41,6 +43,8 @@
   --accent: oklch(0.24 0 0);
   --danger: oklch(0.68 0.19 25);
   --success: oklch(0.72 0.15 150);
+  --warning: oklch(0.78 0.14 80);
+  --warning-foreground: oklch(0.85 0.12 85);
   --sidebar: oklch(0.17 0 0);
   --chart-1: #3987e5;
   --chart-2: #cf7a2e;
@@ -60,6 +64,8 @@
   --color-accent: var(--accent);
   --color-danger: var(--danger);
   --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
   --color-sidebar: var(--sidebar);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
@@ -68,6 +74,14 @@
   --radius-md: var(--radius);
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --animate-pop-in: pop-in 140ms ease-out;
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
 }
 
 @layer base {

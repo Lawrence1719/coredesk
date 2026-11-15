@@ -19,7 +19,7 @@ packages/config   shared TypeScript config
 packages/db       Drizzle client, schema and migrations
 packages/auth     Auth, roles & teams module
 packages/shell    App shell module (sidebar, top bar, theme, ⌘K)
-packages/ui       Shared components and design tokens
+packages/ui       Shared components, design tokens, dialogs, toasts, dropdown, date picker
 packages/audit    Audit log module (append-only, searchable, CSV export)
 packages/reports  Dashboard & reports module (KPI tiles, trends, breakdowns)
 packages/notifications  In-app + email notifications with preferences

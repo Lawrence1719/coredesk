@@ -9,10 +9,10 @@ import {
 } from "@templates/bookings/definitions"
 import { Button } from "@templates/ui/button"
 import { cn } from "@templates/ui/cn"
+import { prompt } from "@templates/ui/confirm"
 import { ErrorText } from "@templates/ui/form"
 import { useRouter } from "next/navigation"
 import { useEffect, useState, useTransition } from "react"
-
 import { bookOnlineAction, cancelByTokenAction } from "@/app/actions/bookings"
 import { Input } from "@/components/fields"
 
@@ -280,8 +280,16 @@ export function CancelBookingButton({ token }: { token: string }) {
       <Button
         variant="danger"
         disabled={pending}
-        onClick={() => {
-          const reason = prompt("Cancel this booking? You can tell us why (optional).")
+        onClick={async () => {
+          const reason = await prompt({
+            title: "Cancel this booking?",
+            description: "You can tell us why (optional).",
+            label: "Reason",
+            required: false,
+            tone: "danger",
+            confirmLabel: "Yes, cancel",
+            cancelLabel: "Keep it",
+          })
           if (reason === null) return
           start(async () => {
             const r = await cancelByTokenAction(token, reason)

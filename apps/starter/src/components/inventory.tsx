@@ -14,11 +14,12 @@ import {
 } from "@templates/inventory/definitions"
 import { Button } from "@templates/ui/button"
 import { cn } from "@templates/ui/cn"
+import { type ConfirmOptions, confirm } from "@templates/ui/confirm"
 import { ErrorText } from "@templates/ui/form"
+import { toast } from "@templates/ui/toast"
 import { Plus, Trash2 } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useState, useTransition } from "react"
-
 import {
   countAction,
   deleteProductAction,
@@ -42,7 +43,14 @@ function useInventoryAction() {
     onOk?: (r: InventoryResult & { ok: true }) => void,
   ) =>
     start(async () => {
-      const r = await fn()
+      let r: Awaited<ReturnType<typeof fn>>
+      try {
+        r = await fn()
+      } catch (e) {
+        // A crash or a dropped connection: say so instead of breaking the page.
+        toast.error(e)
+        return
+      }
       setResult(r)
       if (r.ok) {
         onOk?.(r)
@@ -237,8 +245,11 @@ export function ProductStatusActions({
 }) {
   const router = useRouter()
   const [pending, start] = useTransition()
-  const act = (fn: () => Promise<InventoryResult | undefined>, confirmText?: string) => {
-    if (confirmText && !confirm(confirmText)) return
+  const act = async (
+    fn: () => Promise<InventoryResult | undefined>,
+    confirmText?: string | ConfirmOptions,
+  ) => {
+    if (confirmText && !(await confirm(confirmText))) return
     start(async () => {
       const r = await fn()
       if (r && !r.ok) alert(r.error)
@@ -259,10 +270,12 @@ export function ProductStatusActions({
           variant="danger"
           disabled={pending}
           onClick={() =>
-            act(
-              () => deleteProductAction(id),
-              `Delete ${sku}? Only products with no stock history can be deleted.`,
-            )
+            act(() => deleteProductAction(id), {
+              title: `Delete ${sku}?`,
+              description: "Only products with no stock history can be deleted.",
+              tone: "danger",
+              confirmLabel: "Delete",
+            })
           }
         >
           <Trash2 /> Delete

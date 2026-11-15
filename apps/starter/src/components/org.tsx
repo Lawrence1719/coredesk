@@ -2,7 +2,8 @@
 
 import { organization } from "@templates/auth/client"
 import { Button } from "@templates/ui/button"
-import { ErrorText, Field } from "@templates/ui/form"
+import { confirm } from "@templates/ui/confirm"
+import { ErrorText, Field, Select } from "@templates/ui/form"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
 
@@ -65,14 +66,14 @@ export function InviteForm() {
   return (
     <form onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-[1fr_auto_auto] sm:items-end">
       <Field label="Invite by email" name="email" type="email" required />
-      <select
+      <Select
         name="role"
         aria-label="Role"
         className="h-9 rounded-md border bg-transparent px-2 text-sm"
       >
         <option value="member">Member</option>
         <option value="admin">Admin</option>
-      </select>
+      </Select>
       <Button disabled={pending}>{pending ? "Sending…" : "Invite"}</Button>
       {msg && (
         <p className={`text-sm sm:col-span-3 ${msg.ok ? "text-success" : "text-danger"}`}>
@@ -97,7 +98,7 @@ export function MemberActions({
   if (!canManage || role === "owner") return <span className="text-sm capitalize">{role}</span>
   return (
     <div className="flex items-center gap-2">
-      <select
+      <Select
         aria-label="Change role"
         defaultValue={role}
         className="h-8 rounded-md border bg-transparent px-2 text-sm"
@@ -112,12 +113,19 @@ export function MemberActions({
       >
         <option value="member">Member</option>
         <option value="admin">Admin</option>
-      </select>
+      </Select>
       <Button
         variant="danger"
         className="h-8 px-2"
         onClick={async () => {
-          if (!confirm("Remove this member?")) return
+          if (
+            !(await confirm({
+              title: "Remove this member?",
+              tone: "danger",
+              confirmLabel: "Remove",
+            }))
+          )
+            return
           const { error } = await organization.removeMember({ memberIdOrEmail: memberId })
           setError(error?.message ?? null)
           router.refresh()

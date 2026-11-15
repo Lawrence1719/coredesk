@@ -20,11 +20,11 @@ import { Button } from "@templates/ui/button"
 import { cn } from "@templates/ui/cn"
 import { ErrorText, Select } from "@templates/ui/form"
 import { Dialog, DialogContent } from "@templates/ui/sheet"
+import { toast } from "@templates/ui/toast"
 import { Banknote, Minus, PackagePlus, Plus, Printer, ScanLine, Trash2, X } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useEffect, useMemo, useRef, useState, useTransition } from "react"
-
 import {
   cashMovementAction,
   checkoutAction,
@@ -74,7 +74,14 @@ function useAction() {
   const [result, setResult] = useState<PosResult | null>(null)
   const submit = (fn: () => Promise<PosResult>, onOk?: (r: PosResult & { ok: true }) => void) =>
     start(async () => {
-      const r = await fn()
+      let r: Awaited<ReturnType<typeof fn>>
+      try {
+        r = await fn()
+      } catch (e) {
+        // A crash or a dropped connection: say so instead of breaking the page.
+        toast.error(e)
+        return
+      }
       setResult(r)
       if (r.ok) {
         onOk?.(r)

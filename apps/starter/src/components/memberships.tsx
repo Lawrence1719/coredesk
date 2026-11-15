@@ -13,12 +13,13 @@ import {
 } from "@templates/memberships/definitions"
 import { Button } from "@templates/ui/button"
 import { cn } from "@templates/ui/cn"
+import { confirm } from "@templates/ui/confirm"
 import { ErrorText } from "@templates/ui/form"
+import { toast } from "@templates/ui/toast"
 import { CheckCircle2, ScanLine, XCircle } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useEffect, useRef, useState, useTransition } from "react"
-
 import {
   cancelMembershipAction,
   checkInAction,
@@ -49,7 +50,14 @@ function useAction() {
     onOk?: (r: MembershipResult & { ok: true }) => void,
   ) =>
     start(async () => {
-      const r = await fn()
+      let r: Awaited<ReturnType<typeof fn>>
+      try {
+        r = await fn()
+      } catch (e) {
+        // A crash or a dropped connection: say so instead of breaking the page.
+        toast.error(e)
+        return
+      }
       setResult(r)
       if (r.ok) {
         onOk?.(r)
@@ -411,8 +419,15 @@ export function MembershipActions({
         <Button
           variant="ghost"
           disabled={a.pending}
-          onClick={() => {
-            if (confirm("Replace the card? The old code will stop working."))
+          onClick={async () => {
+            if (
+              await confirm({
+                title: "Replace the card?",
+                description: "The old code will stop working.",
+                tone: "danger",
+                confirmLabel: "Replace card",
+              })
+            )
               a.submit(() => replaceCardAction(id))
           }}
         >

@@ -17,12 +17,14 @@ import {
 } from "@templates/tasks/definitions"
 import { Button } from "@templates/ui/button"
 import { cn } from "@templates/ui/cn"
+import { type ConfirmOptions, confirm } from "@templates/ui/confirm"
+import { DatePicker } from "@templates/ui/date-picker"
 import { ErrorText, Select } from "@templates/ui/form"
+import { toast } from "@templates/ui/toast"
 import { CheckSquare, MessageSquare, Plus, Repeat, Trash2, X } from "lucide-react"
 import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useEffect, useState, useTransition } from "react"
-
 import {
   addChecklistItemAction,
   addCommentAction,
@@ -50,7 +52,14 @@ function useTaskAction() {
   const [result, setResult] = useState<TaskResult | null>(null)
   const submit = (fn: () => Promise<TaskResult>, onOk?: (r: TaskResult & { ok: true }) => void) =>
     start(async () => {
-      const r = await fn()
+      let r: Awaited<ReturnType<typeof fn>>
+      try {
+        r = await fn()
+      } catch (e) {
+        // A crash or a dropped connection: say so instead of breaking the page.
+        toast.error(e)
+        return
+      }
       setResult(r)
       if (r.ok) {
         onOk?.(r)
@@ -314,11 +323,11 @@ export function QuickAdd({
             className={cn(control, "h-10 pl-9")}
           />
         </div>
-        <input
+        <DatePicker
           name="dueOn"
-          type="date"
           aria-label="Due date"
-          className={cn(control, "h-10 w-auto")}
+          placeholder="Due date"
+          className="w-44 [&>button]:h-10"
         />
         <Button className="h-10" disabled={pending}>
           Add
@@ -730,7 +739,7 @@ function ConfirmButton({
   icon = true,
 }: {
   label: string
-  confirmText?: string
+  confirmText?: string | ConfirmOptions
   run: () => Promise<TaskResult | undefined>
   variant?: "danger" | "ghost" | "quiet"
   size?: "md" | "sm" | "icon"
@@ -744,8 +753,8 @@ function ConfirmButton({
       size={size}
       disabled={pending}
       aria-label={size === "icon" ? label : undefined}
-      onClick={() => {
-        if (confirmText && !confirm(confirmText)) return
+      onClick={async () => {
+        if (confirmText && !(await confirm(confirmText))) return
         start(async () => {
           const r = await run()
           if (r && !r.ok) alert(r.error)
@@ -762,7 +771,12 @@ function ConfirmButton({
 export const DeleteTaskButton = ({ id, title }: { id: string; title: string }) => (
   <ConfirmButton
     label="Delete task"
-    confirmText={`Delete "${title}"? This can't be undone.`}
+    confirmText={{
+      title: `Delete "${title}"?`,
+      description: "This can't be undone.",
+      tone: "danger",
+      confirmLabel: "Delete",
+    }}
     run={() => deleteTaskAction(id)}
   />
 )
@@ -772,7 +786,7 @@ export const DeleteCommentButton = ({ id }: { id: string }) => (
     label="Delete comment"
     size="icon"
     variant="quiet"
-    confirmText="Delete this comment?"
+    confirmText={{ title: "Delete this comment?", tone: "danger", confirmLabel: "Delete" }}
     run={() => deleteCommentAction(id)}
   />
 )
@@ -845,7 +859,12 @@ export function ProjectActions({
       />
       <ConfirmButton
         label="Delete"
-        confirmText={`Delete "${name}" and every task in it? This can't be undone. Archive it to keep the tasks.`}
+        confirmText={{
+          title: `Delete "${name}" and every task in it?`,
+          description: "This can't be undone. Archive it to keep the tasks.",
+          tone: "danger",
+          confirmLabel: "Delete",
+        }}
         run={() => deleteProjectAction(id)}
       />
     </div>

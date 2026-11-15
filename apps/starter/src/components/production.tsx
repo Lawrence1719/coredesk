@@ -7,12 +7,13 @@ import {
 } from "@templates/production/definitions"
 import { Button } from "@templates/ui/button"
 import { cn } from "@templates/ui/cn"
+import { confirm, prompt } from "@templates/ui/confirm"
 import { ErrorText } from "@templates/ui/form"
+import { toast } from "@templates/ui/toast"
 import { Plus, Trash2 } from "lucide-react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { useState, useTransition } from "react"
-
 import {
   archiveBomAction,
   cancelWorkOrderAction,
@@ -28,7 +29,6 @@ import {
   saveBomAction,
   updateWorkOrderAction,
 } from "@/app/actions/production"
-
 import { Choice, Input } from "./fields"
 
 type Option = { id: string; name: string }
@@ -43,7 +43,14 @@ function useAction() {
     onOk?: (r: ProductionResult & { ok: true }) => void,
   ) =>
     start(async () => {
-      const r = await fn()
+      let r: Awaited<ReturnType<typeof fn>>
+      try {
+        r = await fn()
+      } catch (e) {
+        // A crash or a dropped connection: say so instead of breaking the page.
+        toast.error(e)
+        return
+      }
       setResult(r)
       if (r.ok) {
         onOk?.(r)
@@ -335,8 +342,15 @@ export function ArchiveRecipe({ productId }: { productId: string }) {
       <Button
         variant="ghost"
         disabled={pending}
-        onClick={() => {
-          if (confirm("Stop using this recipe? Work orders already made keep theirs."))
+        onClick={async () => {
+          if (
+            await confirm({
+              title: "Stop using this recipe?",
+              description: "Work orders already made keep theirs.",
+              tone: "danger",
+              confirmLabel: "Stop using it",
+            })
+          )
             submit(() => archiveBomAction(productId))
         }}
       >
@@ -465,8 +479,15 @@ export function WorkOrderActions({
           <Button
             variant="ghost"
             disabled={pending}
-            onClick={() => {
-              if (confirm("Finish early? Nothing more will be made on this work order."))
+            onClick={async () => {
+              if (
+                await confirm({
+                  title: "Finish early?",
+                  description: "Nothing more will be made on this work order.",
+                  tone: "danger",
+                  confirmLabel: "Finish early",
+                })
+              )
                 submit(() => closeWorkOrderAction(id))
             }}
           >
@@ -477,8 +498,14 @@ export function WorkOrderActions({
           <Button
             variant="ghost"
             disabled={pending}
-            onClick={() => {
-              const reason = prompt("Why are you cancelling this work order?")
+            onClick={async () => {
+              const reason = await prompt({
+                title: "Why are you cancelling this work order?",
+                label: "Reason",
+                tone: "danger",
+                confirmLabel: "Yes, cancel",
+                cancelLabel: "Keep it",
+              })
               if (reason) submit(() => cancelWorkOrderAction(id, reason))
             }}
           >
@@ -489,8 +516,15 @@ export function WorkOrderActions({
           <Button
             variant="danger"
             disabled={pending}
-            onClick={() => {
-              if (confirm("Delete this draft?")) submit(() => deleteWorkOrderAction(id))
+            onClick={async () => {
+              if (
+                await confirm({
+                  title: "Delete this draft?",
+                  tone: "danger",
+                  confirmLabel: "Delete",
+                })
+              )
+                submit(() => deleteWorkOrderAction(id))
             }}
           >
             Delete

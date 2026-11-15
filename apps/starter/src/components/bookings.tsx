@@ -12,11 +12,12 @@ import {
 } from "@templates/bookings/definitions"
 import { Button } from "@templates/ui/button"
 import { cn } from "@templates/ui/cn"
+import { confirm, prompt } from "@templates/ui/confirm"
 import { ErrorText, Select } from "@templates/ui/form"
+import { toast } from "@templates/ui/toast"
 import { Check, Copy, Plus, X } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useEffect, useState, useTransition } from "react"
-
 import {
   addTimeOffAction,
   type BookingResult,
@@ -45,7 +46,14 @@ function useBookingAction() {
     onOk?: (r: BookingResult & { ok: true }) => void,
   ) =>
     start(async () => {
-      const r = await fn()
+      let r: Awaited<ReturnType<typeof fn>>
+      try {
+        r = await fn()
+      } catch (e) {
+        // A crash or a dropped connection: say so instead of breaking the page.
+        toast.error(e)
+        return
+      }
       setResult(r)
       if (r.ok) {
         onOk?.(r)
@@ -275,8 +283,16 @@ export function BookingStatusActions({
           <Button
             variant="danger"
             disabled={pending}
-            onClick={() => {
-              const reason = prompt("Cancel this booking? You can add a reason for the customer.")
+            onClick={async () => {
+              const reason = await prompt({
+                title: "Cancel this booking?",
+                description: "You can add a reason for the customer.",
+                label: "Reason",
+                required: false,
+                tone: "danger",
+                confirmLabel: "Yes, cancel",
+                cancelLabel: "Keep it",
+              })
               if (reason !== null) act("cancelled", reason)
             }}
           >
@@ -424,8 +440,15 @@ export function PublicLink({ url, enabled }: { url: string; enabled: boolean }) 
           type="button"
           disabled={pending}
           className="underline hover:text-foreground"
-          onClick={() => {
-            if (!confirm("Make a new link? The current one stops working.")) return
+          onClick={async () => {
+            if (
+              !(await confirm({
+                title: "Make a new link?",
+                description: "The current one stops working.",
+                confirmLabel: "Make new link",
+              }))
+            )
+              return
             start(async () => {
               await rotateLinkAction()
               router.refresh()

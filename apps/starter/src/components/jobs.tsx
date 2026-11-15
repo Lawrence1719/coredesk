@@ -3,10 +3,11 @@
 import { CURRENCIES, type JobStatus, STATUS_LABELS } from "@templates/jobs/definitions"
 import { Button } from "@templates/ui/button"
 import { cn } from "@templates/ui/cn"
+import { confirm, prompt } from "@templates/ui/confirm"
 import { ErrorText } from "@templates/ui/form"
+import { toast } from "@templates/ui/toast"
 import { useRouter } from "next/navigation"
 import { useState, useTransition } from "react"
-
 import {
   addOtherCostAction,
   advanceStageAction,
@@ -24,7 +25,6 @@ import {
   updateJobAction,
   useMaterialAction,
 } from "@/app/actions/jobs"
-
 import { Choice, Input } from "./fields"
 
 type Option = { id: string; name: string }
@@ -36,7 +36,14 @@ function useAction() {
   const [result, setResult] = useState<JobResult | null>(null)
   const submit = (fn: () => Promise<JobResult>, onOk?: () => void) =>
     start(async () => {
-      const r = await fn()
+      let r: Awaited<ReturnType<typeof fn>>
+      try {
+        r = await fn()
+      } catch (e) {
+        // A crash or a dropped connection: say so instead of breaking the page.
+        toast.error(e)
+        return
+      }
       setResult(r)
       if (r.ok) {
         onOk?.()
@@ -361,8 +368,14 @@ export function JobActions({
           <Button
             variant="ghost"
             disabled={pending}
-            onClick={() => {
-              const reason = prompt("Why are you cancelling this job?")
+            onClick={async () => {
+              const reason = await prompt({
+                title: "Why are you cancelling this job?",
+                label: "Reason",
+                tone: "danger",
+                confirmLabel: "Yes, cancel",
+                cancelLabel: "Keep it",
+              })
               if (reason) submit(() => cancelJobAction(id, reason))
             }}
           >
@@ -373,8 +386,11 @@ export function JobActions({
           <Button
             variant="danger"
             disabled={pending}
-            onClick={() => {
-              if (confirm("Delete this job?")) submit(() => deleteJobAction(id))
+            onClick={async () => {
+              if (
+                await confirm({ title: "Delete this job?", tone: "danger", confirmLabel: "Delete" })
+              )
+                submit(() => deleteJobAction(id))
             }}
           >
             Delete
@@ -607,8 +623,15 @@ export function RemoveCost({ id }: { id: string }) {
         variant="quiet"
         size="sm"
         disabled={pending}
-        onClick={() => {
-          if (confirm("Remove this entry? Materials go back into stock."))
+        onClick={async () => {
+          if (
+            await confirm({
+              title: "Remove this entry?",
+              description: "Materials go back into stock.",
+              tone: "danger",
+              confirmLabel: "Remove",
+            })
+          )
             submit(() => removeCostAction(id))
         }}
       >

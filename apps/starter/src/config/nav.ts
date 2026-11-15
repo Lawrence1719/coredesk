@@ -19,6 +19,7 @@ import {
   Receipt,
   ReceiptText,
   ScrollText,
+  Shapes,
   ShoppingCart,
   Stamp,
   Store,
@@ -274,6 +275,12 @@ export const nav: NavGroup[] = [
         icon: ToggleRight,
         permission: { organization: ["update"] },
         keywords: ["modules", "switch", "turn on", "turn off", "business", "currency", "time zone"],
+      },
+      {
+        title: "UI kit",
+        href: "/settings/ui-kit",
+        icon: Shapes,
+        keywords: ["components", "dialogs", "toasts", "dropdown", "date picker", "design"],
       },
       {
         title: "Approval rules",

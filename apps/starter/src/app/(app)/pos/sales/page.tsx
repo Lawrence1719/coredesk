@@ -11,6 +11,7 @@ import {
 } from "@templates/pos"
 import { Card, PageHeader } from "@templates/ui/card"
 import { cn } from "@templates/ui/cn"
+import { DatePicker } from "@templates/ui/date-picker"
 import { Select } from "@templates/ui/form"
 import type { Metadata } from "next"
 import Link from "next/link"
@@ -47,11 +48,11 @@ export default async function PosSalesPage({ searchParams }: PageProps<"/pos/sal
       <form action="/pos/sales" className="flex flex-wrap items-end gap-2 text-sm">
         <label className="grid gap-1">
           <span className="text-xs text-muted-foreground">Day</span>
-          <input
-            type="date"
+          <DatePicker
             name="day"
+            placeholder="Any day"
             defaultValue={filter.day ?? ""}
-            className="h-9 rounded-md border bg-transparent px-3 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="w-44"
           />
         </label>
         <label className="grid gap-1">

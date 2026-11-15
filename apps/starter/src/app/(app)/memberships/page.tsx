@@ -3,11 +3,11 @@ import { listMemberships, listPlans, membershipSummary } from "@templates/member
 import { MEMBERSHIP_FILTER_STATES, STATE_LABELS } from "@templates/memberships/definitions"
 import { Card, PageHeader } from "@templates/ui/card"
 import { cn } from "@templates/ui/cn"
+import { Select } from "@templates/ui/form"
 import { Plus, ScanLine } from "lucide-react"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { redirect } from "next/navigation"
-
 import { StateBadge } from "@/components/memberships"
 
 export const metadata: Metadata = { title: "Memberships" }
@@ -130,7 +130,7 @@ export default async function MembershipsPage({ searchParams }: PageProps<"/memb
         </nav>
         <form action="/memberships" className="flex flex-wrap gap-2">
           {filter.state && <input type="hidden" name="state" value={filter.state} />}
-          <select
+          <Select
             name="plan"
             defaultValue={filter.plan ?? ""}
             aria-label="Plan"
@@ -142,7 +142,7 @@ export default async function MembershipsPage({ searchParams }: PageProps<"/memb
                 {p.name}
               </option>
             ))}
-          </select>
+          </Select>
           <input
             type="search"
             name="q"

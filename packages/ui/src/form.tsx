@@ -20,7 +20,11 @@ export function Field({
   )
 }
 
-export function Select({ className, ...props }: ComponentProps<"select">) {
+/** The app's own dropdown (searchable, same look everywhere). */
+export { Select, type SelectChange, type SelectProps } from "./select"
+
+/** The browser's select, for the rare place a native control is wanted. */
+export function NativeSelect({ className, ...props }: ComponentProps<"select">) {
   return <select className={cn(control, "px-2", className)} {...props} />
 }
 

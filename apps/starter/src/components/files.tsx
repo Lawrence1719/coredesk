@@ -3,6 +3,7 @@
 import { ACCEPT, formatBytes } from "@templates/files/client"
 import { Button } from "@templates/ui/button"
 import { cn } from "@templates/ui/cn"
+import { confirm } from "@templates/ui/confirm"
 import { CheckCircle2, Loader2, Trash2, Upload, XCircle } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useRef, useState, useTransition } from "react"
@@ -121,8 +122,16 @@ export function DeleteFileButton({ id, name }: { id: string; name: string }) {
       size="icon"
       aria-label={`Delete ${name}`}
       disabled={pending}
-      onClick={() => {
-        if (!confirm(`Delete "${name}"? This can't be undone.`)) return
+      onClick={async () => {
+        if (
+          !(await confirm({
+            title: `Delete "${name}"?`,
+            description: `This can't be undone.`,
+            tone: "danger",
+            confirmLabel: "Delete",
+          }))
+        )
+          return
         start(async () => {
           const res = await fetch(`/api/files/${id}`, { method: "DELETE" })
           if (!res.ok)

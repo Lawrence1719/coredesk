@@ -1,4 +1,6 @@
 import { ThemeProvider } from "@templates/shell"
+import { DialogsProvider } from "@templates/ui/confirm"
+import { Toaster } from "@templates/ui/toast"
 import type { Metadata } from "next"
 import { Geist, Geist_Mono } from "next/font/google"
 
@@ -21,7 +23,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable}`}
     >
       <body>
-        <ThemeProvider>{children}</ThemeProvider>
+        <ThemeProvider>
+          <DialogsProvider>{children}</DialogsProvider>
+          <Toaster />
+        </ThemeProvider>
       </body>
     </html>
   )
