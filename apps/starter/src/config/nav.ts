@@ -20,6 +20,7 @@ import {
   ReceiptText,
   ScrollText,
   Shapes,
+  ShieldCheck,
   ShoppingCart,
   Stamp,
   Store,
@@ -268,6 +269,13 @@ export const nav: NavGroup[] = [
         href: "/settings/organization",
         icon: Building2,
         keywords: ["team", "members", "invite"],
+      },
+      {
+        title: "Roles",
+        href: "/settings/roles",
+        icon: ShieldCheck,
+        permission: { ac: ["read"] },
+        keywords: ["permissions", "access", "cashier", "manager", "accountant", "who can"],
       },
       {
         title: "Features",

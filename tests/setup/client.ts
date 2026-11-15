@@ -82,11 +82,8 @@ export async function newOrgOwner(orgName = "Org") {
 }
 
 /** Invites a new user into the org with a role, accepts, and activates the org. */
-export async function addMember(
-  owner: { client: TestClient; orgId: string },
-  role: "admin" | "member",
-) {
-  const user = await newUser(role)
+export async function addMember(owner: { client: TestClient; orgId: string }, role: string) {
+  const user = await newUser(role.replace(/[^a-z0-9]+/gi, "-"))
   const inv = await owner.client.call("/organization/invite-member", { email: user.email, role })
   if (inv.status !== 200) throw new Error(`invite failed: ${JSON.stringify(inv.data)}`)
   const acc = await user.client.call("/organization/accept-invitation", {

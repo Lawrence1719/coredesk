@@ -1,8 +1,11 @@
 import { auth } from "@templates/auth"
+import { roleLabel } from "@templates/auth/catalog"
 import { can, requireOrg } from "@templates/auth/guards"
+import { grantableRoles } from "@templates/auth/roles"
 import { Card, PageHeader } from "@templates/ui/card"
 import type { Metadata } from "next"
 import { headers } from "next/headers"
+import Link from "next/link"
 
 import { CancelInvite, InviteForm, MemberActions } from "@/components/org"
 import { OrgNameForm } from "@/components/settings"
@@ -11,11 +14,14 @@ export const metadata: Metadata = { title: "Organization" }
 
 export default async function OrganizationSettingsPage() {
   const { user, orgId } = await requireOrg()
-  const [org, canManage, canEdit] = await Promise.all([
+  const [org, canManage, canEdit, grantable, canInvite] = await Promise.all([
     auth.api.getFullOrganization({ headers: await headers(), query: { organizationId: orgId } }),
     can({ member: ["update"] }),
     can({ organization: ["update"] }),
+    grantableRoles(orgId, user.id),
+    can({ invitation: ["create"] }),
   ])
+  const roleOptions = grantable.map((r) => ({ name: r.name, label: r.label }))
   if (!org) return null
   const pending = org.invitations.filter((i) => i.status === "pending")
 
@@ -41,6 +47,11 @@ export default async function OrganizationSettingsPage() {
               <MemberActions
                 memberId={m.id}
                 role={m.role}
+                roleLabel={m.role
+                  .split(",")
+                  .map((r) => roleLabel(r.trim()))
+                  .join(", ")}
+                roles={roleOptions}
                 canManage={canManage && m.userId !== user.id}
               />
             </li>
@@ -48,16 +59,24 @@ export default async function OrganizationSettingsPage() {
         </ul>
       </Card>
 
-      {canManage && (
+      {canInvite && (
         <Card className="grid gap-4">
-          <h2 className="font-semibold">Invite people</h2>
-          <InviteForm />
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="font-semibold">Invite people</h2>
+            <Link
+              href="/settings/roles"
+              className="text-sm text-muted-foreground hover:text-foreground"
+            >
+              What can each role do?
+            </Link>
+          </div>
+          <InviteForm roles={roleOptions} />
           {pending.length > 0 && (
             <ul className="divide-y">
               {pending.map((i) => (
                 <li key={i.id} className="flex items-center justify-between py-2 text-sm">
                   <span>
-                    {i.email} · <span className="capitalize">{i.role}</span>
+                    {i.email} · {roleLabel(i.role ?? "member")}
                   </span>
                   <CancelInvite id={i.id} />
                 </li>

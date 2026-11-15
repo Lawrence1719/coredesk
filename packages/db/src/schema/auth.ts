@@ -128,6 +128,28 @@ export const invitation = pgTable(
   ],
 )
 
+/**
+ * Roles a business makes itself (Better Auth dynamic access control).
+ * `permission` is JSON: resource -> actions. Built-in roles live in code.
+ */
+export const organizationRole = pgTable(
+  "organization_role",
+  {
+    id: uuid("id").default(sql`pg_catalog.gen_random_uuid()`).primaryKey(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    role: text("role").notNull(),
+    permission: text("permission").notNull(),
+    description: text("description"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => [uniqueIndex("organization_role_org_role_uidx").on(table.organizationId, table.role)],
+)
+
 export const userRelations = relations(user, ({ many }) => ({
   sessions: many(session),
   accounts: many(account),

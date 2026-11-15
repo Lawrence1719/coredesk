@@ -4,6 +4,7 @@ import { organization } from "@templates/auth/client"
 import { Button } from "@templates/ui/button"
 import { confirm } from "@templates/ui/confirm"
 import { ErrorText, Field, Select } from "@templates/ui/form"
+import { toast } from "@templates/ui/toast"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
 
@@ -42,7 +43,9 @@ export function CreateOrgForm() {
   )
 }
 
-export function InviteForm() {
+export type RoleOption = { name: string; label: string }
+
+export function InviteForm({ roles }: { roles: RoleOption[] }) {
   const router = useRouter()
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const [pending, setPending] = useState(false)
@@ -54,7 +57,7 @@ export function InviteForm() {
     setPending(true)
     const { error } = await organization.inviteMember({
       email: String(form.get("email")),
-      role: form.get("role") as "admin" | "member",
+      role: String(form.get("role")) as "member",
     })
     setPending(false)
     if (error) return setMsg({ ok: false, text: error.message ?? "Could not send invite" })
@@ -69,10 +72,13 @@ export function InviteForm() {
       <Select
         name="role"
         aria-label="Role"
-        className="h-9 rounded-md border bg-transparent px-2 text-sm"
+        defaultValue={roles.some((r) => r.name === "member") ? "member" : roles[0]?.name}
       >
-        <option value="member">Member</option>
-        <option value="admin">Admin</option>
+        {roles.map((r) => (
+          <option key={r.name} value={r.name}>
+            {r.label}
+          </option>
+        ))}
       </Select>
       <Button disabled={pending}>{pending ? "Sending…" : "Invite"}</Button>
       {msg && (
@@ -87,15 +93,21 @@ export function InviteForm() {
 export function MemberActions({
   memberId,
   role,
+  roleLabel,
+  roles,
   canManage,
 }: {
   memberId: string
   role: string
+  roleLabel: string
+  roles: RoleOption[]
   canManage: boolean
 }) {
   const router = useRouter()
   const [error, setError] = useState<string | null>(null)
-  if (!canManage || role === "owner") return <span className="text-sm capitalize">{role}</span>
+  // Roles above the manager's own access (or the owner) can't be changed from here.
+  if (!canManage || !roles.some((r) => r.name === role))
+    return <span className="text-sm">{roleLabel}</span>
   return (
     <div className="flex items-center gap-2">
       <Select
@@ -105,14 +117,18 @@ export function MemberActions({
         onChange={async (e) => {
           const { error } = await organization.updateMemberRole({
             memberId,
-            role: e.target.value as "admin" | "member",
+            role: e.target.value as "member",
           })
           setError(error?.message ?? null)
+          if (!error) toast.success("Role changed")
           router.refresh()
         }}
       >
-        <option value="member">Member</option>
-        <option value="admin">Admin</option>
+        {roles.map((r) => (
+          <option key={r.name} value={r.name}>
+            {r.label}
+          </option>
+        ))}
       </Select>
       <Button
         variant="danger"

@@ -246,6 +246,20 @@
       "when": 1794742937018,
       "tag": "0034_jobs_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1794782782769,
+      "tag": "0035_roles",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1794782783272,
+      "tag": "0036_roles_rules",
+      "breakpoints": true
     }
   ]
 }

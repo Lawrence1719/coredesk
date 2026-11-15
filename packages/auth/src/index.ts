@@ -9,6 +9,7 @@ import { auditHooks, type GetSession, leaveAuditHook } from "./audit-hooks"
 import { env } from "./env"
 import { combineHooks, notificationHooks, sendInvitationEmail } from "./notification-hooks"
 import { ac, roles } from "./permissions"
+import { roleHooks } from "./role-hooks"
 
 // Defined before `auth` so its type doesn't depend on itself; only called at request time.
 const getSessionLazy: GetSession = (h) => auth.api.getSession({ headers: h })
@@ -45,9 +46,20 @@ export const auth = betterAuth({
       ac,
       roles,
       creatorRole: "owner",
+      // Businesses can make their own roles on top of owner/admin/member (stored in organization_role).
+      dynamicAccessControl: { enabled: true, maximumRolesPerOrganization: 50 },
+      schema: {
+        organizationRole: {
+          additionalFields: { description: { type: "string", required: false, input: true } },
+        },
+      },
       invitationExpiresIn: 60 * 60 * 48, // 48 hours
       // Every org change lands in the audit log.
-      organizationHooks: combineHooks(auditHooks(getSessionLazy), notificationHooks),
+      organizationHooks: combineHooks(
+        roleHooks(getSessionLazy),
+        auditHooks(getSessionLazy),
+        notificationHooks,
+      ),
       sendInvitationEmail,
     }),
     nextCookies(), // must stay last

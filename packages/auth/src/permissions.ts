@@ -45,7 +45,8 @@ export const admin = ac.newRole({
   member: ["create", "update", "delete"],
   invitation: ["create", "cancel"],
   team: ["create", "update", "delete"],
-  ac: ["read"],
+  // Admins create and edit roles, but never with more access than they have themselves.
+  ac: ["create", "read", "update", "delete"],
   billing: ["read"],
   audit: ["read"],
   file: ["read", "upload", "delete"],
