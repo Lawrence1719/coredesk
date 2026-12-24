@@ -1,6 +1,7 @@
 import { createCustomer } from "@templates/crm"
 import { db } from "@templates/db"
 import { membership, membershipCheckIn, membershipPeriod, organization } from "@templates/db/schema"
+import { setFeatures } from "@templates/features"
 import { getInvoice } from "@templates/invoicing"
 import {
   addDays,
@@ -287,6 +288,14 @@ describe("scheduled jobs", () => {
     const lapsed = await start(s, s.monthly.id, { startDay: addDays(T(), -31), autoRenew: true })
     // Ends in 5 days: gets a reminder.
     const soon = await start(s, s.monthly.id, { startDay: addDays(T(), -26) })
+    await setFeatures(s.ctx, { modules: { memberships: false } })
+    expect(await getMemberCard(soon.cardToken)).toBeNull()
+    expect(await runMembershipJobs({ orgId: s.org.orgId })).toEqual({
+      renewed: 0,
+      reminded: 0,
+      failed: 0,
+    })
+    await setFeatures(s.ctx, { modules: { memberships: true } })
     const first = await runMembershipJobs({ orgId: s.org.orgId })
     expect(first).toMatchObject({ renewed: 1, reminded: 1, failed: 0 })
     const renewed = await getMembership(s.ctx, lapsed.id)

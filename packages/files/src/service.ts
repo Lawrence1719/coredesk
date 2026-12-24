@@ -5,7 +5,7 @@ import { createHash, randomUUID } from "node:crypto"
 import { audit } from "@templates/audit"
 import { db } from "@templates/db"
 import { type FileRecord, file, user } from "@templates/db/schema"
-import { and, desc, eq } from "drizzle-orm"
+import { and, desc, eq, type SQL } from "drizzle-orm"
 import { z } from "zod"
 
 import { detectType } from "./detect"
@@ -20,6 +20,8 @@ export type FilesContext = {
   user: { id: string; name: string; email: string }
   /** True for roles allowed to delete anyone's files. Uploaders can always delete their own. */
   canDeleteAny: boolean
+  /** Supplied by hosts with per-record access restrictions. */
+  canAccessAttachment?: (target: { type: string; id: string }) => Promise<boolean>
 }
 
 export class FileError extends Error {
@@ -49,6 +51,9 @@ export async function uploadFile(
   if (!type) throw new FileError("This file type isn't allowed.", 415)
   const attach = input.attachTo ? attachSchema.safeParse(input.attachTo) : null
   if (attach && !attach.success) throw new FileError("Invalid attachment target.", 400)
+
+  if (attach && ctx.canAccessAttachment && !(await ctx.canAccessAttachment(attach.data)))
+    throw new FileError("Not found", 404)
 
   const name = sanitizeName(input.name, type.ext)
   const storageKey = `${ctx.orgId}/${randomUUID()}`
@@ -93,6 +98,11 @@ export async function uploadFromRequest(ctx: FilesContext, request: Request) {
   if (!f || typeof f === "string") throw new FileError("No file in the request.", 400)
   const attachType = form?.get("attachType")
   const attachId = form?.get("attachId")
+  if (
+    (attachType != null || attachId != null) &&
+    (typeof attachType !== "string" || typeof attachId !== "string")
+  )
+    throw new FileError("Invalid attachment target.", 400)
   return uploadFile(ctx, {
     name: f.name,
     bytes: new Uint8Array(await f.arrayBuffer()),
@@ -104,19 +114,27 @@ export async function uploadFromRequest(ctx: FilesContext, request: Request) {
 }
 
 /** A file in the caller's org, or a 404 (never reveals that it exists elsewhere). */
-async function findOwn(ctx: Pick<FilesContext, "orgId">, id: string) {
+async function findOwn(ctx: Pick<FilesContext, "orgId" | "canAccessAttachment">, id: string) {
   if (!z.uuid().safeParse(id).success) throw new FileError("Not found", 404)
   const [row] = await db
     .select()
     .from(file)
     .where(and(eq(file.id, id), eq(file.orgId, ctx.orgId)))
   if (!row) throw new FileError("Not found", 404)
+  if (ctx.canAccessAttachment && (row.attachedToType !== null || row.attachedToId !== null)) {
+    if (
+      !row.attachedToType ||
+      !row.attachedToId ||
+      !(await ctx.canAccessAttachment({ type: row.attachedToType, id: row.attachedToId }))
+    )
+      throw new FileError("Not found", 404)
+  }
   return row
 }
 
 /** Builds the download response with headers that stop the browser running anything. */
 export async function downloadResponse(
-  ctx: Pick<FilesContext, "orgId">,
+  ctx: Pick<FilesContext, "orgId" | "canAccessAttachment">,
   id: string,
   opts: { inline?: boolean } = {},
 ) {
@@ -150,7 +168,7 @@ export async function deleteFile(ctx: FilesContext, id: string) {
 /** Files in the org, newest first, optionally only those attached to one record. */
 export async function listFiles(
   ctx: Pick<FilesContext, "orgId">,
-  opts: { attachedTo?: { type: string; id: string }; limit?: number } = {},
+  opts: { attachedTo?: { type: string; id: string }; limit?: number; visible?: SQL } = {},
 ) {
   return db
     .select({
@@ -169,6 +187,7 @@ export async function listFiles(
     .where(
       and(
         eq(file.orgId, ctx.orgId),
+        opts.visible,
         opts.attachedTo ? eq(file.attachedToType, opts.attachedTo.type) : undefined,
         opts.attachedTo ? eq(file.attachedToId, opts.attachedTo.id) : undefined,
       ),

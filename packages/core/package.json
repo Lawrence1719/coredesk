@@ -1,0 +1,17 @@
+{
+  "name": "@templates/core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./modules": "./src/modules.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc"
+  },
+  "devDependencies": {
+    "@templates/config": "workspace:*",
+    "typescript": "catalog:"
+  }
+}

@@ -1,10 +1,11 @@
 "use server"
 
-import { AuthError, can, requirePermission } from "@templates/auth/guards"
+import { ApprovalError } from "@templates/approvals"
+import { AuthError, can } from "@templates/auth/guards"
 import type { Permissions } from "@templates/auth/permissions"
 import { cancelExpense, ExpenseError, type ExpenseInput, submitExpense } from "@templates/expenses"
-
 import { flushEventsLater } from "@/lib/events"
+import { requireModulePermission } from "@/lib/module-access"
 
 export type ExpenseResult =
   | { ok: true; id?: string; status?: string }
@@ -19,20 +20,21 @@ async function run(
   } catch (e) {
     if (e instanceof ExpenseError)
       return { ok: false, error: e.message, fieldErrors: e.fieldErrors }
+    if (e instanceof ApprovalError) return { ok: false, error: e.message }
     if (e instanceof AuthError) return { ok: false, error: "You don't have permission to do that." }
     throw e
   }
 }
 
-async function ctxWith(permission: Permissions) {
-  const { user, orgId } = await requirePermission(permission)
+async function ctxWith(permission: Permissions, expectedOrgId?: string) {
+  const { user, orgId } = await requireModulePermission("expenses", permission, expectedOrgId)
   flushEventsLater(orgId)
   return { orgId, user: { id: user.id, name: user.name } }
 }
 
-export async function submitExpenseAction(input: ExpenseInput) {
+export async function submitExpenseAction(input: ExpenseInput, expectedOrgId?: string) {
   return run(async () => {
-    const r = await submitExpense(await ctxWith({ expense: ["submit"] }), input)
+    const r = await submitExpense(await ctxWith({ expense: ["submit"] }, expectedOrgId), input)
     return { id: r.expense.id, status: r.expense.status }
   })
 }

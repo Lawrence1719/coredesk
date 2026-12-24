@@ -15,7 +15,11 @@ export async function allowedHrefs(
 ): Promise<string[]> {
   const items = groups.flatMap((g) => g.items).filter((i) => !i.feature || featureOn(i.feature))
   const checks = await Promise.all(
-    items.map(async (i) => (!i.permission || (await can(i.permission)) ? i.href : null)),
+    items.map(async (i) => (!i.permission || (await can(i.permission)) ? i : null)),
   )
-  return checks.filter((h) => h !== null)
+  const granted = checks.filter((i) => i !== null)
+  const pages = new Set(granted.filter((i) => !i.requiresAny).map((i) => i.href))
+  return granted
+    .filter((i) => !i.requiresAny || i.requiresAny.some((h) => pages.has(h)))
+    .map((i) => i.href)
 }

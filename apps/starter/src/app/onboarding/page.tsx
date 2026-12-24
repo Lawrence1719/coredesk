@@ -10,7 +10,7 @@ export default async function OnboardingPage() {
         <p className="text-sm text-muted-foreground">Welcome, {user.name}</p>
         <h1 className="mt-1 text-xl font-semibold">Create your organization</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Everything you create belongs to an organization. You can invite your team next.
+          Next, choose the modules your business needs. You can change them later.
         </p>
         <CreateOrgForm />
       </div>

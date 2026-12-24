@@ -4,42 +4,14 @@ import {
   STAGE_LABELS,
   STATUS_LABELS,
 } from "@templates/crm/definitions"
-import { cn } from "@templates/ui/cn"
+import { BusinessStatus } from "@/components/business-status"
 
 export function StatusBadge({ status }: { status: CustomerStatus }) {
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs",
-        status === "inactive" && "text-muted-foreground",
-      )}
-    >
-      <span
-        aria-hidden
-        className={cn(
-          "size-1.5 rounded-full",
-          status === "active" && "bg-success",
-          status === "lead" && "bg-chart-1",
-          status === "inactive" && "bg-muted-foreground",
-        )}
-      />
-      {STATUS_LABELS[status]}
-    </span>
-  )
+  return <BusinessStatus status={status}>{STATUS_LABELS[status]}</BusinessStatus>
 }
 
 export function StageBadge({ stage }: { stage: DealStage }) {
-  return (
-    <span
-      className={cn(
-        "rounded-full border px-2 py-0.5 text-xs",
-        stage === "won" && "border-success/40 text-success",
-        stage === "lost" && "text-muted-foreground line-through",
-      )}
-    >
-      {STAGE_LABELS[stage]}
-    </span>
-  )
+  return <BusinessStatus status={stage}>{STAGE_LABELS[stage]}</BusinessStatus>
 }
 
 export function Tags({ tags }: { tags: string[] }) {

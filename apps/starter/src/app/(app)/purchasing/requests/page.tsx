@@ -6,12 +6,13 @@ import {
   REQUISITION_STATUSES,
   type RequisitionStatus,
 } from "@templates/purchasing"
-import { Card, PageHeader } from "@templates/ui/card"
+import { PageHeader } from "@templates/ui/card"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { redirect } from "next/navigation"
-
 import { RequestStatus } from "@/components/purchasing"
+import { RecordTable } from "@/components/record-table"
+import { pageInfo, tableParams } from "@/lib/table"
 
 export const metadata: Metadata = { title: "Purchase requests" }
 
@@ -19,12 +20,14 @@ export default async function RequestsPage({ searchParams }: PageProps<"/purchas
   const { orgId } = await requirePermission({ purchase: ["read"] }).catch(() =>
     redirect("/dashboard"),
   )
-  const raw = (await searchParams).status
+  const sp = await searchParams
+  const table = tableParams(sp)
+  const raw = sp.status
   const status = REQUISITION_STATUSES.includes(raw as RequisitionStatus)
     ? (raw as RequisitionStatus)
     : undefined
   const [rows, canRequest] = await Promise.all([
-    listRequests(orgId, { status }),
+    listRequests(orgId, { table, status }),
     can({ purchase: ["request"] }),
   ])
   return (
@@ -43,68 +46,63 @@ export default async function RequestsPage({ searchParams }: PageProps<"/purchas
           ) : null
         }
       />
-      <nav className="flex flex-wrap gap-1.5 text-xs" aria-label="Filter by status">
-        <Link
-          href="/purchasing/requests"
-          className={`rounded-full border px-2.5 py-1 ${!status ? "bg-accent font-medium" : "hover:bg-accent"}`}
-        >
-          All
-        </Link>
-        {REQUISITION_STATUSES.map((s) => (
-          <Link
-            key={s}
-            href={`/purchasing/requests?status=${s}`}
-            className={`rounded-full border px-2.5 py-1 ${status === s ? "bg-accent font-medium" : "hover:bg-accent"}`}
-          >
-            {REQUEST_STATUS_LABELS[s]}
-          </Link>
-        ))}
-      </nav>
-      <Card className="overflow-x-auto p-0">
-        {rows.length === 0 ? (
-          <p className="p-5 text-sm text-muted-foreground">No requests here.</p>
-        ) : (
-          <table className="w-full text-sm">
-            <thead className="border-b text-left text-xs text-muted-foreground">
-              <tr>
-                <th className="px-4 py-2 font-medium">Request</th>
-                <th className="px-4 py-2 font-medium">Asked by</th>
-                <th className="px-4 py-2 text-right font-medium">Estimate</th>
-                <th className="px-4 py-2 font-medium">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {rows.map(({ r, requesterName, departmentName, lines }) => (
-                <tr key={r.id}>
-                  <td className="px-4 py-2.5">
-                    <Link
-                      href={`/purchasing/requests/${r.id}`}
-                      className="font-medium hover:underline"
-                    >
-                      {r.number} · {r.title}
-                    </Link>
-                    <span className="block text-xs text-muted-foreground">
-                      {lines} item{lines === 1 ? "" : "s"}
-                      {departmentName && ` · ${departmentName}`}
-                      {r.neededBy && ` · needed by ${r.neededBy}`}
-                    </span>
-                  </td>
-                  <td className="px-4 py-2.5">
-                    {requesterName ??
-                      (r.source === "low_stock" ? "Low stock (automatic)" : "Someone")}
-                  </td>
-                  <td className="px-4 py-2.5 text-right tabular-nums">
-                    {formatMoney(r.estimatedTotalCents, r.currency)}
-                  </td>
-                  <td className="px-4 py-2.5">
-                    <RequestStatus status={r.status} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </Card>
+
+      <RecordTable
+        filters={[
+          {
+            key: "status",
+            label: "All statuses",
+            options: REQUISITION_STATUSES.map((value) => ({
+              value,
+              label: REQUEST_STATUS_LABELS[value],
+            })),
+          },
+        ]}
+        scope={orgId}
+        label="Purchase requests"
+        {...pageInfo(table, rows)}
+        search="Request, person or department…"
+        empty="No purchase requests yet."
+        emptyDescription={canRequest ? "Request the items your team needs to buy." : undefined}
+        columns={[
+          { key: "number", label: "Request", sortable: true },
+          { key: "requester", label: "Asked by", sortable: true, secondary: true },
+          { key: "estimate", label: "Estimate", sortable: true, numeric: true, secondary: true },
+          { key: "status", label: "Status", sortable: true },
+        ]}
+        rows={rows.map(({ r, requesterName, departmentName, lines }) => {
+          return {
+            id: r.id,
+            label: r.number,
+            links: [{ label: "Open record", href: `/purchasing/requests/${r.id}` }],
+            cells: {
+              number: (
+                <>
+                  <Link
+                    href={`/purchasing/requests/${r.id}`}
+                    className="font-medium hover:underline"
+                  >
+                    {r.number} · {r.title}
+                  </Link>
+                  <span className="block text-xs text-muted-foreground">
+                    {lines} item{lines === 1 ? "" : "s"}
+                    {departmentName && ` · ${departmentName}`}
+                    {r.neededBy && ` · needed by ${r.neededBy}`}
+                  </span>
+                </>
+              ),
+              requester:
+                requesterName ?? (r.source === "low_stock" ? "Low stock (automatic)" : "Someone"),
+              estimate: (
+                <div className="text-right tabular-nums">
+                  {formatMoney(r.estimatedTotalCents, r.currency)}
+                </div>
+              ),
+              status: <RequestStatus status={r.status} />,
+            },
+          }
+        })}
+      />
     </>
   )
 }

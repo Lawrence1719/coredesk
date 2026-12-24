@@ -78,7 +78,9 @@ export default async function TasksPage({ searchParams }: PageProps<"/tasks">) {
           filtered
             ? "No tasks match these filters."
             : mine
-              ? "Nothing on your plate. Add a task above."
+              ? canWrite
+                ? "Nothing on your plate. Add a task above."
+                : "No tasks assigned to you."
               : "No open tasks."
         }
       />

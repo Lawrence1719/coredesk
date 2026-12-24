@@ -1459,10 +1459,17 @@ if (monthlyPlan && annualPlan && packPlan) {
 }
 
 // ---------- Features, approvals and expenses ----------
-await db.insert(orgFeatures).values({
-  orgId: org.id,
-  settings: { business: { currency: "USD", timeZone: TZ } },
-})
+// Earlier guarded writes can already have initialized the feature row.
+const business = { currency: "USD", timeZone: TZ }
+await db
+  .insert(orgFeatures)
+  .values({ orgId: org.id, settings: { business } })
+  .onConflictDoUpdate({
+    target: orgFeatures.orgId,
+    set: {
+      settings: sql`jsonb_set(${orgFeatures.settings}, '{business}', ${JSON.stringify(business)}::jsonb)`,
+    },
+  })
 // Department heads approve their department's requests.
 const [leadershipDept, storesDept, warehouseDept, financeDept] = depts
 for (const [d, head] of [
@@ -1568,7 +1575,7 @@ const expenseSeed: ExpenseSeed[] = [
     cents: 145_000,
     category: "marketing",
     description: "Market stall for the weekend fair",
-    by: 1,
+    by: 2, // The store head (1) reviews the first step.
     dept: storesDept,
     status: "approved",
   },
@@ -1637,43 +1644,53 @@ for (const x of expenseSeed) {
   const last = r.steps.length - 1
   // A waiting multi-step request has its first sign-off and waits on the next.
   const current = decided ? last : Math.min(1, last)
-  const [req] = await db
-    .insert(approvalRequest)
-    .values({
-      orgId: org.id,
-      docType: "expense",
-      docId: e.id,
-      title: `$${(x.cents / 100).toFixed(2)} · ${x.description}`,
-      link: `/expenses/${e.id}`,
-      amountCents: x.cents,
-      currency: "USD",
-      departmentId: x.dept?.id ?? null,
-      category: x.category,
-      requesterId: by.id,
-      ruleId: r.id,
-      steps: r.steps,
-      currentStep: current,
-      status: x.status === "submitted" ? "pending" : x.status,
-      decidedAt: decided ? new Date(at.getTime() + 3_600_000) : null,
-      createdAt: at,
-    })
-    .returning()
-  if (!req) continue
-  const decisions = []
-  for (let step = 0; step < (decided ? r.steps.length : current); step++) {
-    const rejected = step === last && x.status === "rejected"
-    const decider = r.steps[step]?.approverType === "role" ? people[0] : headUser
-    decisions.push({
-      orgId: org.id,
-      requestId: req.id,
-      step,
-      deciderId: decider?.id ?? null,
-      approved: !rejected,
-      note: rejected ? "Wait for the warranty check first" : null,
-      decidedAt: new Date(at.getTime() + (step + 1) * 1_800_000),
-    })
-  }
-  if (decisions.length) await db.insert(approvalDecision).values(decisions)
+  // The database accepts a decision only while its step is current and pending.
+  await db.transaction(async (tx) => {
+    const [req] = await tx
+      .insert(approvalRequest)
+      .values({
+        orgId: org.id,
+        docType: "expense",
+        docId: e.id,
+        title: `$${(x.cents / 100).toFixed(2)} · ${x.description}`,
+        link: `/expenses/${e.id}`,
+        amountCents: x.cents,
+        currency: "USD",
+        departmentId: x.dept?.id ?? null,
+        category: x.category,
+        requesterId: by.id,
+        ruleId: r.id,
+        steps: r.steps,
+        currentStep: 0,
+        status: "pending",
+        createdAt: at,
+      })
+      .returning()
+    if (!req) throw new Error("approval request insert failed")
+    for (let step = 0; step < (decided ? r.steps.length : current); step++) {
+      const rejected = step === last && x.status === "rejected"
+      const decider = r.steps[step]?.approverType === "role" ? people[0] : headUser
+      const decidedAt = new Date(at.getTime() + (step + 1) * 1_800_000)
+      await tx.insert(approvalDecision).values({
+        orgId: org.id,
+        requestId: req.id,
+        step,
+        deciderId: decider?.id ?? null,
+        approved: !rejected,
+        note: rejected ? "Wait for the warranty check first" : null,
+        decidedAt,
+      })
+      const finished = rejected || step === last
+      await tx
+        .update(approvalRequest)
+        .set({
+          currentStep: finished ? step : step + 1,
+          status: rejected ? "rejected" : finished ? "approved" : "pending",
+          decidedAt: finished ? decidedAt : null,
+        })
+        .where(eq(approvalRequest.id, req.id))
+    }
+  })
 }
 
 // ---------- Purchasing ----------

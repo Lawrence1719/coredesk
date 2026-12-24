@@ -46,6 +46,7 @@ export default async function OrganizationSettingsPage() {
               </div>
               <MemberActions
                 memberId={m.id}
+                name={m.user.name}
                 role={m.role}
                 roleLabel={m.role
                   .split(",")
@@ -78,7 +79,7 @@ export default async function OrganizationSettingsPage() {
                   <span>
                     {i.email} · {roleLabel(i.role ?? "member")}
                   </span>
-                  <CancelInvite id={i.id} />
+                  <CancelInvite id={i.id} email={i.email} />
                 </li>
               ))}
             </ul>

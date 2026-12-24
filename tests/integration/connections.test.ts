@@ -1,3 +1,5 @@
+import "@/lib/retail"
+
 /**
  * How the modules work together: one money ledger, and the links between
  * bookings, staff, the till, memberships, deals, orders, stock and tasks.
@@ -17,6 +19,7 @@ import {
 import { createCustomer, createDeal, moveDeal } from "@templates/crm"
 import { db } from "@templates/db"
 import { booking, moneyEntry, task } from "@templates/db/schema"
+import { setFeatures } from "@templates/features"
 import {
   clockIn,
   createEmployee,
@@ -49,6 +52,7 @@ import {
   openShift,
   refundSale,
   saveRegister,
+  tillCatalog,
   updatePosSettings,
 } from "@templates/pos"
 import { setTaskRouting } from "@templates/tasks"
@@ -223,6 +227,33 @@ describe("one money ledger", () => {
   })
 })
 
+describe("disabled till integrations", () => {
+  it("hides disabled data and refuses stale customer and product IDs without charging", async () => {
+    const s = await setup()
+    await setFeatures(s.ctx, { modules: { inventory: false, crm: false } })
+    expect(await tillCatalog(s.ctx, s.till.id)).toMatchObject({ products: [], customers: [] })
+    await expect(sellPaid(s, 1000, { customerId: s.mae.id })).rejects.toThrow(
+      "Customers are disabled",
+    )
+    await expect(sellPaid(s, 1000)).rejects.toThrow("Inventory is disabled")
+    expect(await ledger(s.org.orgId)).toEqual([])
+  })
+
+  it("keeps the sale but skips disabled discounts and reorder tasks", async () => {
+    const s = await setup()
+    await startMembership(s.ctx, {
+      customerId: s.mae.id,
+      planId: s.club.id,
+      startDay: todayIn(),
+      paidVia: "card",
+    })
+    await setFeatures(s.ctx, { modules: { memberships: false, tasks: false } })
+    const result = await sellPaid(s, 2500, { customerId: s.mae.id, qty: "5" })
+    expect(result.memberDiscountBp).toBe(0)
+    expect(await openTasks(s.org.orgId, "product", s.latte.id)).toEqual([])
+  })
+})
+
 describe("the till and memberships", () => {
   it("gives club members their plan's discount automatically", async () => {
     const s = await setup()
@@ -373,7 +404,11 @@ describe("bookings, money and staff", () => {
       (await availability(s.org.orgId, { serviceId: s.tasting.id, resourceId: s.ana.id, day }))
         .slots.length,
     ).toBeGreaterThan(0)
-    await recordLeave(s.ctx, s.emp.id, { leaveTypeId: s.vacation.id, startDay: day, endDay: day })
+    const staff = await addMember(s.org, "admin")
+    const reviewer = ctxOf(s.org.orgId, staff)
+    const entry = { leaveTypeId: s.vacation.id, startDay: day, endDay: day }
+    await expect(recordLeave(s.ctx, s.emp.id, entry)).rejects.toMatchObject({ status: 403 })
+    await recordLeave(reviewer, s.emp.id, entry)
     expect(
       (await availability(s.org.orgId, { serviceId: s.tasting.id, resourceId: s.ana.id, day }))
         .slots,
@@ -395,7 +430,11 @@ describe("bookings, money and staff", () => {
       startsAt: at("11:00", later).toISOString(),
       customerName: "Mae",
     })
-    const staff = await addMember(s.org, "admin")
+    await expect(
+      recordLeave(reviewer, s.emp.id, { ...entry, startDay: later, endDay: later }),
+    ).rejects.toMatchObject({
+      message: "Ana has 1 booking in those days. Move or cancel it first.",
+    })
     const r = await requestLeave(s.ctx, {
       leaveTypeId: s.vacation.id,
       startDay: later,
@@ -458,6 +497,9 @@ describe("deals, orders and tasks", () => {
       lines: [{ description: "Beans", quantity: "1", unitPrice: "120", taxRate: "0" }],
     })
     await sendInvoice(s.ctx, inv.id)
+    await setFeatures(s.ctx, { modules: { tasks: false } })
+    expect(await chaseOverdueInvoices(s.org.orgId)).toBe(0)
+    await setFeatures(s.ctx, { modules: { tasks: true } })
     expect(await chaseOverdueInvoices(s.org.orgId)).toBe(1)
     expect(await chaseOverdueInvoices(s.org.orgId)).toBe(0)
     const open = await openTasks(s.org.orgId, "invoice", inv.id)

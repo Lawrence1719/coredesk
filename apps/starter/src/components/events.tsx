@@ -1,31 +1,48 @@
 "use client"
 
 import { Button } from "@templates/ui/button"
+import { ConfirmButton } from "@templates/ui/confirm"
 import { useRouter } from "next/navigation"
 import { useState, useTransition } from "react"
 
 import { retryDeliveryAction } from "@/app/actions/events"
 
-export function RetryDelivery({ eventId, subscriber }: { eventId: string; subscriber: string }) {
+export function RetryDelivery({
+  orgId,
+  eventId,
+  subscriber,
+  attempts,
+}: {
+  orgId: string
+  eventId: string
+  subscriber: string
+  attempts: number
+}) {
   const router = useRouter()
   const [pending, start] = useTransition()
   const [error, setError] = useState<string | null>(null)
   return (
     <>
-      <Button
+      <ConfirmButton
+        confirmation={{
+          title: "Retry delivery?",
+          description: `This runs only ${subscriber} again. Check the original record first to avoid repeating completed work.`,
+          confirmLabel: "Retry delivery",
+        }}
         variant="ghost"
         size="sm"
         disabled={pending}
-        onClick={() =>
+        onConfirm={() =>
           start(async () => {
-            const r = await retryDeliveryAction(eventId, subscriber)
-            if (r.ok) router.refresh()
-            else setError(r.error)
+            setError(null)
+            const r = await retryDeliveryAction(orgId, eventId, subscriber, attempts)
+            if (!r.ok) setError(r.error)
+            router.refresh()
           })
         }
       >
         Retry
-      </Button>
+      </ConfirmButton>
       {error && <span className="text-xs text-danger">{error}</span>}
     </>
   )

@@ -6,13 +6,15 @@ import {
   due,
   formatMoney,
   listBills,
+  PAYABLE,
 } from "@templates/payables"
-import { Card, PageHeader } from "@templates/ui/card"
+import { PageHeader } from "@templates/ui/card"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { redirect } from "next/navigation"
-
 import { BillStatusBadge } from "@/components/payables"
+import { RecordTable } from "@/components/record-table"
+import { pageInfo, tableParams } from "@/lib/table"
 
 export const metadata: Metadata = { title: "Bills" }
 
@@ -21,12 +23,16 @@ export default async function BillsPage({ searchParams }: PageProps<"/payables/b
     redirect("/dashboard"),
   )
   const sp = await searchParams
-  const status = BILL_STATUSES.includes(sp.status as BillStatus)
-    ? (sp.status as BillStatus)
-    : undefined
+  const table = tableParams(sp)
+  const status =
+    sp.status === "payable"
+      ? PAYABLE
+      : BILL_STATUSES.includes(sp.status as BillStatus)
+        ? (sp.status as BillStatus)
+        : undefined
   const supplier = typeof sp.supplier === "string" ? sp.supplier : undefined
   const [rows, canWrite] = await Promise.all([
-    listBills(orgId, { status, supplierId: supplier }),
+    listBills(orgId, { table, status, supplierId: supplier }),
     can({ payable: ["write"] }),
   ])
   return (
@@ -45,69 +51,67 @@ export default async function BillsPage({ searchParams }: PageProps<"/payables/b
           ) : null
         }
       />
-      <nav className="flex flex-wrap gap-1.5 text-xs" aria-label="Filter by status">
-        <Link
-          href="/payables/bills"
-          className={`rounded-full border px-2.5 py-1 ${!status ? "bg-accent font-medium" : "hover:bg-accent"}`}
-        >
-          All
-        </Link>
-        {BILL_STATUSES.map((s) => (
-          <Link
-            key={s}
-            href={`/payables/bills?status=${s}`}
-            className={`rounded-full border px-2.5 py-1 ${status === s ? "bg-accent font-medium" : "hover:bg-accent"}`}
-          >
-            {BILL_STATUS_LABELS[s]}
-          </Link>
-        ))}
-      </nav>
-      <Card className="overflow-x-auto p-0">
-        {rows.length === 0 ? (
-          <p className="p-5 text-sm text-muted-foreground">No bills here.</p>
-        ) : (
-          <table className="w-full text-sm">
-            <thead className="border-b text-left text-xs text-muted-foreground">
-              <tr>
-                <th className="px-4 py-2 font-medium">Bill</th>
-                <th className="px-4 py-2 font-medium">Supplier</th>
-                <th className="px-4 py-2 font-medium">Due</th>
-                <th className="px-4 py-2 text-right font-medium">Total</th>
-                <th className="px-4 py-2 text-right font-medium">Owed</th>
-                <th className="px-4 py-2 font-medium">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {rows.map(({ b, supplierName, orderNumber }) => (
-                <tr key={b.id}>
-                  <td className="px-4 py-2.5">
-                    <Link href={`/payables/bills/${b.id}`} className="font-medium hover:underline">
-                      {b.number} · {b.supplierRef}
-                    </Link>
-                    <span className="block text-xs text-muted-foreground">
-                      {b.billDate}
-                      {orderNumber && ` · ${orderNumber}`}
-                    </span>
-                  </td>
-                  <td className="px-4 py-2.5">{supplierName}</td>
-                  <td className="px-4 py-2.5 text-muted-foreground">{b.dueDate}</td>
-                  <td className="px-4 py-2.5 text-right tabular-nums">
-                    {formatMoney(b.totalCents, b.currency)}
-                  </td>
-                  <td className="px-4 py-2.5 text-right tabular-nums">
-                    {["approved", "partially_paid"].includes(b.status)
-                      ? formatMoney(due(b), b.currency)
-                      : "—"}
-                  </td>
-                  <td className="px-4 py-2.5">
-                    <BillStatusBadge status={b.status} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </Card>
+
+      <RecordTable
+        filters={[
+          {
+            key: "status",
+            label: "All statuses",
+            options: [
+              { value: "payable", label: "Bills to pay" },
+              ...BILL_STATUSES.map((value) => ({ value, label: BILL_STATUS_LABELS[value] })),
+            ],
+          },
+        ]}
+        scope={orgId}
+        label="Bills"
+        {...pageInfo(table, rows)}
+        search="Bill, supplier or order…"
+        empty="No bills yet."
+        columns={[
+          { key: "number", label: "Bill", sortable: true },
+          { key: "supplier", label: "Supplier", sortable: true, secondary: true },
+          { key: "due", label: "Due", sortable: true, secondary: true },
+          { key: "total", label: "Total", sortable: true, numeric: true, secondary: true },
+          { key: "owed", label: "Owed", numeric: true },
+          { key: "status", label: "Status", sortable: true },
+        ]}
+        rows={rows.map(({ b, supplierName, orderNumber }) => {
+          return {
+            id: b.id,
+            label: b.number,
+            links: [{ label: "Open record", href: `/payables/bills/${b.id}` }],
+            cells: {
+              number: (
+                <>
+                  <Link href={`/payables/bills/${b.id}`} className="font-medium hover:underline">
+                    {b.number} · {b.supplierRef}
+                  </Link>
+                  <span className="block text-xs text-muted-foreground">
+                    {b.billDate}
+                    {orderNumber && ` · ${orderNumber}`}
+                  </span>
+                </>
+              ),
+              supplier: supplierName,
+              due: <div className="text-muted-foreground">{b.dueDate}</div>,
+              total: (
+                <div className="text-right tabular-nums">
+                  {formatMoney(b.totalCents, b.currency)}
+                </div>
+              ),
+              owed: (
+                <div className="text-right tabular-nums">
+                  {["approved", "partially_paid"].includes(b.status)
+                    ? formatMoney(due(b), b.currency)
+                    : "—"}
+                </div>
+              ),
+              status: <BillStatusBadge status={b.status} />,
+            },
+          }
+        })}
+      />
     </>
   )
 }

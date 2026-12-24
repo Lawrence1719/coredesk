@@ -1,6 +1,6 @@
 "use server"
 
-import { AuthError, can, requirePermission } from "@templates/auth/guards"
+import { AuthError, can } from "@templates/auth/guards"
 import type { Permissions } from "@templates/auth/permissions"
 import {
   type AdjustmentInput,
@@ -33,15 +33,15 @@ import {
   updateHrSettings,
   updateTimeEntry,
 } from "@templates/hr"
-
 import { flushEventsLater } from "@/lib/events"
+import { requireModulePermission } from "@/lib/module-access"
 
 export type HrResult =
   | { ok: true; id?: string }
   | { ok: false; error: string; fieldErrors?: Record<string, string> }
 
 async function ctxWith(permission: Permissions) {
-  const { user, orgId } = await requirePermission(permission)
+  const { user, orgId } = await requireModulePermission("hr", permission)
   // Whatever this action announces runs after the response.
   flushEventsLater(orgId)
   return { orgId, user: { id: user.id, name: user.name, email: user.email } }

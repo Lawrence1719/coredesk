@@ -4,3 +4,11 @@
 /* Scan this app and every module (packages folder) for class names. */
 @source "../";
 @source "../../../../packages";
+
+/* Only standalone previews opt into these pages. Leave receipt stock to the printer. */
+@page desk-record {
+  margin: 16mm;
+}
+@page desk-receipt {
+  margin: 4mm;
+}

@@ -1,8 +1,13 @@
 import "server-only"
 
-import { approvalFor, cancelApproval, submitForApproval } from "@templates/approvals"
+import {
+  approvalFor,
+  cancelApproval,
+  matchesDecision,
+  submitForApproval,
+} from "@templates/approvals"
 import { audit } from "@templates/audit"
-import { db } from "@templates/db"
+import { db, type TableParams, tableWindow } from "@templates/db"
 import {
   customer,
   hrDepartment,
@@ -252,10 +257,25 @@ export async function settleRequest(
   id: string,
   approved: boolean,
   actorId: string | null,
+  requestId?: string,
 ) {
   return db.transaction(async (tx) => {
     const r = await lockRequest(tx, orgId, id).catch(() => null)
     if (!r || r.status !== "submitted") return null
+    if (
+      !(await matchesDecision(
+        tx,
+        orgId,
+        {
+          docType: "purchase_requisition",
+          docId: r.id,
+          amountCents: r.estimatedTotalCents,
+          currency: r.currency,
+        },
+        { requestId, approved, actorId },
+      ))
+    )
+      return null
     if (approved) return approve(tx, r, actorId)
     const [done] = await tx
       .update(purchaseRequisition)
@@ -303,10 +323,27 @@ export async function cancelRequest(
 
 export async function listRequests(
   orgId: string,
-  opts: { status?: RequisitionStatus; requestedBy?: string; limit?: number } = {},
+  opts: {
+    table?: TableParams
+    status?: RequisitionStatus
+    requestedBy?: string
+    limit?: number
+  } = {},
 ) {
+  const pagination = tableWindow(
+    opts.table,
+    {
+      number: purchaseRequisition.number,
+      requester: user.name,
+      estimate: purchaseRequisition.estimatedTotalCents,
+      status: purchaseRequisition.status,
+    },
+    [purchaseRequisition.number, purchaseRequisition.title, user.name, hrDepartment.name],
+    opts.limit,
+  )
   return db
     .select({
+      ...pagination.count,
       r: purchaseRequisition,
       requesterName: user.name,
       departmentName: hrDepartment.name,
@@ -326,13 +363,15 @@ export async function listRequests(
     )
     .where(
       and(
+        pagination.search,
         eq(purchaseRequisition.orgId, orgId),
         opts.status ? eq(purchaseRequisition.status, opts.status) : undefined,
         opts.requestedBy ? eq(purchaseRequisition.requestedBy, opts.requestedBy) : undefined,
       ),
     )
-    .orderBy(desc(purchaseRequisition.createdAt))
-    .limit(Math.min(Math.max(opts.limit ?? 100, 1), 500))
+    .orderBy(...pagination.order(desc(purchaseRequisition.createdAt), desc(purchaseRequisition.id)))
+    .limit(pagination.limit)
+    .offset(pagination.offset)
 }
 
 /** A request with its lines, what's been ordered, its quotes, approval trail and what's needed next. */

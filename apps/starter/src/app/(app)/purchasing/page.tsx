@@ -7,6 +7,7 @@ import {
   RECEIVABLE,
 } from "@templates/purchasing"
 import { Card, PageHeader } from "@templates/ui/card"
+import { EmptyState } from "@templates/ui/states"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { redirect } from "next/navigation"
@@ -88,7 +89,7 @@ export default async function PurchasingPage() {
         <Card className="grid content-start gap-3 p-5">
           <h2 className="font-semibold">Ready to order</h2>
           {toOrder.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No approved requests waiting.</p>
+            <EmptyState compact className="p-0" title="No approved requests waiting." />
           ) : (
             <ul className="divide-y text-sm">
               {toOrder.map(({ r, requesterName }) => (
@@ -110,7 +111,7 @@ export default async function PurchasingPage() {
         <Card className="grid content-start gap-3 p-5">
           <h2 className="font-semibold">To receive</h2>
           {toReceive.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Nothing on the way.</p>
+            <EmptyState compact className="p-0" title="Nothing on the way." />
           ) : (
             <ul className="divide-y text-sm">
               {toReceive.map(({ po, supplierName }) => (

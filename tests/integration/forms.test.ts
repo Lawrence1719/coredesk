@@ -1,3 +1,4 @@
+import { setFeatures } from "@templates/features"
 import {
   answerSchema,
   createForm,
@@ -216,6 +217,15 @@ describe("submitting", () => {
       expect((await getFillableForm(slug, null)).state).toBe("missing")
     }
   })
+})
+
+it("closes published form links and submissions while Forms is off", async () => {
+  const { ctx, form } = await publishedForm()
+  await setFeatures(ctx, { modules: { forms: false } })
+  expect((await getFillableForm(form.slug, null)).state).toBe("missing")
+  await expect(
+    submitForm({ slug: form.slug, answers: VALID, ip: ip(), viewerId: null }),
+  ).rejects.toMatchObject({ status: 404 })
 })
 
 describe("members-only forms", () => {

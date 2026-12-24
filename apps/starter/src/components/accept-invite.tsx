@@ -1,8 +1,8 @@
 "use client"
 
 import { organization } from "@templates/auth/client"
-import { Button } from "@templates/ui/button"
 import { Card } from "@templates/ui/card"
+import { ConfirmButton } from "@templates/ui/confirm"
 import { ErrorText } from "@templates/ui/form"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
@@ -30,12 +30,30 @@ export function AcceptInvite({ id }: { id: string }) {
       <h1 className="text-xl font-semibold">You've been invited</h1>
       <p className="mt-2 text-sm text-muted-foreground">Join the organization to get started.</p>
       <div className="mt-6 flex justify-center gap-3">
-        <Button variant="ghost" disabled={pending} onClick={() => respond(false)}>
+        <ConfirmButton
+          confirmation={{
+            title: "Decline this invitation?",
+            description: "You will need a new invitation to join later.",
+            confirmLabel: "Decline invite",
+            tone: "danger",
+          }}
+          variant="ghost"
+          disabled={pending}
+          onConfirm={() => respond(false)}
+        >
           Decline
-        </Button>
-        <Button disabled={pending} onClick={() => respond(true)}>
+        </ConfirmButton>
+        <ConfirmButton
+          confirmation={{
+            title: "Join this organization?",
+            description: "This will switch your active organization.",
+            confirmLabel: "Join organization",
+          }}
+          disabled={pending}
+          onConfirm={() => respond(true)}
+        >
           Accept
-        </Button>
+        </ConfirmButton>
       </div>
       <div className="mt-4">
         <ErrorText>{error}</ErrorText>

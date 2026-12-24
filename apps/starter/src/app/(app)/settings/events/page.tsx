@@ -1,4 +1,4 @@
-import { requirePermission } from "@templates/auth/guards"
+import { can, requirePermission } from "@templates/auth/guards"
 import {
   EVENT_LABELS,
   EVENT_TYPES,
@@ -8,11 +8,12 @@ import {
 } from "@templates/events"
 import { Card, PageHeader } from "@templates/ui/card"
 import type { Metadata } from "next"
-import Link from "next/link"
-import { redirect } from "next/navigation"
 
+import { redirect } from "next/navigation"
 import { RetryDelivery } from "@/components/events"
+import { RecordTable } from "@/components/record-table"
 import { registerSubscribers } from "@/lib/events"
+import { pageInfo, tableParams } from "@/lib/table"
 
 export const metadata: Metadata = { title: "Event log" }
 
@@ -22,9 +23,12 @@ const time = (d: Date) =>
 export default async function EventLogPage({ searchParams }: PageProps<"/settings/events">) {
   const { orgId } = await requirePermission({ audit: ["read"] }).catch(() => redirect("/dashboard"))
   registerSubscribers()
-  const raw = (await searchParams).type
+  const sp = await searchParams
+  const table = tableParams(sp)
+  const raw = sp.type
   const type = EVENT_TYPES.includes(raw as EventType) ? (raw as EventType) : undefined
-  const events = await listEvents(orgId, { type, limit: 100 })
+  const canRetry = await can({ audit: ["read", "retry"] })
+  const events = await listEvents(orgId, { type, table, attention: sp.delivery === "attention" })
   const subs = subscribers()
 
   return (
@@ -44,95 +48,112 @@ export default async function EventLogPage({ searchParams }: PageProps<"/setting
           ))}
         </ul>
       </Card>
-      <nav className="flex flex-wrap gap-1.5 text-xs" aria-label="Filter by event">
-        <Link
-          href="/settings/events"
-          className={`rounded-full border px-2.5 py-1 ${!type ? "bg-accent font-medium" : "hover:bg-accent"}`}
-        >
-          All
-        </Link>
-        {EVENT_TYPES.map((t) => (
-          <Link
-            key={t}
-            href={`/settings/events?type=${t}`}
-            className={`rounded-full border px-2.5 py-1 ${type === t ? "bg-accent font-medium" : "hover:bg-accent"}`}
-          >
-            {EVENT_LABELS[t]}
-          </Link>
-        ))}
-      </nav>
-      <Card className="overflow-x-auto p-0">
-        {events.length === 0 ? (
-          <p className="p-5 text-sm text-muted-foreground">No events yet.</p>
-        ) : (
-          <table className="w-full text-sm">
-            <thead className="border-b text-left text-xs text-muted-foreground">
-              <tr>
-                <th className="px-4 py-2 font-medium">When</th>
-                <th className="px-4 py-2 font-medium">Event</th>
-                <th className="px-4 py-2 font-medium">Connections</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {events.map((e) => (
-                <tr key={e.id} className="align-top">
-                  <td className="px-4 py-2.5 whitespace-nowrap text-muted-foreground">
-                    {time(e.occurredAt)}
-                  </td>
-                  <td className="px-4 py-2.5">
-                    <span className="font-medium">{EVENT_LABELS[e.type] ?? e.type}</span>
-                    <code className="block max-w-72 truncate text-xs text-muted-foreground">
-                      {JSON.stringify(e.payload)}
-                    </code>
-                  </td>
-                  <td className="min-w-64 px-4 py-2.5">
-                    {e.deliveries.length === 0 && e.waiting.length === 0 ? (
-                      <span className="text-muted-foreground">None</span>
-                    ) : (
-                      <ul className="grid gap-1">
-                        {e.deliveries.map((d) => (
-                          <li key={d.subscriber} className="flex flex-wrap items-center gap-2">
-                            <code className="text-xs">{d.subscriber}</code>
-                            <span
-                              className={
-                                d.status === "done"
-                                  ? "text-success"
-                                  : d.status === "failed"
-                                    ? "text-danger"
-                                    : "text-muted-foreground"
-                              }
-                            >
-                              {d.status === "done"
-                                ? "Done"
-                                : d.status === "running"
-                                  ? "Running"
-                                  : d.nextAttemptAt
-                                    ? `Failed, retrying (${d.attempts})`
-                                    : `Gave up after ${d.attempts}`}
-                            </span>
-                            {d.status === "failed" && d.lastError && (
-                              <span className="text-xs text-muted-foreground">{d.lastError}</span>
-                            )}
-                            {d.status === "failed" && !d.nextAttemptAt && (
-                              <RetryDelivery eventId={e.id} subscriber={d.subscriber} />
-                            )}
-                          </li>
-                        ))}
-                        {e.waiting.map((n) => (
-                          <li key={n} className="flex items-center gap-2">
-                            <code className="text-xs">{n}</code>
-                            <span className="text-muted-foreground">Waiting</span>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </Card>
+
+      <RecordTable
+        filters={[
+          {
+            key: "delivery",
+            label: "All deliveries",
+            options: [{ value: "attention", label: "Needs attention" }],
+          },
+          {
+            key: "type",
+            label: "All events",
+            options: EVENT_TYPES.map((value) => ({ value, label: EVENT_LABELS[value] })),
+          },
+        ]}
+        scope={orgId}
+        label="Events"
+        {...pageInfo(table, events)}
+        search="Event type or payload…"
+        empty="No events yet."
+        columns={[
+          { key: "when", label: "When", sortable: true },
+          { key: "event", label: "Event", sortable: true },
+          { key: "connections", label: "Connections" },
+        ]}
+        rows={events.map((e) => {
+          return {
+            id: e.id,
+            label: e.type,
+            cells: {
+              when: (
+                <div className="whitespace-nowrap text-muted-foreground">{time(e.occurredAt)}</div>
+              ),
+              event: (
+                <>
+                  <span className="font-medium">{EVENT_LABELS[e.type] ?? e.type}</span>
+                  <code className="block max-w-72 truncate text-xs text-muted-foreground">
+                    {JSON.stringify(e.payload)}
+                  </code>
+                </>
+              ),
+              connections: (
+                <div className="min-w-64">
+                  {e.deliveries.length === 0 && e.waiting.length === 0 ? (
+                    <span className="text-muted-foreground">None</span>
+                  ) : (
+                    <ul className="grid gap-1">
+                      {e.deliveries.map((d) => (
+                        <li key={d.subscriber} className="flex flex-wrap items-center gap-2">
+                          <code className="text-xs">{d.subscriber}</code>
+                          <span
+                            className={
+                              d.status === "done"
+                                ? "text-success"
+                                : d.status === "failed"
+                                  ? "text-danger"
+                                  : "text-muted-foreground"
+                            }
+                          >
+                            {d.status === "done"
+                              ? "Done"
+                              : d.status === "running"
+                                ? d.recoverable
+                                  ? "Lease expired"
+                                  : "Running"
+                                : d.recoverable
+                                  ? `Failed · ${d.attempts} attempts`
+                                  : `Retry scheduled · ${time(d.nextAttemptAt!)}`}
+                          </span>
+                          {d.status === "failed" && d.lastError && (
+                            <span className="text-xs text-muted-foreground">{d.lastError}</span>
+                          )}
+                          {d.recoverable &&
+                            (!subs.some(
+                              (s) => s.name === d.subscriber && s.types.includes(e.type),
+                            ) ? (
+                              <span className="text-xs text-danger">
+                                Connection unavailable. Reconcile the original record.
+                              </span>
+                            ) : (
+                              canRetry && (
+                                <RetryDelivery
+                                  orgId={orgId}
+                                  eventId={e.id}
+                                  subscriber={d.subscriber}
+                                  attempts={d.attempts}
+                                />
+                              )
+                            ))}
+                        </li>
+                      ))}
+                      {e.waiting.map((n) => (
+                        <li key={n} className="flex items-center gap-2">
+                          <code className="text-xs">{n}</code>
+                          <span className="text-muted-foreground">
+                            {e.inWindow ? "Waiting" : "Outside automatic window"}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              ),
+            },
+          }
+        })}
+      />
     </div>
   )
 }

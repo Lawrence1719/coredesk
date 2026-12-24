@@ -2,7 +2,10 @@
  * CRM constants and validation. Safe to import in the browser:
  * forms use the same schemas the server enforces.
  */
+import { CURRENCIES, formatMoney, parseMoney } from "@templates/core"
 import { z } from "zod"
+
+export { CURRENCIES, formatMoney, parseMoney }
 
 export const CUSTOMER_KINDS = ["company", "person"] as const
 export const CUSTOMER_STATUSES = ["lead", "active", "inactive"] as const
@@ -10,7 +13,6 @@ export const DEAL_STAGES = ["new", "qualified", "proposal", "won", "lost"] as co
 export const OPEN_STAGES = ["new", "qualified", "proposal"] as const
 /** Kinds people can log. `system` entries are written by the module only. */
 export const ACTIVITY_KINDS = ["note", "call", "email", "meeting"] as const
-export const CURRENCIES = ["USD", "EUR", "GBP", "AUD", "CAD", "SGD", "PHP", "JPY"] as const
 
 export type CustomerKind = (typeof CUSTOMER_KINDS)[number]
 export type CustomerStatus = (typeof CUSTOMER_STATUSES)[number]
@@ -107,23 +109,6 @@ export const tagsSchema = z
     "Tags are short words: letters, numbers, spaces, - and _",
   )
 
-/** "1,250.50" → 125050. Parsed from the string so no float rounding is involved. */
-export function parseMoney(input: string): number | null {
-  const s = input.replace(/[\s,]/g, "")
-  const m = /^(\d{1,13})(?:\.(\d{1,2}))?$/.exec(s)
-  if (!m) return null
-  return Number(m[1]) * 100 + Number((m[2] ?? "").padEnd(2, "0"))
-}
-
-export function formatMoney(cents: number, currency: string) {
-  const zeroDecimal = currency === "JPY"
-  return new Intl.NumberFormat("en", {
-    style: "currency",
-    currency,
-    maximumFractionDigits: zeroDecimal ? 0 : 2,
-  }).format(cents / 100)
-}
-
 const money = z
   .union([z.string(), z.number()])
   .nullish()
@@ -204,6 +189,7 @@ export const activityInputSchema = z.object({
 export type ActivityInput = z.input<typeof activityInputSchema>
 
 export const customerFilterSchema = z.object({
+  sort: z.string().max(40).optional().catch(undefined),
   q: z
     .string()
     .trim()

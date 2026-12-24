@@ -1,20 +1,24 @@
 import "server-only"
 
 import { randomBytes } from "node:crypto"
-
 import { audit } from "@templates/audit"
-import { db } from "@templates/db"
+import { integrationEnabled } from "@templates/core/modules"
+import { db, tableOrder } from "@templates/db"
 import {
   customer,
   type Invoice,
   invoice,
   invoiceLine,
   invoiceSettings,
+  moneyEntry,
   organization,
   payment,
+  salesOrder,
+  salesOrderEvent,
   user,
 } from "@templates/db/schema"
 import { emit } from "@templates/events"
+import { getFeatures, moduleEnabled } from "@templates/features"
 import { recordMoney } from "@templates/ledger"
 import { appUrl, membersWithRole, notify, renderEmail, sendEmail } from "@templates/notifications"
 import { announceTask, closeSourceTasks, raiseTask } from "@templates/tasks"
@@ -29,6 +33,7 @@ import {
   ilike,
   isNull,
   lt,
+  lte,
   ne,
   or,
   type SQL,
@@ -54,6 +59,7 @@ import {
   today,
 } from "./definitions"
 
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0]
 export type InvoicingContext = { orgId: string; user: { id: string; name: string; email: string } }
 
 export class InvoiceError extends Error {
@@ -85,9 +91,9 @@ const label = (inv: Pick<Invoice, "kind" | "number">) =>
 
 // ---------- Settings ----------
 
-export async function getSettings(ctx: Pick<InvoicingContext, "orgId">) {
-  await db.insert(invoiceSettings).values({ orgId: ctx.orgId }).onConflictDoNothing()
-  const [row] = await db.select().from(invoiceSettings).where(eq(invoiceSettings.orgId, ctx.orgId))
+export async function getSettings(ctx: Pick<InvoicingContext, "orgId">, t: Tx | typeof db = db) {
+  await t.insert(invoiceSettings).values({ orgId: ctx.orgId }).onConflictDoNothing()
+  const [row] = await t.select().from(invoiceSettings).where(eq(invoiceSettings.orgId, ctx.orgId))
   if (!row) throw new Error("settings missing")
   return row
 }
@@ -124,8 +130,12 @@ async function ownInvoice(ctx: Pick<InvoicingContext, "orgId">, id: string) {
   return row
 }
 
-async function assertCustomer(ctx: Pick<InvoicingContext, "orgId">, customerId: string) {
-  const [c] = await db
+async function assertCustomer(
+  ctx: Pick<InvoicingContext, "orgId">,
+  customerId: string,
+  t: Tx | typeof db = db,
+) {
+  const [c] = await t
     .select({ id: customer.id })
     .from(customer)
     .where(and(eq(customer.id, customerId), eq(customer.orgId, ctx.orgId)))
@@ -163,6 +173,8 @@ function stateWhere(state: string, todayStr: string): SQL | undefined {
         eq(invoice.status, "sent"),
         sql`${invoice.amountPaidCents} >= ${invoice.totalCents}`,
       )
+    case "unpaid":
+      return and(eq(invoice.kind, "invoice"), eq(invoice.status, "sent"), balance)
     case "open":
       return and(
         eq(invoice.status, "sent"),
@@ -209,7 +221,21 @@ export async function listInvoices(
       .from(invoice)
       .innerJoin(customer, eq(customer.id, invoice.customerId))
       .where(and(...where))
-      .orderBy(desc(invoice.issueDate), desc(invoice.createdAt))
+      .orderBy(
+        ...tableOrder(
+          filter.sort,
+          {
+            number: invoice.number,
+            customer: customer.name,
+            issued: invoice.issueDate,
+            due: invoice.dueOn,
+            amount: sql`case when ${invoice.kind} = 'invoice' and ${invoice.status} <> 'draft' then ${invoice.totalCents}-${invoice.amountPaidCents} else ${invoice.totalCents} end`,
+          },
+          desc(invoice.issueDate),
+          desc(invoice.createdAt),
+          desc(invoice.id),
+        ),
+      )
       .limit(PAGE_SIZE)
       .offset((filter.page - 1) * PAGE_SIZE),
     db
@@ -251,15 +277,29 @@ export async function invoiceSummary(ctx: Pick<InvoicingContext, "orgId">, today
       })
       .from(payment)
       .innerJoin(invoice, eq(invoice.id, payment.invoiceId))
-      .where(and(eq(payment.orgId, ctx.orgId), gte(payment.paidOn, addDays(todayStr, -30))))
+      .where(
+        and(
+          eq(payment.orgId, ctx.orgId),
+          gte(payment.paidOn, addDays(todayStr, -29)),
+          lte(payment.paidOn, todayStr),
+        ),
+      )
       .groupBy(invoice.currency),
   ])
   return { outstanding, overdue, collected }
 }
 
+async function sourceOrder(t: Tx | typeof db, orgId: string, id: string) {
+  const [row] = await t
+    .select({ id: salesOrder.id, number: salesOrder.number })
+    .from(salesOrder)
+    .where(and(eq(salesOrder.orgId, orgId), eq(salesOrder.invoiceId, id)))
+  return row ?? null
+}
+
 export async function getInvoice(ctx: Pick<InvoicingContext, "orgId">, id: string) {
   const inv = await ownInvoice(ctx, id)
-  const [cust, lines, payments, settings, converted] = await Promise.all([
+  const [cust, lines, payments, settings, converted, order] = await Promise.all([
     db
       .select({
         id: customer.id,
@@ -283,6 +323,7 @@ export async function getInvoice(ctx: Pick<InvoicingContext, "orgId">, id: strin
         method: payment.method,
         reference: payment.reference,
         note: payment.note,
+        createdAt: payment.createdAt,
         recordedBy: user.name,
       })
       .from(payment)
@@ -304,8 +345,17 @@ export async function getInvoice(ctx: Pick<InvoicingContext, "orgId">, id: strin
           )
           .then((r) => r[0] ?? null)
       : null,
+    inv.kind === "invoice" ? sourceOrder(db, ctx.orgId, id) : null,
   ])
-  return { invoice: inv, customer: cust, lines, payments, settings, convertedTo: converted }
+  return {
+    invoice: inv,
+    customer: cust,
+    lines,
+    payments,
+    settings,
+    convertedTo: converted,
+    sourceOrder: order,
+  }
 }
 
 // ---------- Drafts ----------
@@ -321,11 +371,16 @@ function linesFrom(v: z.output<typeof invoiceInputSchema>) {
   )
 }
 
-export async function createDraft(ctx: InvoicingContext, kind: InvoiceKind, input: InvoiceInput) {
+export async function createDraft(
+  ctx: InvoicingContext,
+  kind: InvoiceKind,
+  input: InvoiceInput,
+  transaction?: Tx,
+) {
   const v = parse(invoiceInputSchema, input)
-  await assertCustomer(ctx, v.customerId)
   const totals = linesFrom(v)
-  return db.transaction(async (tx) => {
+  const insert = async (tx: Tx) => {
+    await assertCustomer(ctx, v.customerId, tx)
     const [row] = await tx
       .insert(invoice)
       .values({
@@ -353,7 +408,8 @@ export async function createDraft(ctx: InvoicingContext, kind: InvoiceKind, inpu
       })),
     )
     return row
-  })
+  }
+  return transaction ? insert(transaction) : db.transaction(insert)
 }
 
 export async function updateDraft(ctx: InvoicingContext, id: string, input: InvoiceInput) {
@@ -364,6 +420,31 @@ export async function updateDraft(ctx: InvoicingContext, id: string, input: Invo
   if (v.customerId !== before.customerId) await assertCustomer(ctx, v.customerId)
   const totals = linesFrom(v)
   return db.transaction(async (tx) => {
+    if (await sourceOrder(tx, ctx.orgId, id)) {
+      const original = await tx
+        .select()
+        .from(invoiceLine)
+        .where(and(eq(invoiceLine.invoiceId, id), eq(invoiceLine.orgId, ctx.orgId)))
+        .orderBy(asc(invoiceLine.position))
+      if (
+        v.customerId !== before.customerId ||
+        v.currency !== before.currency ||
+        original.length !== totals.lines.length ||
+        original.some((line, index) => {
+          const next = totals.lines[index]
+          return (
+            !next ||
+            line.description !== next.description ||
+            line.quantityMilli !== next.quantityMilli ||
+            line.unitPriceCents !== next.unitPriceCents ||
+            line.taxRateBp !== next.taxRateBp
+          )
+        })
+      )
+        throw conflict(
+          "The customer, currency and items come from the sales order. Discard this draft before changing the order.",
+        )
+    }
     const [row] = await tx
       .update(invoice)
       .set({
@@ -393,7 +474,27 @@ export async function updateDraft(ctx: InvoicingContext, id: string, input: Invo
 export async function deleteDraft(ctx: InvoicingContext, id: string) {
   const inv = await ownInvoice(ctx, id)
   if (inv.status !== "draft") throw conflict("Sent documents can't be deleted. Void it instead.")
-  await db.delete(invoice).where(and(eq(invoice.id, id), eq(invoice.orgId, ctx.orgId)))
+  await db.transaction(async (tx) => {
+    // Detach first for the composite FK. If a concurrent send won, roll everything back.
+    const links = await tx
+      .update(salesOrder)
+      .set({ invoiceId: null })
+      .where(and(eq(salesOrder.invoiceId, id), eq(salesOrder.orgId, ctx.orgId)))
+      .returning({ id: salesOrder.id })
+    const [removed] = await tx
+      .delete(invoice)
+      .where(and(eq(invoice.id, id), eq(invoice.orgId, ctx.orgId), eq(invoice.status, "draft")))
+      .returning({ id: invoice.id })
+    if (!removed) throw conflict("This draft has already been sent or removed.")
+    for (const link of links)
+      await tx.insert(salesOrderEvent).values({
+        orgId: ctx.orgId,
+        orderId: link.id,
+        kind: "note",
+        body: `${ctx.user.name} discarded the draft invoice`,
+        createdBy: ctx.user.id,
+      })
+  })
 }
 
 /** A new draft with the same customer and lines, dated today. */
@@ -429,14 +530,24 @@ const newToken = () => randomBytes(18).toString("base64url") // 24 chars, 144 bi
 export async function sendInvoice(
   ctx: InvoicingContext,
   id: string,
-  opts: { email?: boolean } = {},
+  opts: { email?: boolean; expectedUpdatedAt?: string } = {},
 ) {
-  const draft = await ownInvoice(ctx, id)
-  if (draft.status !== "draft") throw conflict("This has already been sent.")
-  await getSettings(ctx)
-  const isQuote = draft.kind === "quote"
-
+  if (!isUuid(id)) throw notFound()
   const sent = await db.transaction(async (tx) => {
+    const [draft] = await tx
+      .select()
+      .from(invoice)
+      .where(and(eq(invoice.id, id), eq(invoice.orgId, ctx.orgId)))
+      .for("update")
+    if (!draft) throw notFound()
+    if (draft.status !== "draft") throw conflict("This has already been sent.")
+    if (
+      opts.expectedUpdatedAt !== undefined &&
+      draft.updatedAt.toISOString() !== opts.expectedUpdatedAt
+    )
+      throw conflict("The draft changed. Refresh and review it before sending.")
+    const isQuote = draft.kind === "quote"
+    await getSettings(ctx, tx)
     // Row-locks the settings so two sends can't take the same number.
     const [seq] = await tx
       .update(invoiceSettings)
@@ -586,9 +697,18 @@ export async function voidInvoice(ctx: InvoicingContext, id: string) {
   const [row] = await db
     .update(invoice)
     .set({ status: "void", voidedAt: new Date() })
-    .where(and(eq(invoice.id, id), eq(invoice.orgId, ctx.orgId)))
+    .where(
+      and(
+        eq(invoice.id, id),
+        eq(invoice.orgId, ctx.orgId),
+        eq(invoice.amountPaidCents, 0),
+        ne(invoice.status, "void"),
+      ),
+    )
     .returning()
-  await closeSourceTasks(ctx.orgId, { type: "invoice", id })
+  if (!row) throw conflict("This document changed. Refresh and check its payments before voiding.")
+  if (integrationEnabled((await getFeatures(ctx.orgId)).modules, "invoicing.collections"))
+    await closeSourceTasks(ctx.orgId, { type: "invoice", id })
   await audit(ctx, `${inv.kind}.voided`, `Voided ${inv.kind} ${inv.number}`, {
     target: { type: "invoice", id },
   })
@@ -613,9 +733,47 @@ export async function recordPayment(ctx: InvoicingContext, invoiceId: string, in
       .where(and(eq(invoice.id, invoiceId), eq(invoice.orgId, ctx.orgId)))
       .for("update")
     if (!inv) throw notFound()
+    if (v.paymentId) {
+      const [saved] = await tx
+        .select()
+        .from(payment)
+        .where(and(eq(payment.orgId, ctx.orgId), eq(payment.id, v.paymentId)))
+      if (saved) {
+        if (
+          saved.invoiceId !== inv.id ||
+          saved.amountCents !== v.amount ||
+          saved.paidOn !== v.paidOn ||
+          saved.method !== v.method ||
+          saved.reference !== v.reference ||
+          saved.note !== v.note
+        )
+          throw conflict(
+            "This payment was recorded with different details. Refresh and check the payments.",
+          )
+        return { payment: saved, invoice: inv, replay: true }
+      }
+      // A correction removes the payment but not the append-only ledger entry.
+      const [removed] = await tx
+        .select({ id: moneyEntry.id })
+        .from(moneyEntry)
+        .where(
+          and(
+            eq(moneyEntry.orgId, ctx.orgId),
+            eq(moneyEntry.refType, "invoice_payment"),
+            eq(moneyEntry.refId, v.paymentId),
+          ),
+        )
+        .limit(1)
+      if (removed)
+        throw conflict("This payment was already removed. Refresh before recording a new payment.")
+    }
     if (inv.kind !== "invoice" || inv.status !== "sent")
       throw conflict("Payments go on sent invoices only.")
     const balance = inv.totalCents - inv.amountPaidCents
+    if (v.expectedBalanceCents !== undefined && balance !== v.expectedBalanceCents)
+      throw conflict(
+        "The balance changed. Refresh and check the payments before recording another payment.",
+      )
     if (v.amount > balance)
       throw new InvoiceError("Please fix the highlighted fields.", 400, {
         amount: `Only ${formatMoney(balance, inv.currency)} is owed`,
@@ -623,6 +781,7 @@ export async function recordPayment(ctx: InvoicingContext, invoiceId: string, in
     const [p] = await tx
       .insert(payment)
       .values({
+        id: v.paymentId,
         orgId: ctx.orgId,
         invoiceId,
         amountCents: v.amount,
@@ -632,13 +791,14 @@ export async function recordPayment(ctx: InvoicingContext, invoiceId: string, in
         note: v.note,
         createdBy: ctx.user.id,
       })
+      .onConflictDoNothing({ target: payment.id })
       .returning()
+    if (!p) throw conflict("This payment ID is already in use. Refresh and check the payments.")
     const [updated] = await tx
       .update(invoice)
       .set({ amountPaidCents: sql`${invoice.amountPaidCents} + ${v.amount}` })
       .where(eq(invoice.id, invoiceId))
       .returning()
-    if (!p) throw new Error("insert failed")
     // Money in, in the same transaction, so the ledger and the invoice always agree.
     await recordMoney(tx, {
       orgId: ctx.orgId,
@@ -652,7 +812,10 @@ export async function recordPayment(ctx: InvoicingContext, invoiceId: string, in
       createdBy: ctx.user.id,
     })
     // Paid in full: nobody needs to chase it any more.
-    if ((updated?.amountPaidCents ?? 0) >= inv.totalCents)
+    if (
+      (updated?.amountPaidCents ?? 0) >= inv.totalCents &&
+      integrationEnabled((await getFeatures(ctx.orgId, tx)).modules, "invoicing.collections")
+    )
       await closeSourceTasks(ctx.orgId, { type: "invoice", id: inv.id }, tx)
     // Announce it once: when this payment is the one that settles it.
     if (inv.amountPaidCents < inv.totalCents && (updated?.amountPaidCents ?? 0) >= inv.totalCents)
@@ -668,9 +831,10 @@ export async function recordPayment(ctx: InvoicingContext, invoiceId: string, in
         ref: { type: "invoice", id: inv.id },
         actorId: ctx.user.id,
       })
-    return { payment: p, invoice: updated ?? inv }
+    return { payment: p, invoice: updated ?? inv, replay: false }
   })
 
+  if (result.replay) return result
   const inv = result.invoice
   await audit(
     ctx,
@@ -708,7 +872,11 @@ export async function deletePayment(ctx: InvoicingContext, paymentId: string) {
       .where(and(eq(invoice.id, p.invoiceId), eq(invoice.orgId, ctx.orgId)))
       .for("update")
     if (!inv) throw notFound()
-    await tx.delete(payment).where(eq(payment.id, p.id))
+    const [removed] = await tx
+      .delete(payment)
+      .where(and(eq(payment.id, p.id), eq(payment.orgId, ctx.orgId)))
+      .returning({ id: payment.id })
+    if (!removed) throw conflict("This payment was already removed. Refresh the invoice.")
     await tx
       .update(invoice)
       .set({ amountPaidCents: sql`${invoice.amountPaidCents} - ${p.amountCents}` })
@@ -747,7 +915,7 @@ export async function getPublicInvoice(token: string) {
     .select()
     .from(invoice)
     .where(and(eq(invoice.publicToken, token), ne(invoice.status, "draft")))
-  if (!inv) return null
+  if (!inv || !(await moduleEnabled(inv.orgId, "invoicing"))) return null
   const [lines, [cust], [org], settings] = await Promise.all([
     db
       .select()
@@ -797,6 +965,8 @@ export async function overdueInvoices(ctx: Pick<InvoicingContext, "orgId">, toda
  * for whoever handles collections. Safe to run as often as you like.
  */
 export async function chaseOverdueInvoices(orgId: string, todayStr = today()) {
+  const { modules } = await getFeatures(orgId)
+  if (!integrationEnabled(modules, "invoicing.collections")) return 0
   const overdue = await db
     .select({
       id: invoice.id,

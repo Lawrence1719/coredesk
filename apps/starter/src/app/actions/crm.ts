@@ -1,6 +1,6 @@
 "use server"
 
-import { AuthError, can, requirePermission } from "@templates/auth/guards"
+import { AuthError, can } from "@templates/auth/guards"
 import type { Permissions } from "@templates/auth/permissions"
 import {
   type ActivityInput,
@@ -25,15 +25,17 @@ import {
 import { orderForDeal } from "@templates/orders"
 import { redirect } from "next/navigation"
 import { z } from "zod"
-
+import { FieldError, type FieldInput } from "@/lib/custom-fields"
+import { fieldWriter } from "@/lib/custom-record"
 import { flushEvents, flushEventsLater } from "@/lib/events"
+import { requireModulePermission } from "@/lib/module-access"
 
 export type CrmResult =
   | { ok: true; id?: string; orderId?: string; orderNumber?: string }
   | { ok: false; error: string; fieldErrors?: Record<string, string> }
 
-async function ctxWith(permission: Permissions) {
-  const { user, orgId } = await requirePermission(permission)
+async function ctxWith(permission: Permissions, expectedOrgId?: string) {
+  const { user, orgId } = await requireModulePermission("crm", permission, expectedOrgId)
   // Whatever this action announces runs after the response.
   flushEventsLater(orgId)
   return { orgId, user: { id: user.id, name: user.name, email: user.email } }
@@ -47,6 +49,7 @@ async function run(
     const r = await fn()
     return { ok: true, ...(r ?? {}) }
   } catch (e) {
+    if (e instanceof FieldError) return { ok: false, error: e.message, fieldErrors: e.fieldErrors }
     if (e instanceof CrmError) return { ok: false, error: e.message, fieldErrors: e.fieldErrors }
     if (e instanceof AuthError) return { ok: false, error: "You don't have permission to do that." }
     throw e
@@ -58,13 +61,27 @@ const dealWrite = { deal: ["write"] } satisfies Permissions
 
 // ---------- Customers ----------
 
-export async function createCustomerAction(input: CustomerInput) {
-  return run(async () => ({ id: (await createCustomer(await ctxWith(write), input)).id }))
+export async function createCustomerAction(
+  input: CustomerInput,
+  expectedOrgId?: string,
+  custom?: FieldInput,
+) {
+  return run(async () => {
+    const ctx = await ctxWith(write, expectedOrgId)
+    return { id: (await createCustomer(ctx, input, fieldWriter(ctx, "customer", custom))).id }
+  })
 }
 
-export async function updateCustomerAction(id: string, input: CustomerInput) {
+export async function updateCustomerAction(
+  id: string,
+  input: CustomerInput,
+  expectedOrgId?: string,
+  custom?: FieldInput,
+) {
   return run(async () => {
-    await updateCustomer(await ctxWith(write), id, input)
+    const ctx = await ctxWith(write, expectedOrgId)
+    await updateCustomer(ctx, id, input, fieldWriter(ctx, "customer", custom))
+    return { id }
   })
 }
 

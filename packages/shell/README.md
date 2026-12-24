@@ -12,6 +12,10 @@ The signed-in layout every module plugs into: sidebar, top bar, organization swi
 - **Theme**: system / light / dark via `next-themes`, no flash on load
 - **Design tokens** in [`@templates/ui/styles.css`](../ui/src/styles.css) — change a few CSS variables to rebrand everything
 
+## Optional record search
+
+Pass a [RecordSearch](./src/types.ts) provider from a client wrapper, as in the [starter](../../apps/starter/src/components/shell.tsx). Set its scope to the current membership and accessible destinations so that a context change clears results. The provider supplies category names and an abortable lookup returning items and a next-page flag. Return only authorized labels, display fields and internal paths. The server must validate each request independently of the displayed categories. Omit the provider for a navigation-only palette.
+
 ## Usage
 
 **1. Define your nav** (`src/config/nav.ts`):

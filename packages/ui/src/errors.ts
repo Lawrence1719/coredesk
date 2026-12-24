@@ -37,7 +37,7 @@ function technical(message: string) {
 
 export function friendlyError(e: unknown): string {
   if (typeof navigator !== "undefined" && navigator.onLine === false) return OFFLINE_ERROR
-  if (typeof e === "string") return technical(e) ? GENERIC_ERROR : e
+  if (typeof e === "string") return friendlyMessage(e)
   if (!e || typeof e !== "object") return GENERIC_ERROR
   const err = e as {
     message?: unknown
@@ -51,10 +51,14 @@ export function friendlyError(e: unknown): string {
       : typeof err.cause?.code === "string"
         ? err.cause.code
         : undefined
-  if (code && DATABASE[code]) return DATABASE[code]
-  const message = typeof err.message === "string" ? err.message : ""
+  if (code && Object.hasOwn(DATABASE, code)) return DATABASE[code] ?? GENERIC_ERROR
+  // Next.js hides server errors in production and adds a digest.
+  if (typeof err.digest === "string" || typeof err.message !== "string") return GENERIC_ERROR
+  return friendlyMessage(err.message)
+}
+
+function friendlyMessage(raw: string) {
+  const message = raw.trim()
   if (NETWORK.test(message)) return OFFLINE_ERROR
-  // Next.js hides server errors in production and adds a digest: say so kindly.
-  if (typeof err.digest === "string" || !message) return GENERIC_ERROR
-  return technical(message) ? GENERIC_ERROR : message
+  return !message || technical(message) ? GENERIC_ERROR : message
 }

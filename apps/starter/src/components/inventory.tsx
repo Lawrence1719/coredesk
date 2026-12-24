@@ -14,9 +14,19 @@ import {
 } from "@templates/inventory/definitions"
 import { Button } from "@templates/ui/button"
 import { cn } from "@templates/ui/cn"
-import { type ConfirmOptions, confirm } from "@templates/ui/confirm"
-import { ErrorText } from "@templates/ui/form"
-import { toast } from "@templates/ui/toast"
+import { ConfirmButton, type ConfirmOptions, confirm, confirmForm } from "@templates/ui/confirm"
+import {
+  ActionForm,
+  CancelButton,
+  Choice,
+  ErrorText,
+  FormActions,
+  Input,
+  SubmitButton,
+  Textarea,
+} from "@templates/ui/form"
+import { EmptyState } from "@templates/ui/states"
+import { notifyAction } from "@templates/ui/toast"
 import { Plus, Trash2 } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useState, useTransition } from "react"
@@ -32,35 +42,11 @@ import {
   setProductStatusAction,
   transferAction,
 } from "@/app/actions/inventory"
-import { Choice, control, Input, Labeled } from "@/components/fields"
-
-function useInventoryAction() {
-  const router = useRouter()
-  const [pending, start] = useTransition()
-  const [result, setResult] = useState<InventoryResult | null>(null)
-  const submit = (
-    fn: () => Promise<InventoryResult>,
-    onOk?: (r: InventoryResult & { ok: true }) => void,
-  ) =>
-    start(async () => {
-      let r: Awaited<ReturnType<typeof fn>>
-      try {
-        r = await fn()
-      } catch (e) {
-        // A crash or a dropped connection: say so instead of breaking the page.
-        toast.error(e)
-        return
-      }
-      setResult(r)
-      if (r.ok) {
-        onOk?.(r)
-        router.refresh()
-      }
-    })
-  const errors = result && !result.ok ? (result.fieldErrors ?? {}) : {}
-  const formError = result && !result.ok && !result.fieldErrors ? result.error : null
-  return { pending, submit, errors, formError, ok: !!result?.ok, reset: () => setResult(null) }
-}
+import type { FieldData } from "@/lib/custom-fields"
+import { CustomFields, collectFields } from "./custom-fields"
+import { EditorCancel } from "./editor-cancel"
+import { useCreationHost } from "./quick-create-context"
+import { useModuleAction } from "./use-module-action"
 
 const values = <T,>(form: HTMLFormElement) => Object.fromEntries(new FormData(form)) as unknown as T
 
@@ -73,27 +59,34 @@ export type ProductFormValues = Record<
 
 export function ProductForm({
   id,
+  custom,
   initial,
   categories,
   suppliers,
 }: {
   id: string | null
+  custom: FieldData
   initial: ProductFormValues
   categories: string[]
   /** Contacts marked as suppliers; omit when purchasing is off. */
   suppliers?: { id: string; name: string }[]
 }) {
   const router = useRouter()
-  const { pending, submit, errors, formError } = useInventoryAction()
+  const { pending, submit, errors, formError } = useModuleAction<InventoryResult>()
+  const quick = useCreationHost(pending)
   return (
-    <form
+    <ActionForm
+      pending={pending}
+      errors={errors}
       noValidate
       className="grid gap-5 sm:grid-cols-2"
       onSubmit={(e) => {
         e.preventDefault()
+        const input = values<ProductInput>(e.currentTarget)
+        const fields = collectFields(custom, new FormData(e.currentTarget))
         submit(
-          () => saveProductAction(id, values<ProductInput>(e.currentTarget)),
-          (r) => router.push(`/inventory/${r.id}`),
+          () => saveProductAction(id, input, custom.orgId, fields),
+          (r) => (quick && r.id ? quick.created(r.id) : router.push(`/inventory/${r.id}`)),
         )
       }}
     >
@@ -101,43 +94,34 @@ export function ProductForm({
         label="Name"
         name="name"
         defaultValue={initial.name}
-        error={errors.name}
         maxLength={120}
-        autoFocus={!id}
+        autoFocus={!id || !!quick}
       />
       <Input
         label="SKU"
         name="sku"
         defaultValue={initial.sku}
-        error={errors.sku}
         maxLength={40}
         hint="Your own product code. Unique."
       />
-      <Input
+      <Choice
+        editable
         label="Category"
         name="category"
         defaultValue={initial.category}
-        error={errors.category}
-        list="categories"
         maxLength={60}
-      />
-      <datalist id="categories">
+      >
         {categories.map((c) => (
-          <option key={c} value={c} />
+          <option key={c} value={c}>
+            {c}
+          </option>
         ))}
-      </datalist>
-      <Input
-        label="Barcode"
-        name="barcode"
-        defaultValue={initial.barcode}
-        error={errors.barcode}
-        maxLength={64}
-      />
+      </Choice>
+      <Input label="Barcode" name="barcode" defaultValue={initial.barcode} maxLength={64} />
       <Input
         label="Unit"
         name="unit"
         defaultValue={initial.unit}
-        error={errors.unit}
         maxLength={12}
         hint="pcs, kg, box, L…"
       />
@@ -146,26 +130,13 @@ export function ProductForm({
           <option key={c}>{c}</option>
         ))}
       </Choice>
-      <Input
-        label="Cost per unit"
-        name="cost"
-        inputMode="decimal"
-        defaultValue={initial.cost}
-        error={errors.cost}
-      />
-      <Input
-        label="Selling price"
-        name="price"
-        inputMode="decimal"
-        defaultValue={initial.price}
-        error={errors.price}
-      />
+      <Input label="Cost per unit" name="cost" inputMode="decimal" defaultValue={initial.cost} />
+      <Input label="Selling price" name="price" inputMode="decimal" defaultValue={initial.price} />
       <Input
         label="Reorder point"
         name="reorderPoint"
         inputMode="decimal"
         defaultValue={initial.reorderPoint}
-        error={errors.reorderPoint}
         hint="Alert when total stock falls to this. 0 for no alert."
       />
       <Input
@@ -173,14 +144,12 @@ export function ProductForm({
         name="reorderQty"
         inputMode="decimal"
         defaultValue={initial.reorderQty}
-        error={errors.reorderQty}
         hint="How much you usually order."
       />
       <Choice
         label="How it's replenished"
         name="replenishment"
         defaultValue={initial.replenishment || "buy"}
-        error={errors.replenishment}
       >
         {REPLENISHMENT.map((r) => (
           <option key={r} value={r}>
@@ -193,7 +162,6 @@ export function ProductForm({
           label="Usually bought from"
           name="preferredSupplierId"
           defaultValue={initial.preferredSupplierId}
-          error={errors.preferredSupplierId}
         >
           <option value="">No preferred supplier</option>
           {suppliers.map((x) => (
@@ -203,32 +171,23 @@ export function ProductForm({
           ))}
         </Choice>
       )}
-      <Labeled label="Description" error={errors.description} className="sm:col-span-2">
-        {(fid, d) => (
-          <textarea
-            id={fid}
-            name="description"
-            rows={3}
-            maxLength={2000}
-            defaultValue={initial.description}
-            aria-describedby={d}
-            className={cn(control, "py-2")}
-          />
-        )}
-      </Labeled>
-      <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
-        <Button disabled={pending}>
-          {pending ? "Saving…" : id ? "Save changes" : "Add product"}
-        </Button>
-        <Button type="button" variant="quiet" onClick={() => router.back()}>
-          Cancel
-        </Button>
-        {Object.keys(errors).length > 0 && (
-          <span className="text-sm text-danger">Please fix the highlighted fields.</span>
-        )}
-        <ErrorText>{formError}</ErrorText>
-      </div>
-    </form>
+      <Textarea
+        label="Description"
+        className="sm:col-span-2"
+        name="description"
+        rows={3}
+        maxLength={2000}
+        defaultValue={initial.description}
+      />
+      <CustomFields data={custom} />
+      <FormActions className="sm:col-span-2">
+        <SubmitButton>{id ? "Save changes" : "Add product"}</SubmitButton>
+        <EditorCancel href={id ? `/inventory/${id}` : "/inventory"} />
+        <ErrorText>
+          {Object.keys(errors).length ? "Please fix the highlighted fields." : formError}
+        </ErrorText>
+      </FormActions>
+    </ActionForm>
   )
 }
 
@@ -247,12 +206,12 @@ export function ProductStatusActions({
   const [pending, start] = useTransition()
   const act = async (
     fn: () => Promise<InventoryResult | undefined>,
-    confirmText?: string | ConfirmOptions,
+    confirmText: ConfirmOptions,
+    success?: string,
   ) => {
-    if (confirmText && !(await confirm(confirmText))) return
+    if (!(await confirm(confirmText))) return
     start(async () => {
-      const r = await fn()
-      if (r && !r.ok) alert(r.error)
+      await notifyAction(fn, success)
       router.refresh()
     })
   }
@@ -261,7 +220,17 @@ export function ProductStatusActions({
       <Button
         variant="ghost"
         disabled={pending}
-        onClick={() => act(() => setProductStatusAction(id, !archived))}
+        onClick={() =>
+          act(
+            () => setProductStatusAction(id, !archived),
+            {
+              title: `${archived ? "Restore" : "Archive"} ${sku}?`,
+              confirmLabel: archived ? "Restore" : "Archive",
+              tone: archived ? "default" : "danger",
+            },
+            archived ? `${sku} restored` : `${sku} archived`,
+          )
+        }
       >
         {archived ? "Restore" : "Archive"}
       </Button>
@@ -287,7 +256,15 @@ export function ProductStatusActions({
 
 // ---------- Moving stock ----------
 
-type Loc = { id: string; name: string; quantityMilli: number; active: boolean }
+type Loc = {
+  movementVersion: number
+  movable: boolean
+  countable: boolean
+  id: string
+  name: string
+  quantityMilli: number
+  active: boolean
+}
 const TABS = [
   { id: "receive", label: "Receive" },
   { id: "issue", label: "Issue" },
@@ -310,14 +287,16 @@ export function StockActions({
   archived: boolean
 }) {
   const tabs = TABS.filter(
-    (t) => (t.id !== "count" || canCount) && (!archived || t.id === "issue" || t.id === "count"),
+    (t) =>
+      (t.id === "count" ? canCount : locations.some((l) => l.movable)) &&
+      (!archived || t.id === "issue" || t.id === "count"),
   )
   const [tab, setTab] = useState<(typeof TABS)[number]["id"]>(tabs[0]?.id ?? "issue")
   const [done, setDone] = useState<string | null>(null)
-  const { pending, submit, errors, formError, reset } = useInventoryAction()
+  const { pending, submit, errors, formError, reset } = useModuleAction<InventoryResult>()
   const [key, setKey] = useState(0)
-  const active = locations.filter((l) => l.active)
-  const withStock = locations.filter((l) => l.quantityMilli > 0)
+  const active = locations.filter((l) => l.active && l.movable)
+  const withStock = locations.filter((l) => l.quantityMilli > 0 && l.movable)
   const label = (l: Loc) => `${l.name} (${formatQuantity(l.quantityMilli, unit)})`
 
   if (locations.length === 0)
@@ -370,14 +349,37 @@ export function StockActions({
           </button>
         ))}
       </div>
-      <form
-        key={`${tab}-${key}`}
+      <ActionForm
+        pending={pending}
+        errors={errors}
+        key={
+          tab === "count"
+            ? JSON.stringify([tab, key, locations.map((l) => [l.id, l.movementVersion])])
+            : `${tab}-${key}`
+        }
         noValidate
         className="grid gap-3"
         onChange={() => setDone(null)}
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault()
           const v = values<Record<string, string>>(e.currentTarget)
+          const locationName = (id?: string) =>
+            locations.find((l) => l.id === id)?.name ?? "the selected location"
+          const action = TABS.find((t) => t.id === tab)?.label ?? "Save"
+          if (
+            !(await confirmForm(e.currentTarget, {
+              title: `${action} ${tab === "count" ? v.counted : v.quantity} ${unit}?`,
+              description:
+                tab === "transfer"
+                  ? `From ${locationName(v.fromLocationId)} to ${locationName(v.toLocationId)}.`
+                  : tab === "count"
+                    ? `Counted stock at ${locationName(v.locationId)} will be adjusted after any required approval.`
+                    : `This will ${tab === "receive" ? "add stock to" : "remove stock from"} ${locationName(v.locationId)}.`,
+              confirmLabel: action,
+              tone: "danger",
+            }))
+          )
+            return
           if (tab === "receive")
             submit(
               () => receiveAction(productId, v as ReceiveInput),
@@ -399,6 +401,7 @@ export function StockActions({
                 countAction(productId, {
                   locationId: v.locationId ?? "",
                   counted: v.counted,
+                  expectedVersion: locations.find((l) => l.id === v.locationId)?.movementVersion,
                   note: v.note,
                 }),
               ok("Count saved."),
@@ -409,43 +412,33 @@ export function StockActions({
           {tab === "receive" && (
             <>
               {locSelect("locationId", "Into", active, errors.locationId)}
-              <Input
-                label={`Quantity (${unit})`}
-                name="quantity"
-                inputMode="decimal"
-                error={errors.quantity}
-              />
+              <Input label={`Quantity (${unit})`} name="quantity" inputMode="decimal" />
               <Input
                 label="Cost per unit"
                 name="unitCost"
                 inputMode="decimal"
                 placeholder="Optional"
-                error={errors.unitCost}
               />
               <Input
                 label="Reference"
                 name="reference"
                 placeholder="PO or delivery note"
                 maxLength={100}
-                error={errors.reference}
               />
             </>
           )}
           {tab === "issue" &&
             (withStock.length === 0 ? (
-              <p className="text-sm text-muted-foreground sm:col-span-2">
-                Nothing on hand to issue.
-              </p>
+              <EmptyState
+                compact
+                className="sm:col-span-2 px-0"
+                title="Nothing on hand to issue."
+              />
             ) : (
               <>
                 {locSelect("locationId", "From", withStock, errors.locationId)}
-                <Input
-                  label={`Quantity (${unit})`}
-                  name="quantity"
-                  inputMode="decimal"
-                  error={errors.quantity}
-                />
-                <Choice label="Reason" name="reason" defaultValue="sold" error={errors.reason}>
+                <Input label={`Quantity (${unit})`} name="quantity" inputMode="decimal" />
+                <Choice label="Reason" name="reason" defaultValue="sold">
                   {ISSUE_REASONS.map((r) => (
                     <option key={r} value={r}>
                       {REASON_LABELS[r]}
@@ -457,24 +450,26 @@ export function StockActions({
                   name="reference"
                   placeholder="Order or invoice number"
                   maxLength={100}
-                  error={errors.reference}
                 />
               </>
             ))}
           {tab === "transfer" &&
             (withStock.length === 0 || active.length < 2 ? (
-              <p className="text-sm text-muted-foreground sm:col-span-2">
-                {withStock.length === 0
-                  ? "Nothing on hand to move."
-                  : "Add a second location to transfer between."}
-              </p>
+              <EmptyState
+                compact
+                className="sm:col-span-2 px-0"
+                title={
+                  withStock.length === 0
+                    ? "Nothing on hand to move."
+                    : "Transfers need two active locations."
+                }
+              />
             ) : (
               <>
                 {locSelect("fromLocationId", "From", withStock, errors.fromLocationId)}
                 <Choice
                   label="To"
                   name="toLocationId"
-                  error={errors.toLocationId}
                   defaultValue={active.find((l) => l.id !== withStock[0]?.id)?.id}
                 >
                   {active.map((l) => (
@@ -483,22 +478,21 @@ export function StockActions({
                     </option>
                   ))}
                 </Choice>
-                <Input
-                  label={`Quantity (${unit})`}
-                  name="quantity"
-                  inputMode="decimal"
-                  error={errors.quantity}
-                />
+                <Input label={`Quantity (${unit})`} name="quantity" inputMode="decimal" />
               </>
             ))}
           {tab === "count" && (
             <>
-              {locSelect("locationId", "Location", locations, errors.locationId)}
+              {locSelect(
+                "locationId",
+                "Location",
+                locations.filter((l) => l.countable),
+                errors.locationId,
+              )}
               <Input
                 label={`Counted (${unit})`}
                 name="counted"
                 inputMode="decimal"
-                error={errors.counted}
                 hint="What's actually there. The difference is recorded."
               />
             </>
@@ -508,18 +502,15 @@ export function StockActions({
             name="note"
             maxLength={500}
             placeholder="Optional"
-            error={errors.note}
             className="sm:col-span-2"
           />
         </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <Button disabled={pending}>
-            {pending ? "Saving…" : TABS.find((t) => t.id === tab)?.label}
-          </Button>
+        <FormActions>
+          <SubmitButton>{TABS.find((t) => t.id === tab)?.label}</SubmitButton>
           {done && <span className="text-sm text-success">{done}</span>}
           <ErrorText>{formError}</ErrorText>
-        </div>
-      </form>
+        </FormActions>
+      </ActionForm>
     </div>
   )
 }
@@ -532,7 +523,7 @@ export function LocationEditor({
   location?: { id: string; name: string; address: string | null; status: string }
 }) {
   const [open, setOpen] = useState(false)
-  const { pending, submit, errors, formError, reset } = useInventoryAction()
+  const { pending, submit, errors, formError, reset } = useModuleAction<InventoryResult>()
   const router = useRouter()
   const [busy, start] = useTransition()
   if (!open)
@@ -541,20 +532,27 @@ export function LocationEditor({
         <Button variant="quiet" size="sm" onClick={() => setOpen(true)}>
           Edit
         </Button>
-        <Button
+        <ConfirmButton
+          confirmation={{
+            title: `${location.status === "active" ? "Archive" : "Restore"} ${location.name}?`,
+            confirmLabel: location.status === "active" ? "Archive" : "Restore",
+            tone: location.status === "active" ? "danger" : "default",
+          }}
           variant="quiet"
           size="sm"
           disabled={busy}
-          onClick={() =>
+          onConfirm={() =>
             start(async () => {
-              const r = await setLocationStatusAction(location.id, location.status === "active")
-              if (!r.ok) alert(r.error)
+              await notifyAction(
+                () => setLocationStatusAction(location.id, location.status === "active"),
+                location.status === "active" ? "Location archived" : "Location restored",
+              )
               router.refresh()
             })
           }
         >
           {location.status === "active" ? "Archive" : "Restore"}
-        </Button>
+        </ConfirmButton>
       </div>
     ) : (
       <Button onClick={() => setOpen(true)}>
@@ -562,7 +560,9 @@ export function LocationEditor({
       </Button>
     )
   return (
-    <form
+    <ActionForm
+      pending={pending}
+      errors={errors}
       noValidate
       className="grid w-full gap-3 rounded-xl border p-4 sm:max-w-md"
       onSubmit={(e) => {
@@ -578,37 +578,23 @@ export function LocationEditor({
         )
       }}
     >
-      <Input
-        label="Name"
-        name="name"
-        defaultValue={location?.name}
-        autoFocus
-        maxLength={80}
-        error={errors.name}
-      />
+      <Input label="Name" name="name" defaultValue={location?.name} autoFocus maxLength={80} />
       <Input
         label="Address"
         name="address"
         defaultValue={location?.address ?? ""}
         maxLength={500}
-        error={errors.address}
       />
       <ErrorText>{formError}</ErrorText>
       <div className="flex gap-2">
-        <Button disabled={pending}>
-          {pending ? "Saving…" : location ? "Save" : "Add location"}
-        </Button>
-        <Button
-          type="button"
-          variant="quiet"
+        <SubmitButton>{location ? "Save" : "Add location"}</SubmitButton>
+        <CancelButton
           onClick={() => {
             reset()
             setOpen(false)
           }}
-        >
-          Cancel
-        </Button>
+        />
       </div>
-    </form>
+    </ActionForm>
   )
 }

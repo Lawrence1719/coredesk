@@ -1,5 +1,6 @@
 import "server-only"
 
+import { scopedAccess } from "@templates/db/scope"
 import { headers } from "next/headers"
 import { redirect } from "next/navigation"
 
@@ -41,6 +42,9 @@ export async function requireOrg() {
 /** Throws 403 unless the user's role in the active org grants these permissions. */
 export async function requirePermission(permissions: Permissions) {
   const ctx = await requireOrg()
+  const scoped = await assignedPermission(ctx, permissions)
+  if (scoped === false) throw new AuthError("Forbidden", 403)
+  if (scoped === true) return ctx
   const { success } = await auth.api.hasPermission({
     headers: await headers(),
     body: { permissions },
@@ -72,8 +76,31 @@ export function protectedAction<Args extends unknown[], R>(
 
 /** True if the current user's role in the active org grants these permissions. */
 export async function can(permissions: Permissions) {
+  if (permissions.pos || permissions.inventory || permissions.approval) {
+    const session = await getSession()
+    const orgId = session?.session.activeOrganizationId
+    if (!orgId || !session) return false
+    const scoped = await assignedPermission({ orgId, user: session.user }, permissions)
+    if (scoped !== null) return scoped
+  }
   const { success } = await auth.api
     .hasPermission({ headers: await headers(), body: { permissions } })
     .catch(() => ({ success: false }))
   return success
+}
+
+// An opted-in member's operational rights replace broad account grants.
+// This check controls discovery only. Writers check a concrete site as well.
+async function assignedPermission(ctx: { orgId: string; user: { id: string } }, p: Permissions) {
+  if (!p.pos && !p.inventory && !p.approval) return null
+  const keys = Object.keys(p)
+  const module = p.pos ? "pos" : p.inventory ? "inventory" : "approval"
+  const actions = p[module] ?? []
+  for (const action of actions) {
+    const right = action === "refund" || action === "adjust" ? "request" : action
+    const access = await scopedAccess(ctx, module + "." + right)
+    if (!access.scoped) return null
+    if (keys.length !== 1 || !access.allowed) return false
+  }
+  return actions.length > 0
 }

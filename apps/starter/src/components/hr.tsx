@@ -12,12 +12,20 @@ import {
 } from "@templates/hr/definitions"
 import { Button } from "@templates/ui/button"
 import { cn } from "@templates/ui/cn"
-import { confirm } from "@templates/ui/confirm"
-import { ErrorText, Select } from "@templates/ui/form"
-import { toast } from "@templates/ui/toast"
+import { ConfirmButton, confirm, confirmForm } from "@templates/ui/confirm"
+import {
+  ActionForm,
+  Choice,
+  ErrorText,
+  FormActions,
+  Input,
+  Select,
+  SubmitButton,
+} from "@templates/ui/form"
+import { EmptyState } from "@templates/ui/states"
 import { Clock, Trash2 } from "lucide-react"
 import { useRouter } from "next/navigation"
-import { useEffect, useState, useTransition } from "react"
+import { useEffect, useState } from "react"
 import {
   addAdjustmentAction,
   addHolidayAction,
@@ -39,34 +47,10 @@ import {
   saveTimeEntryAction,
   setLeaveTypeStatusAction,
 } from "@/app/actions/hr"
-import { Choice, Input } from "@/components/fields"
+import { EditorCancel } from "./editor-cancel"
+import { useModuleAction } from "./use-module-action"
 
 type Option = { id: string; name: string }
-
-function useAction() {
-  const router = useRouter()
-  const [pending, start] = useTransition()
-  const [result, setResult] = useState<HrResult | null>(null)
-  const submit = (fn: () => Promise<HrResult>, onOk?: (r: HrResult & { ok: true }) => void) =>
-    start(async () => {
-      let r: Awaited<ReturnType<typeof fn>>
-      try {
-        r = await fn()
-      } catch (e) {
-        // A crash or a dropped connection: say so instead of breaking the page.
-        toast.error(e)
-        return
-      }
-      setResult(r)
-      if (r.ok) {
-        onOk?.(r)
-        router.refresh()
-      }
-    })
-  const errors = result && !result.ok ? (result.fieldErrors ?? {}) : {}
-  const formError = result && !result.ok && !result.fieldErrors ? result.error : null
-  return { pending, submit, errors, formError, ok: !!result?.ok, reset: () => setResult(null) }
-}
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "")
 
@@ -82,7 +66,7 @@ export function ClockCard({
   todayMinutes: number
   weekMinutes: number
 }) {
-  const { pending, submit, formError } = useAction()
+  const { pending, submit, formError } = useModuleAction<HrResult>()
   const [note, setNote] = useState("")
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
@@ -129,7 +113,8 @@ export function ClockCard({
           <dd className="font-medium tabular-nums">{formatHours(weekMinutes)}</dd>
         </div>
       </dl>
-      <form
+      <ActionForm
+        pending={pending}
         className="flex flex-wrap gap-2"
         onSubmit={(e) => {
           e.preventDefault()
@@ -147,10 +132,10 @@ export function ClockCard({
           onChange={(e) => setNote(e.target.value)}
           className="h-10 min-w-0 flex-1 rounded-md border bg-transparent px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
         />
-        <Button className="h-10 px-6" variant={openSince ? "ghost" : "primary"} disabled={pending}>
-          {pending ? "Saving…" : openSince ? "Clock out" : "Clock in"}
-        </Button>
-      </form>
+        <SubmitButton className="h-10 px-6" variant={openSince ? "ghost" : "primary"}>
+          {openSince ? "Clock out" : "Clock in"}
+        </SubmitButton>
+      </ActionForm>
       <ErrorText>{formError}</ErrorText>
     </div>
   )
@@ -160,15 +145,23 @@ export function ClockCard({
 
 /** Ask for leave (self) or record approved leave for someone (HR, with `employeeId`). */
 export function LeaveForm({ types, employeeId }: { types: Option[]; employeeId?: string }) {
-  const { pending, submit, errors, formError, ok } = useAction()
-  const [single, setSingle] = useState(false)
+  const { pending, submit, errors, formError, ok } = useModuleAction<HrResult>()
+  const [startDay, setStartDay] = useState("")
+  const [endDay, setEndDay] = useState("")
+  const single = !!startDay && (!endDay || startDay === endDay)
   if (types.length === 0)
-    return <p className="text-sm text-muted-foreground">No leave types are set up yet.</p>
+    return <EmptyState compact className="p-0" title="No leave types are set up yet." />
   return (
-    <form
+    <ActionForm
+      pending={pending}
+      errors={errors}
       noValidate
+      onReset={() => {
+        setStartDay("")
+        setEndDay("")
+      }}
       className="grid gap-3"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault()
         const form = e.currentTarget
         const f = new FormData(form)
@@ -179,6 +172,14 @@ export function LeaveForm({ types, employeeId }: { types: Option[]; employeeId?:
           halfDay: f.get("halfDay") === "on",
           reason: str(f, "reason"),
         }
+        if (
+          !(await confirmForm(e.currentTarget, {
+            title: employeeId ? "Record leave?" : "Submit leave request?",
+            description: `${input.startDay} to ${input.endDay}${input.halfDay ? " · Half day" : ""}`,
+            confirmLabel: employeeId ? "Record leave" : "Submit request",
+          }))
+        )
+          return
         submit(
           () => (employeeId ? recordLeaveAction(employeeId, input) : requestLeaveAction(input)),
           () => form.reset(),
@@ -186,7 +187,7 @@ export function LeaveForm({ types, employeeId }: { types: Option[]; employeeId?:
       }}
     >
       <div className="grid gap-3 sm:grid-cols-3">
-        <Choice label="Kind of leave" name="leaveTypeId" error={errors.leaveTypeId}>
+        <Choice label="Kind of leave" name="leaveTypeId">
           {types.map((t) => (
             <option key={t.id} value={t.id}>
               {t.name}
@@ -197,27 +198,19 @@ export function LeaveForm({ types, employeeId }: { types: Option[]; employeeId?:
           label="First day"
           name="startDay"
           type="date"
-          error={errors.startDay}
-          onChange={(e) => {
-            const end = e.currentTarget.form?.elements.namedItem(
-              "endDay",
-            ) as HTMLInputElement | null
-            if (end && (!end.value || end.value < e.currentTarget.value))
-              end.value = e.currentTarget.value
-            setSingle(!!end && end.value === e.currentTarget.value)
+          value={startDay}
+          onChange={({ target: { value } }) => {
+            setStartDay(value)
+            if (!value || !endDay || endDay < value || endDay === startDay) setEndDay(value)
           }}
         />
         <Input
           label="Last day"
           name="endDay"
           type="date"
-          error={errors.endDay}
-          onChange={(e) => {
-            const start = e.currentTarget.form?.elements.namedItem(
-              "startDay",
-            ) as HTMLInputElement | null
-            setSingle(!!start && start.value === e.currentTarget.value)
-          }}
+          value={endDay}
+          min={startDay || undefined}
+          onChange={(e) => setEndDay(e.target.value)}
         />
       </div>
       {single && (
@@ -226,27 +219,25 @@ export function LeaveForm({ types, employeeId }: { types: Option[]; employeeId?:
         </label>
       )}
       <ErrorText>{errors.halfDay}</ErrorText>
-      <Input label="Reason (optional)" name="reason" maxLength={500} error={errors.reason} />
+      <Input label="Reason (optional)" name="reason" maxLength={500} />
       <ErrorText>{formError}</ErrorText>
-      <div className="flex items-center gap-3">
-        <Button disabled={pending}>
-          {pending ? "Saving…" : employeeId ? "Record approved leave" : "Ask for leave"}
-        </Button>
+      <FormActions>
+        <SubmitButton>{employeeId ? "Record approved leave" : "Ask for leave"}</SubmitButton>
         {ok && (
           <span className="text-sm text-success">
             {employeeId ? "Recorded" : "Sent for approval"}
           </span>
         )}
-      </div>
+      </FormActions>
       <p className="text-xs text-muted-foreground">
         Only work days count; weekends and holidays are skipped.
       </p>
-    </form>
+    </ActionForm>
   )
 }
 
 export function CancelLeaveButton({ id, label = "Cancel" }: { id: string; label?: string }) {
-  const { pending, submit, formError } = useAction()
+  const { pending, submit, formError } = useModuleAction<HrResult>()
   return (
     <span className="inline-grid gap-1">
       <Button
@@ -272,8 +263,8 @@ export function CancelLeaveButton({ id, label = "Cancel" }: { id: string; label?
   )
 }
 
-export function DecisionForm({ id }: { id: string }) {
-  const { pending, submit, formError } = useAction()
+export function DecisionForm({ id, summary }: { id: string; summary: string }) {
+  const { pending, submit, formError } = useModuleAction<HrResult>()
   const [note, setNote] = useState("")
   return (
     <div className="grid gap-2">
@@ -286,21 +277,32 @@ export function DecisionForm({ id }: { id: string }) {
           onChange={(e) => setNote(e.target.value)}
           className="h-8 min-w-0 flex-1 rounded-md border bg-transparent px-2.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
         />
-        <Button
+        <ConfirmButton
+          confirmation={{
+            title: "Approve this leave request?",
+            description: note.trim() ? `${summary}. Note: ${note.trim()}` : summary,
+            confirmLabel: "Approve leave",
+          }}
           size="sm"
           disabled={pending}
-          onClick={() => submit(() => decideLeaveAction(id, true, note))}
+          onConfirm={() => submit(() => decideLeaveAction(id, true, note))}
         >
           Approve
-        </Button>
-        <Button
+        </ConfirmButton>
+        <ConfirmButton
+          confirmation={{
+            title: "Decline this leave request?",
+            description: note.trim() ? `${summary}. Note: ${note.trim()}` : summary,
+            confirmLabel: "Decline leave",
+            tone: "danger",
+          }}
           size="sm"
           variant="ghost"
           disabled={pending}
-          onClick={() => submit(() => decideLeaveAction(id, false, note))}
+          onConfirm={() => submit(() => decideLeaveAction(id, false, note))}
         >
           Decline
-        </Button>
+        </ConfirmButton>
       </div>
       <ErrorText>{formError}</ErrorText>
     </div>
@@ -316,16 +318,27 @@ export function AdjustmentForm({
   types: Option[]
   year: number
 }) {
-  const { pending, submit, errors, formError, ok } = useAction()
+  const { pending, submit, errors, formError, ok } = useModuleAction<HrResult>()
   if (types.length === 0) return null
   return (
-    <form
+    <ActionForm
+      pending={pending}
+      errors={errors}
       noValidate
       className="grid gap-3 sm:grid-cols-[1fr_6rem_1fr_auto] sm:items-end"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault()
         const form = e.currentTarget
         const f = new FormData(form)
+        if (
+          !(await confirmForm(e.currentTarget, {
+            title: "Adjust the leave balance?",
+            description: `Change for ${year}: ${str(f, "days")} days. ${str(f, "reason")}`,
+            confirmLabel: "Adjust balance",
+            tone: "danger",
+          }))
+        )
+          return
         submit(
           () =>
             addAdjustmentAction(employeeId, {
@@ -338,29 +351,21 @@ export function AdjustmentForm({
         )
       }}
     >
-      <Choice label="Leave" name="leaveTypeId" error={errors.leaveTypeId}>
+      <Choice label="Leave" name="leaveTypeId">
         {types.map((t) => (
           <option key={t.id} value={t.id}>
             {t.name}
           </option>
         ))}
       </Choice>
-      <Input label="Days (±)" name="days" inputMode="decimal" placeholder="1" error={errors.days} />
-      <Input
-        label="Why"
-        name="reason"
-        maxLength={200}
-        placeholder="Carried over"
-        error={errors.reason}
-      />
-      <Button variant="ghost" disabled={pending}>
-        Adjust
-      </Button>
+      <Input label="Days (±)" name="days" inputMode="decimal" placeholder="1" />
+      <Input label="Why" name="reason" maxLength={200} placeholder="Carried over" />
+      <SubmitButton variant="ghost">Adjust</SubmitButton>
       <div className="sm:col-span-4">
         <ErrorText>{formError}</ErrorText>
         {ok && <span className="text-sm text-success">Saved</span>}
       </div>
-    </form>
+    </ActionForm>
   )
 }
 
@@ -375,15 +380,25 @@ export function TimeEntryForm({
   entry?: { id: string; day: string; start: string; end: string; overnight: boolean; note: string }
   onDone?: () => void
 }) {
-  const { pending, submit, errors, formError } = useAction()
+  const { pending, submit, errors, formError } = useModuleAction<HrResult>()
   return (
-    <form
+    <ActionForm
+      pending={pending}
+      errors={errors}
       noValidate
       className="grid gap-3 sm:grid-cols-[1fr_6rem_6rem_1fr_auto] sm:items-end"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault()
         const form = e.currentTarget
         const f = new FormData(form)
+        if (
+          !(await confirmForm(e.currentTarget, {
+            title: entry ? "Update this time entry?" : "Record time for this employee?",
+            description: "This changes the employee’s attendance record.",
+            confirmLabel: "Save time",
+          }))
+        )
+          return
         submit(
           () =>
             saveTimeEntryAction(employeeId, entry?.id ?? null, {
@@ -400,19 +415,11 @@ export function TimeEntryForm({
         )
       }}
     >
-      <Input label="Day" name="day" type="date" defaultValue={entry?.day} error={errors.day} />
-      <Input label="In" name="start" type="time" defaultValue={entry?.start} error={errors.start} />
-      <Input label="Out" name="end" type="time" defaultValue={entry?.end} error={errors.end} />
-      <Input
-        label="Note"
-        name="note"
-        maxLength={300}
-        defaultValue={entry?.note}
-        error={errors.note}
-      />
-      <Button variant="ghost" disabled={pending}>
-        {entry ? "Save" : "Add time"}
-      </Button>
+      <Input label="Day" name="day" type="date" defaultValue={entry?.day} />
+      <Input label="In" name="start" type="time" defaultValue={entry?.start} />
+      <Input label="Out" name="end" type="time" defaultValue={entry?.end} />
+      <Input label="Note" name="note" maxLength={300} defaultValue={entry?.note} />
+      <SubmitButton variant="ghost">{entry ? "Save" : "Add time"}</SubmitButton>
       <label className="flex items-center gap-2 text-xs text-muted-foreground sm:col-span-5">
         <input
           type="checkbox"
@@ -427,7 +434,7 @@ export function TimeEntryForm({
           <ErrorText>{formError}</ErrorText>
         </div>
       )}
-    </form>
+    </ActionForm>
   )
 }
 
@@ -453,7 +460,7 @@ export function TimeEntryRow({
   canEdit: boolean
 }) {
   const [editing, setEditing] = useState(false)
-  const { pending, submit, formError } = useAction()
+  const { pending, submit, formError } = useModuleAction<HrResult>()
   if (editing)
     return (
       <li className="py-3">
@@ -542,18 +549,35 @@ export function EmployeeForm({
   managers: Option[]
 }) {
   const router = useRouter()
-  const { pending, submit, errors, formError } = useAction()
-  const del = useAction()
+  const { pending, submit, errors, formError } = useModuleAction<HrResult>()
+  const del = useModuleAction<HrResult>()
   return (
-    <form
+    <ActionForm
+      pending={pending}
+      errors={errors}
       noValidate
       className="grid gap-6"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault()
         const f = new FormData(e.currentTarget)
         const v = Object.fromEntries(
           [...f.entries()].map(([k, x]) => [k, String(x)]),
         ) as EmployeeFormValues
+        if (
+          id &&
+          (v.status !== initial.status ||
+            v.userId !== initial.userId ||
+            v.payType !== initial.payType ||
+            v.payCurrency !== initial.payCurrency ||
+            v.payRate !== initial.payRate) &&
+          !(await confirmForm(e.currentTarget, {
+            title: `Update employment details for ${v.name}?`,
+            description: "Check employment status, linked account and pay before saving.",
+            confirmLabel: "Update employee",
+            tone: "danger",
+          }))
+        )
+          return
         submit(
           () =>
             saveEmployeeAction(id, {
@@ -569,40 +593,11 @@ export function EmployeeForm({
     >
       <section className="grid gap-4 sm:grid-cols-2">
         <h2 className="font-semibold sm:col-span-2">Work details</h2>
-        <Input
-          label="Name"
-          name="name"
-          defaultValue={initial.name}
-          maxLength={120}
-          error={errors.name}
-        />
-        <Input
-          label="Job title"
-          name="jobTitle"
-          defaultValue={initial.jobTitle}
-          maxLength={120}
-          error={errors.jobTitle}
-        />
-        <Input
-          label="Work email"
-          name="workEmail"
-          type="email"
-          defaultValue={initial.workEmail}
-          error={errors.workEmail}
-        />
-        <Input
-          label="Phone"
-          name="phone"
-          defaultValue={initial.phone}
-          maxLength={40}
-          error={errors.phone}
-        />
-        <Choice
-          label="Department"
-          name="departmentId"
-          defaultValue={initial.departmentId}
-          error={errors.departmentId}
-        >
+        <Input label="Name" name="name" defaultValue={initial.name} maxLength={120} />
+        <Input label="Job title" name="jobTitle" defaultValue={initial.jobTitle} maxLength={120} />
+        <Input label="Work email" name="workEmail" type="email" defaultValue={initial.workEmail} />
+        <Input label="Phone" name="phone" defaultValue={initial.phone} maxLength={40} />
+        <Choice label="Department" name="departmentId" defaultValue={initial.departmentId}>
           <option value="">None</option>
           {departments.map((d) => (
             <option key={d.id} value={d.id}>
@@ -610,12 +605,7 @@ export function EmployeeForm({
             </option>
           ))}
         </Choice>
-        <Choice
-          label="Reports to"
-          name="managerId"
-          defaultValue={initial.managerId}
-          error={errors.managerId}
-        >
+        <Choice label="Reports to" name="managerId" defaultValue={initial.managerId}>
           <option value="">Nobody</option>
           {managers.map((m) => (
             <option key={m.id} value={m.id}>
@@ -623,24 +613,14 @@ export function EmployeeForm({
             </option>
           ))}
         </Choice>
-        <Choice
-          label="Type"
-          name="employmentType"
-          defaultValue={initial.employmentType}
-          error={errors.employmentType}
-        >
+        <Choice label="Type" name="employmentType" defaultValue={initial.employmentType}>
           {EMPLOYMENT_TYPES.map((t) => (
             <option key={t} value={t}>
               {EMPLOYMENT_LABELS[t]}
             </option>
           ))}
         </Choice>
-        <Choice
-          label="App account"
-          name="userId"
-          defaultValue={initial.userId}
-          error={errors.userId}
-        >
+        <Choice label="App account" name="userId" defaultValue={initial.userId}>
           <option value="">Not linked</option>
           {members.map((m) => (
             <option
@@ -652,21 +632,10 @@ export function EmployeeForm({
             </option>
           ))}
         </Choice>
-        <Input
-          label="Start date"
-          name="startDate"
-          type="date"
-          defaultValue={initial.startDate}
-          error={errors.startDate}
-        />
+        <Input label="Start date" name="startDate" type="date" defaultValue={initial.startDate} />
         {id && (
           <>
-            <Choice
-              label="Status"
-              name="status"
-              defaultValue={initial.status}
-              error={errors.status}
-            >
+            <Choice label="Status" name="status" defaultValue={initial.status}>
               <option value="active">Active</option>
               <option value="left">Left</option>
             </Choice>
@@ -676,7 +645,6 @@ export function EmployeeForm({
               type="date"
               defaultValue={initial.endDate}
               hint="Set when they leave (defaults to today)"
-              error={errors.endDate}
             />
           </>
         )}
@@ -687,7 +655,7 @@ export function EmployeeForm({
           <h2 className="font-semibold">Private</h2>
           <p className="text-sm text-muted-foreground">Only people who manage HR can see these.</p>
         </div>
-        <Choice label="Pay" name="payType" defaultValue={initial.payType} error={errors.payType}>
+        <Choice label="Pay" name="payType" defaultValue={initial.payType}>
           <option value="">Not recorded</option>
           {PAY_TYPES.map((t) => (
             <option key={t} value={t}>
@@ -696,52 +664,32 @@ export function EmployeeForm({
           ))}
         </Choice>
         <div className="grid grid-cols-[1fr_6rem] gap-2">
-          <Input
-            label="Rate"
-            name="payRate"
-            inputMode="decimal"
-            defaultValue={initial.payRate}
-            error={errors.payRate}
-          />
-          <Choice
-            label="Currency"
-            name="payCurrency"
-            defaultValue={initial.payCurrency}
-            error={errors.payCurrency}
-          >
+          <Input label="Rate" name="payRate" inputMode="decimal" defaultValue={initial.payRate} />
+          <Choice label="Currency" name="payCurrency" defaultValue={initial.payCurrency}>
             <option value="">—</option>
             {CURRENCIES.map((c) => (
               <option key={c}>{c}</option>
             ))}
           </Choice>
         </div>
-        <Input
-          label="Birthday"
-          name="birthDate"
-          type="date"
-          defaultValue={initial.birthDate}
-          error={errors.birthDate}
-        />
+        <Input label="Birthday" name="birthDate" type="date" defaultValue={initial.birthDate} />
         <Input
           label="Home address"
           name="homeAddress"
           defaultValue={initial.homeAddress}
           maxLength={500}
-          error={errors.homeAddress}
         />
         <Input
           label="Emergency contact"
           name="emergencyContactName"
           defaultValue={initial.emergencyContactName}
           maxLength={120}
-          error={errors.emergencyContactName}
         />
         <Input
           label="Emergency phone"
           name="emergencyContactPhone"
           defaultValue={initial.emergencyContactPhone}
           maxLength={40}
-          error={errors.emergencyContactPhone}
         />
         <Input
           label="Notes"
@@ -749,21 +697,26 @@ export function EmployeeForm({
           defaultValue={initial.privateNotes}
           maxLength={2000}
           className="sm:col-span-2"
-          error={errors.privateNotes}
         />
       </section>
 
       <ErrorText>{formError}</ErrorText>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Button disabled={pending}>
-          {pending ? "Saving…" : id ? "Save changes" : "Add employee"}
-        </Button>
+        <FormActions>
+          <SubmitButton disabled={pending || del.pending}>
+            {id ? "Save changes" : "Add employee"}
+          </SubmitButton>
+          <EditorCancel
+            disabled={pending || del.pending}
+            href={id ? `/hr/employees/${id}` : "/hr"}
+          />
+        </FormActions>
         {id && (
           <span className="grid gap-1 text-right">
             <Button
               type="button"
               variant="danger"
-              disabled={del.pending}
+              disabled={pending || del.pending}
               onClick={async () => {
                 if (
                   await confirm({
@@ -785,7 +738,7 @@ export function EmployeeForm({
           </span>
         )}
       </div>
-    </form>
+    </ActionForm>
   )
 }
 
@@ -807,14 +760,24 @@ export function HrSettingsForm({
     weeklyHours: number
   }
 }) {
-  const { pending, submit, errors, formError, ok } = useAction()
+  const { pending, submit, errors, formError, ok } = useModuleAction<HrResult>()
   return (
-    <form
+    <ActionForm
+      pending={pending}
+      errors={errors}
       noValidate
       className="grid gap-4"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault()
         const f = new FormData(e.currentTarget)
+        if (
+          !(await confirmForm(e.currentTarget, {
+            title: "Update HR settings?",
+            description: "These settings apply to the organization.",
+            confirmLabel: "Save settings",
+          }))
+        )
+          return
         submit(() =>
           saveHrSettingsAction({
             timeZone: str(f, "timeZone"),
@@ -843,17 +806,11 @@ export function HrSettingsForm({
         <ErrorText>{errors.workDays}</ErrorText>
       </fieldset>
       <div className="grid gap-4 sm:grid-cols-3">
-        <Input
-          label="Time zone"
-          name="timeZone"
-          defaultValue={initial.timeZone}
-          error={errors.timeZone}
-        />
+        <Input label="Time zone" name="timeZone" defaultValue={initial.timeZone} />
         <Choice
           label="Leave year starts"
           name="leaveYearStartMonth"
           defaultValue={String(initial.leaveYearStartMonth)}
-          error={errors.leaveYearStartMonth}
         >
           {MONTHS.map((m, i) => (
             <option key={m} value={i + 1}>
@@ -867,15 +824,14 @@ export function HrSettingsForm({
           inputMode="numeric"
           defaultValue={String(initial.weeklyHours)}
           hint="Time over this is overtime"
-          error={errors.weeklyHours}
         />
       </div>
       <ErrorText>{formError}</ErrorText>
-      <div className="flex items-center gap-3">
-        <Button disabled={pending}>{pending ? "Saving…" : "Save settings"}</Button>
+      <FormActions>
+        <SubmitButton>Save settings</SubmitButton>
         {ok && <span className="text-sm text-success">Saved</span>}
-      </div>
-    </form>
+      </FormActions>
+    </ActionForm>
   )
 }
 
@@ -887,11 +843,13 @@ export function DepartmentEditor({
   /** Active staff, for choosing a department head. */
   people: Option[]
 }) {
-  const { pending, submit, errors, formError } = useAction()
-  const del = useAction()
+  const { pending, submit, errors, formError } = useModuleAction<HrResult>()
+  const del = useModuleAction<HrResult>()
   return (
     <div className="grid gap-3">
-      <form
+      <ActionForm
+        pending={pending}
+        errors={errors}
         noValidate
         className="flex flex-wrap items-end gap-2"
         onSubmit={(e) => {
@@ -903,17 +861,9 @@ export function DepartmentEditor({
           )
         }}
       >
-        <Input
-          label="New department"
-          name="name"
-          maxLength={80}
-          className="min-w-0 flex-1"
-          error={errors.name}
-        />
-        <Button variant="ghost" disabled={pending}>
-          Add
-        </Button>
-      </form>
+        <Input label="New department" name="name" maxLength={80} className="min-w-0 flex-1" />
+        <SubmitButton variant="ghost">Add</SubmitButton>
+      </ActionForm>
       <ErrorText>{formError ?? del.formError}</ErrorText>
       <ul className="divide-y text-sm">
         {departments.map((d) => (
@@ -928,13 +878,21 @@ export function DepartmentEditor({
               aria-label={`Head of ${d.name}`}
               title="Approves this department's requests when a rule asks for the department head"
               className="mr-2 h-8 max-w-44"
-              defaultValue={d.headEmployeeId ?? ""}
+              value={d.headEmployeeId ?? ""}
               disabled={del.pending}
-              onChange={(e) =>
-                del.submit(() =>
-                  saveDepartmentAction(d.id, { name: d.name, headEmployeeId: e.target.value }),
+              onChange={async (e) => {
+                const headEmployeeId = e.target.value
+                if (
+                  await confirm({
+                    title: `Change the head of ${d.name}?`,
+                    description: headEmployeeId
+                      ? `${people.find((p) => p.id === headEmployeeId)?.name} will be the department head for approvals.`
+                      : "This department will have no head for approvals.",
+                    confirmLabel: "Change head",
+                  })
                 )
-              }
+                  del.submit(() => saveDepartmentAction(d.id, { name: d.name, headEmployeeId }))
+              }}
             >
               <option value="">No head</option>
               {people.map((p) => (
@@ -943,14 +901,19 @@ export function DepartmentEditor({
                 </option>
               ))}
             </Select>
-            <Button
+            <ConfirmButton
+              confirmation={{
+                title: `Delete department “${d.name}”?`,
+                confirmLabel: "Delete department",
+                tone: "danger",
+              }}
               variant="quiet"
               size="sm"
               disabled={del.pending}
-              onClick={() => del.submit(() => deleteDepartmentAction(d.id))}
+              onConfirm={() => del.submit(() => deleteDepartmentAction(d.id))}
             >
               Delete
-            </Button>
+            </ConfirmButton>
           </li>
         ))}
       </ul>
@@ -969,11 +932,13 @@ export function LeaveTypeEditor({
     status: string
   }[]
 }) {
-  const { pending, submit, errors, formError } = useAction()
-  const toggle = useAction()
+  const { pending, submit, errors, formError } = useModuleAction<HrResult>()
+  const toggle = useModuleAction<HrResult>()
   return (
     <div className="grid gap-3">
-      <form
+      <ActionForm
+        pending={pending}
+        errors={errors}
         noValidate
         className="grid gap-3 sm:grid-cols-[1fr_8rem_auto_auto] sm:items-end"
         onSubmit={(e) => {
@@ -991,27 +956,18 @@ export function LeaveTypeEditor({
           )
         }}
       >
-        <Input
-          label="Kind of leave"
-          name="name"
-          maxLength={60}
-          placeholder="Vacation"
-          error={errors.name}
-        />
+        <Input label="Kind of leave" name="name" maxLength={60} placeholder="Vacation" />
         <Input
           label="Days a year"
           name="allowance"
           inputMode="decimal"
           placeholder="Blank = no limit"
-          error={errors.allowance}
         />
         <label className="flex h-9 items-center gap-2 text-sm">
           <input type="checkbox" name="paid" defaultChecked className="size-4" /> Paid
         </label>
-        <Button variant="ghost" disabled={pending}>
-          Add
-        </Button>
-      </form>
+        <SubmitButton variant="ghost">Add</SubmitButton>
+      </ActionForm>
       <ErrorText>{formError ?? toggle.formError}</ErrorText>
       <ul className="divide-y text-sm">
         {types.map((t) => (
@@ -1026,16 +982,21 @@ export function LeaveTypeEditor({
                 · {t.paid ? "paid" : "unpaid"}
               </span>
             </span>
-            <Button
+            <ConfirmButton
+              confirmation={{
+                title: `${t.status === "active" ? "Archive" : "Restore"} ${t.name}?`,
+                confirmLabel: t.status === "active" ? "Archive" : "Restore",
+                tone: t.status === "active" ? "danger" : "default",
+              }}
               variant="quiet"
               size="sm"
               disabled={toggle.pending}
-              onClick={() =>
+              onConfirm={() =>
                 toggle.submit(() => setLeaveTypeStatusAction(t.id, t.status === "active"))
               }
             >
               {t.status === "active" ? "Archive" : "Restore"}
-            </Button>
+            </ConfirmButton>
           </li>
         ))}
       </ul>
@@ -1048,12 +1009,14 @@ export function HolidayEditor({
 }: {
   holidays: { id: string; day: string; name: string }[]
 }) {
-  const { pending, submit, errors, formError } = useAction()
-  const del = useAction()
+  const { pending, submit, errors, formError } = useModuleAction<HrResult>()
+  const del = useModuleAction<HrResult>()
   const fmt = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" })
   return (
     <div className="grid gap-3">
-      <form
+      <ActionForm
+        pending={pending}
+        errors={errors}
         noValidate
         className="grid gap-3 sm:grid-cols-[10rem_1fr_auto] sm:items-end"
         onSubmit={(e) => {
@@ -1066,12 +1029,10 @@ export function HolidayEditor({
           )
         }}
       >
-        <Input label="Date" name="day" type="date" error={errors.day} />
-        <Input label="Holiday" name="name" maxLength={80} error={errors.name} />
-        <Button variant="ghost" disabled={pending}>
-          Add
-        </Button>
-      </form>
+        <Input label="Date" name="day" type="date" />
+        <Input label="Holiday" name="name" maxLength={80} />
+        <SubmitButton variant="ghost">Add</SubmitButton>
+      </ActionForm>
       <ErrorText>{formError}</ErrorText>
       <ul className="divide-y text-sm">
         {holidays.map((h) => (
@@ -1080,17 +1041,26 @@ export function HolidayEditor({
               <span className="tabular-nums">{fmt.format(new Date(`${h.day}T00:00:00Z`))}</span> ·{" "}
               {h.name}
             </span>
-            <Button
+            <ConfirmButton
+              confirmation={{
+                title: `Delete ${h.name} from the holiday calendar?`,
+                confirmLabel: "Delete holiday",
+                tone: "danger",
+              }}
               variant="quiet"
               size="sm"
               disabled={del.pending}
-              onClick={() => del.submit(() => deleteHolidayAction(h.id))}
+              onConfirm={() => del.submit(() => deleteHolidayAction(h.id))}
             >
               Remove
-            </Button>
+            </ConfirmButton>
           </li>
         ))}
-        {holidays.length === 0 && <li className="py-2 text-muted-foreground">No holidays yet.</li>}
+        {holidays.length === 0 && (
+          <li>
+            <EmptyState compact className="px-0 py-2" title="No holidays yet." />
+          </li>
+        )}
       </ul>
     </div>
   )

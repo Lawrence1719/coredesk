@@ -1,10 +1,18 @@
 /**
  * Inventory constants, quantity helpers and validation. Safe to import in the browser.
  */
-import { CURRENCIES, formatMoney, parseMoney } from "@templates/crm/definitions"
+import { catalogInputSchema } from "@templates/catalog/definitions"
+import {
+  CURRENCIES,
+  formatMoney,
+  formatStockQuantity as formatQuantity,
+  lineAmount,
+  parseMoney,
+  parseStockQuantity as parseQuantity,
+} from "@templates/core"
 import { z } from "zod"
 
-export { CURRENCIES, formatMoney }
+export { CURRENCIES, formatMoney, formatQuantity, parseQuantity }
 
 export const MOVEMENT_KINDS = ["receive", "issue", "transfer_out", "transfer_in", "count"] as const
 export type MovementKind = (typeof MOVEMENT_KINDS)[number]
@@ -36,23 +44,8 @@ export const REASON_LABELS: Record<IssueReason, string> = {
   other: "Other",
 }
 
-// ---------- Quantities (thousandths) ----------
-
-/** "2.5" → 2500. Up to 3 decimals. */
-export function parseQuantity(input: string, opts: { allowZero?: boolean } = {}): number | null {
-  const m = /^(\d{1,9})(?:\.(\d{1,3}))?$/.exec(input.replace(/[\s,]/g, ""))
-  if (!m) return null
-  const milli = Number(m[1]) * 1000 + Number((m[2] ?? "").padEnd(3, "0"))
-  if (milli === 0 && !opts.allowZero) return null
-  return milli
-}
-
-export const formatQuantity = (milli: number, unit?: string) =>
-  `${(milli / 1000).toLocaleString("en", { maximumFractionDigits: 3 })}${unit ? ` ${unit}` : ""}`
-
 /** Value of a quantity at a unit cost, rounded to the cent. */
-export const stockValue = (milli: number, unitCents: number) =>
-  Number((BigInt(milli) * BigInt(unitCents) * 2n + 1000n) / 2000n)
+export const stockValue = lineAmount
 
 export type StockStatus = "out" | "low" | "ok"
 export function stockStatus(onHandMilli: number, reorderPointMilli: number): StockStatus {
@@ -116,21 +109,8 @@ const money = (fallback = "0") =>
 
 const id = (message: string) => z.uuid(message)
 
-export const productInputSchema = z.object({
-  sku: required(40, "Give it a SKU").pipe(
-    z.string().regex(/^[A-Za-z0-9._/-]+$/, "Letters, numbers, . _ / and - only"),
-  ),
-  name: required(120, "Give it a name"),
-  description: text(2000),
-  category: text(60),
-  barcode: text(64).refine(
-    (v) => v === null || /^[A-Za-z0-9-]+$/.test(v),
-    "Letters and numbers only",
-  ),
-  unit: required(12, "Enter a unit like pcs or kg"),
-  currency: z.enum(CURRENCIES, "Choose a currency"),
+export const productInputSchema = catalogInputSchema.extend({
   cost: money(),
-  price: money(),
   reorderPoint: qty("Enter a quantity like 10", { allowZero: true, fallback: "0" }),
   reorderQty: qty("Enter a quantity like 50", { allowZero: true, fallback: "0" }),
   /** Left out: unchanged. */
@@ -195,6 +175,8 @@ export const transferInputSchema = z
 export type TransferInput = z.input<typeof transferInputSchema>
 
 export const countInputSchema = z.object({
+  // A physical count replaces a balance. Interactive callers send the snapshot they counted against.
+  expectedVersion: z.int().nonnegative().optional(),
   locationId: id("Choose a location"),
   counted: qty("Enter the quantity you counted (0 or more)", { allowZero: true }),
   note,
@@ -202,6 +184,7 @@ export const countInputSchema = z.object({
 export type CountInput = z.input<typeof countInputSchema>
 
 export const productFilterSchema = z.object({
+  sort: z.string().max(40).optional().catch(undefined),
   q: z
     .string()
     .trim()
@@ -219,6 +202,8 @@ export type ProductFilter = z.input<typeof productFilterSchema>
 const isDay = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s))
 
 export const movementFilterSchema = z.object({
+  q: z.string().trim().max(100).optional().catch(undefined),
+  sort: z.string().max(40).optional().catch(undefined),
   product: z.uuid().optional().catch(undefined),
   location: z.uuid().optional().catch(undefined),
   kind: z.enum(MOVEMENT_KINDS).optional().catch(undefined),

@@ -11,12 +11,12 @@
   },
   "dependencies": {
     "@templates/db": "workspace:*",
-    "drizzle-orm": "0.45.4",
-    "server-only": "^0.0.1"
+    "drizzle-orm": "catalog:",
+    "server-only": "catalog:"
   },
   "devDependencies": {
     "@templates/config": "workspace:*",
-    "@types/node": "^24",
-    "typescript": "^5"
+    "@types/node": "catalog:",
+    "typescript": "catalog:"
   }
 }

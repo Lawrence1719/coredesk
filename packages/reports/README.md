@@ -50,21 +50,20 @@ A ranked list is a `Breakdown`: `{ id, label, compute(orgId, range) => [{ label,
 
 ## Show it
 
-Add metrics to `apps/starter/src/config/dashboard.ts`:
+The starter's [metric registry](../../apps/starter/src/config/dashboard.ts) maps each count to a module page. Inside its registry function, use the page key and, where needed, pass a row restriction:
 
 ```ts
-export const dashboard = {
-  tiles: [membersMetric, newCustomersMetric, revenueMetric, activityMetric],
-  trend: "revenue",
-  breakdowns: [topCustomers, activityByAction],
-}
+add("customers", "New customers", customer)
+add("expenses", "My expenses", expense, eq(expense.submittedBy, ctx.user.id))
 ```
+
+The optional `filter` on `countMetric` is ANDed with the organization check for **both** periods. Use a site predicate on the actual register or location column for retail metrics. A visible module alone does not grant access to every row. The [server loader](../../apps/starter/src/lib/dashboard.ts) selects metrics for the page and CSV; do not add a client-only permission filter.
 
 Widgets (`@templates/reports/widgets`): `StatTile`, `TrendChart`, `BarList`, `ActivityFeed`, `RangePicker`.
 
 ## Access
 
-Activity data comes from the audit log, so the activity tile, breakdowns and feed only render for roles with `audit: ["read"]`. Gate your own metrics the same way with `can()`.
+The starter only shows audit breakdowns and activity to audit readers without site restrictions when the full suite is enabled. Team and invitation counts require member update and invitation creation rights respectively and are hidden from site profiles. No available metrics means no export (HTTP 403).
 
 ## Rules the charts follow
 

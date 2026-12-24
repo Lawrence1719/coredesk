@@ -1,4 +1,5 @@
 import { can, requirePermission } from "@templates/auth/guards"
+import { moduleEnabled } from "@templates/features"
 import {
   formatMoney,
   listOrders,
@@ -7,15 +8,15 @@ import {
   STATUS_LABELS,
   today,
 } from "@templates/orders"
-import { Card, PageHeader } from "@templates/ui/card"
+import { PageHeader } from "@templates/ui/card"
 import { cn } from "@templates/ui/cn"
 import { Plus } from "lucide-react"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { redirect } from "next/navigation"
-
 import { formatDay } from "@/components/invoice-document"
 import { OrderBadge } from "@/components/order-badge"
+import { RecordTable } from "@/components/record-table"
 
 export const metadata: Metadata = { title: "Orders" }
 
@@ -31,12 +32,14 @@ export default async function OrdersPage({ searchParams }: PageProps<"/orders">)
     ]),
   )
   const t = today()
+  const canReadInvoice =
+    (await moduleEnabled(orgId, "invoicing")) && (await can({ invoice: ["read"] }))
+  if (!canReadInvoice && raw.sort?.replace(/^-/, "") === "invoice") delete raw.sort
   const [{ rows, total, page, pageSize, filter }, summary, canWrite] = await Promise.all([
     listOrders({ orgId }, raw, t),
     orderSummary({ orgId }, t),
     can({ order: ["write"] }),
   ])
-  const pages = Math.max(1, Math.ceil(total / pageSize))
   const qs = (patch: Record<string, string | number | undefined>) => {
     const p = new URLSearchParams()
     for (const [k, v] of Object.entries({ ...filter, ...patch }))
@@ -112,118 +115,77 @@ export default async function OrdersPage({ searchParams }: PageProps<"/orders">)
             </Link>
           ))}
         </nav>
-        <form action="/orders" className="flex min-w-0 flex-1 justify-end sm:flex-none">
-          {filter.status && <input type="hidden" name="status" value={filter.status} />}
-          <input
-            type="search"
-            name="q"
-            defaultValue={filter.q ?? ""}
-            aria-label="Search by number or customer"
-            placeholder="Number or customer…"
-            className="h-9 w-full rounded-md border bg-transparent px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-56"
-          />
-        </form>
       </div>
 
-      <Card className="overflow-hidden p-0">
-        {rows.length === 0 ? (
-          <p className="p-10 text-center text-sm text-muted-foreground">
-            {filter.status || filter.q || filter.due || filter.customer
-              ? "No orders match."
-              : "No orders yet."}
-          </p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="border-b bg-muted text-left text-xs text-muted-foreground">
-                <tr>
-                  <th className="px-4 py-2.5 font-medium">Order</th>
-                  <th className="px-4 py-2.5 font-medium">Customer</th>
-                  <th className="hidden px-4 py-2.5 font-medium md:table-cell">Ordered</th>
-                  <th className="hidden px-4 py-2.5 font-medium sm:table-cell">Wanted by</th>
-                  <th className="px-4 py-2.5 text-right font-medium">Total</th>
-                  <th className="px-4 py-2.5 font-medium">Status</th>
-                  <th className="hidden px-4 py-2.5 font-medium lg:table-cell">Invoice</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {rows.map((o) => {
-                  const due = o.status === "confirmed" && !!o.requestedOn && o.requestedOn <= t
-                  return (
-                    <tr key={o.id} className="hover:bg-muted/50">
-                      <td className="px-4 py-3">
-                        <Link
-                          href={`/orders/${o.id}`}
-                          className="font-mono font-medium hover:underline"
-                        >
-                          {o.number}
-                        </Link>
-                      </td>
-                      <td className="px-4 py-3">{o.customerName}</td>
-                      <td className="hidden whitespace-nowrap px-4 py-3 text-muted-foreground md:table-cell">
-                        {formatDay(o.orderDate)}
-                      </td>
-                      <td
-                        className={cn(
-                          "hidden whitespace-nowrap px-4 py-3 text-muted-foreground sm:table-cell",
-                          due && "text-danger",
-                        )}
-                      >
-                        {o.requestedOn ? formatDay(o.requestedOn) : "—"}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
-                        {formatMoney(o.totalCents, o.currency)}
-                      </td>
-                      <td className="px-4 py-3">
-                        <OrderBadge status={o.status} due={due} />
-                      </td>
-                      <td className="hidden px-4 py-3 lg:table-cell">
-                        {o.invoiceId ? (
-                          <Link
-                            href={`/invoices/${o.invoiceId}`}
-                            className="text-xs hover:underline"
-                          >
-                            {o.invoiceNumber ?? "Draft"}
-                            {o.invoicePaid && <span className="ml-1 text-success">· paid</span>}
-                          </Link>
-                        ) : (
-                          <span className="text-xs text-muted-foreground">—</span>
-                        )}
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Card>
-
-      {total > pageSize && (
-        <nav className="flex items-center justify-between text-sm" aria-label="Pagination">
-          <span className="text-muted-foreground">
-            {total} orders · page {page} of {pages}
-          </span>
-          <div className="flex gap-2">
-            {page > 1 && (
-              <Link
-                className="rounded-md border px-3 py-1.5 hover:bg-accent"
-                href={qs({ page: page - 1 })}
-              >
-                Previous
-              </Link>
-            )}
-            {page < pages && (
-              <Link
-                className="rounded-md border px-3 py-1.5 hover:bg-accent"
-                href={qs({ page: page + 1 })}
-              >
-                Next
-              </Link>
-            )}
-          </div>
-        </nav>
-      )}
+      <RecordTable
+        extraFilters={["customer", "status", "due"]}
+        scope={orgId}
+        label="Orders"
+        page={page}
+        pageSize={pageSize}
+        total={total}
+        search="Number or customer…"
+        empty="No orders in this view."
+        columns={[
+          { key: "number", label: "Order", sortable: true },
+          { key: "customer", label: "Customer", sortable: true },
+          { key: "ordered", label: "Ordered", sortable: true, secondary: true },
+          { key: "wanted", label: "Wanted by", sortable: true, secondary: true },
+          { key: "total", label: "Total", sortable: true, numeric: true, secondary: true },
+          { key: "status", label: "Status", sortable: true },
+          ...(canReadInvoice
+            ? [{ key: "invoice", label: "Invoice", sortable: true, secondary: true }]
+            : []),
+        ]}
+        rows={rows.map((o) => {
+          const due = o.status === "confirmed" && !!o.requestedOn && o.requestedOn <= t
+          return {
+            id: o.id,
+            label: o.number,
+            links: [{ label: "Open record", href: `/orders/${o.id}` }],
+            cells: {
+              number: (
+                <>
+                  <Link href={`/orders/${o.id}`} className="font-mono font-medium hover:underline">
+                    {o.number}
+                  </Link>
+                </>
+              ),
+              customer: o.customerName,
+              ordered: (
+                <div className="whitespace-nowrap text-muted-foreground">
+                  {formatDay(o.orderDate)}
+                </div>
+              ),
+              wanted: (
+                <div
+                  className={cn("whitespace-nowrap text-muted-foreground", due && "text-danger")}
+                >
+                  {o.requestedOn ? formatDay(o.requestedOn) : "—"}
+                </div>
+              ),
+              total: (
+                <div className="whitespace-nowrap text-right tabular-nums">
+                  {formatMoney(o.totalCents, o.currency)}
+                </div>
+              ),
+              status: <OrderBadge status={o.status} due={due} />,
+              invoice: canReadInvoice ? (
+                <>
+                  {o.invoiceId ? (
+                    <Link href={`/invoices/${o.invoiceId}`} className="text-xs hover:underline">
+                      {o.invoiceNumber ?? "Draft"}
+                      {o.invoicePaid && <span className="ml-1 text-success">· paid</span>}
+                    </Link>
+                  ) : (
+                    <span className="text-xs text-muted-foreground">—</span>
+                  )}
+                </>
+              ) : null,
+            },
+          }
+        })}
+      />
     </div>
   )
 }

@@ -10,14 +10,18 @@ import {
 } from "@templates/inventory"
 import { Card } from "@templates/ui/card"
 import { cn } from "@templates/ui/cn"
+import { EmptyState } from "@templates/ui/states"
 import { Pencil } from "lucide-react"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound, redirect } from "next/navigation"
-
+import { BusinessStatus } from "@/components/business-status"
+import { CustomDetails } from "@/components/custom-fields"
 import { ProductStatusActions, StockActions } from "@/components/inventory"
 import { StockBadge } from "@/components/inventory-shared"
+import { RecordDetail } from "@/components/record-detail"
 import { timeAgo } from "@/components/time-ago"
+import { recordFields } from "@/lib/custom-record"
 
 export const metadata: Metadata = { title: "Product" }
 
@@ -48,11 +52,7 @@ export default async function ProductPage({ params }: PageProps<"/inventory/[id]
           <h1 className="flex flex-wrap items-center gap-3 text-2xl font-semibold tracking-tight">
             {p.name}
             <StockBadge onHand={onHandMilli} reorderPoint={p.reorderPointMilli} />
-            {archived && (
-              <span className="rounded-full border px-2 py-0.5 text-xs font-normal text-muted-foreground">
-                Archived
-              </span>
-            )}
+            {archived && <BusinessStatus status="archived">Archived</BusinessStatus>}
           </h1>
           <p className="font-mono text-sm text-muted-foreground">
             {p.sku}
@@ -78,47 +78,13 @@ export default async function ProductPage({ params }: PageProps<"/inventory/[id]
         )}
       </div>
 
-      <dl className="grid gap-3 sm:grid-cols-4">
-        {[
-          ["On hand", formatQuantity(onHandMilli, p.unit)],
-          ["Value at cost", formatMoney(stockValue(onHandMilli, p.costCents), p.currency)],
-          [
-            "Cost / price",
-            `${formatMoney(p.costCents, p.currency)} / ${formatMoney(p.priceCents, p.currency)}`,
-          ],
-          [
-            "Reorder at",
-            p.reorderPointMilli ? formatQuantity(p.reorderPointMilli, p.unit) : "No alert",
-          ],
-        ].map(([label, value]) => (
-          <div key={label} className="rounded-xl border px-4 py-3">
-            <dt className="text-xs text-muted-foreground">{label}</dt>
-            <dd className="mt-1 truncate text-lg font-semibold tabular-nums">{value}</dd>
-          </div>
-        ))}
-      </dl>
-
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
-        <div className="grid gap-4">
-          {canMove && (
-            <Card className="p-5">
-              <StockActions
-                productId={p.id}
-                unit={p.unit}
-                canCount={canCount}
-                archived={archived}
-                locations={levels.map((l) => ({
-                  id: l.locationId,
-                  name: l.locationName,
-                  quantityMilli: l.quantityMilli,
-                  active: l.locationStatus === "active",
-                }))}
-              />
-            </Card>
-          )}
+      <RecordDetail
+        type="product"
+        id={id}
+        activity={
           <Card className="p-0">
             <div className="flex items-center justify-between border-b px-5 py-3">
-              <h2 className="text-sm font-semibold">History</h2>
+              <h2 className="text-sm font-semibold">Stock movements</h2>
               <Link
                 href={`/inventory/movements?product=${p.id}`}
                 className="text-xs text-muted-foreground hover:text-foreground"
@@ -127,9 +93,7 @@ export default async function ProductPage({ params }: PageProps<"/inventory/[id]
               </Link>
             </div>
             {movements.length === 0 ? (
-              <p className="p-8 text-center text-sm text-muted-foreground">
-                No stock movements yet.
-              </p>
+              <EmptyState title="No stock movements yet." />
             ) : (
               <ol className="divide-y">
                 {movements.map((m) => (
@@ -174,31 +138,80 @@ export default async function ProductPage({ params }: PageProps<"/inventory/[id]
               </ol>
             )}
           </Card>
-        </div>
+        }
+      >
+        <dl className="grid gap-3 sm:grid-cols-4">
+          {[
+            ["On hand", formatQuantity(onHandMilli, p.unit)],
+            ["Value at cost", formatMoney(stockValue(onHandMilli, p.costCents), p.currency)],
+            [
+              "Cost / price",
+              `${formatMoney(p.costCents, p.currency)} / ${formatMoney(p.priceCents, p.currency)}`,
+            ],
+            [
+              "Reorder at",
+              p.reorderPointMilli ? formatQuantity(p.reorderPointMilli, p.unit) : "No alert",
+            ],
+          ].map(([label, value]) => (
+            <div key={label} className="rounded-xl border px-4 py-3">
+              <dt className="text-xs text-muted-foreground">{label}</dt>
+              <dd className="mt-1 truncate text-lg font-semibold tabular-nums">{value}</dd>
+            </div>
+          ))}
+        </dl>
+        <CustomDetails data={await recordFields(ctx.orgId, "product", id)} />
+        <div
+          className={cn(
+            "grid items-start gap-6",
+            (canMove || canCount) && "lg:grid-cols-[minmax(0,1fr)_22rem]",
+          )}
+        >
+          <div className="grid gap-4 empty:hidden">
+            {(canMove || canCount) && (
+              <Card className="p-5">
+                <StockActions
+                  productId={p.id}
+                  unit={p.unit}
+                  canCount={canCount}
+                  archived={archived}
+                  locations={levels.map((l) => ({
+                    id: l.locationId,
+                    name: l.locationName,
+                    movable: canMove && l.movable,
+                    countable: canCount && l.countable,
+                    quantityMilli: l.quantityMilli,
+                    movementVersion: l.movementVersion,
+                    active: l.locationStatus === "active",
+                  }))}
+                />
+              </Card>
+            )}
+          </div>
 
-        <Card className="grid gap-3 p-5">
-          <h2 className="text-sm font-semibold">By location</h2>
-          {levels.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No locations yet.</p>
-          ) : (
-            <ul className="grid gap-2 text-sm">
-              {levels.map((l) => (
-                <li key={l.locationId} className="flex justify-between gap-3">
-                  <span className={cn(l.locationStatus !== "active" && "text-muted-foreground")}>
-                    {l.locationName}
-                  </span>
-                  <span className="tabular-nums">{formatQuantity(l.quantityMilli, p.unit)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-          {p.description && (
-            <p className="border-t pt-3 text-sm whitespace-pre-line text-muted-foreground">
-              {p.description}
-            </p>
-          )}
-        </Card>
-      </div>
+          <Card className="grid gap-3 p-5">
+            <h2 className="text-sm font-semibold">By location</h2>
+            {levels.length === 0 ? (
+              <EmptyState compact className="p-0" title="No locations yet." />
+            ) : (
+              <ul className="grid gap-2 text-sm">
+                {levels.map((l) => (
+                  <li key={l.locationId} className="flex justify-between gap-3">
+                    <span className={cn(l.locationStatus !== "active" && "text-muted-foreground")}>
+                      {l.locationName}
+                    </span>
+                    <span className="tabular-nums">{formatQuantity(l.quantityMilli, p.unit)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {p.description && (
+              <p className="border-t pt-3 text-sm whitespace-pre-line text-muted-foreground">
+                {p.description}
+              </p>
+            )}
+          </Card>
+        </div>
+      </RecordDetail>
     </div>
   )
 }

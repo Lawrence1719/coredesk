@@ -13,9 +13,9 @@
   "dependencies": {
     "@templates/auth": "workspace:*",
     "@templates/ui": "workspace:*",
-    "cmdk": "1.1.1",
-    "lucide-react": "1.71.0",
-    "next-themes": "0.4.6"
+    "cmdk": "catalog:",
+    "lucide-react": "catalog:",
+    "next-themes": "catalog:"
   },
   "peerDependencies": {
     "next": "^16",
@@ -23,9 +23,9 @@
   },
   "devDependencies": {
     "@templates/config": "workspace:*",
-    "@types/node": "^24",
-    "@types/react": "^19",
-    "next": "16.4.6",
-    "typescript": "^5"
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "next": "catalog:",
+    "typescript": "catalog:"
   }
 }

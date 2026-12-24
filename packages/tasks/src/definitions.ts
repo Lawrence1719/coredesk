@@ -1,7 +1,10 @@
 /**
  * Task constants, validation and date helpers. Safe to import in the browser.
  */
+import { addDays, addMonths, isDay, today } from "@templates/core"
 import { z } from "zod"
+
+export { addDays, addMonths, isDay, today }
 
 export const TASK_STATUSES = ["todo", "in_progress", "done"] as const
 export const TASK_PRIORITIES = ["low", "normal", "high", "urgent"] as const
@@ -34,37 +37,6 @@ export const PRIORITY_RANK: Record<TaskPriority, number> = { urgent: 3, high: 2,
 export const MAX_CHECKLIST_ITEMS = 50
 
 // ---------- Dates (YYYY-MM-DD strings, no timezone surprises) ----------
-
-const DAY_RE = /^(\d{4})-(\d{2})-(\d{2})$/
-
-export function isDay(s: string) {
-  const m = DAY_RE.exec(s)
-  if (!m) return false
-  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])))
-  return d.toISOString().slice(0, 10) === s
-}
-
-/** Today in the viewer's (or a given) timezone, as YYYY-MM-DD. */
-export function today(timeZone?: string, now = new Date()) {
-  return new Intl.DateTimeFormat("en-CA", { timeZone, dateStyle: "short" }).format(now)
-}
-
-export function addDays(day: string, n: number) {
-  const d = new Date(`${day}T00:00:00Z`)
-  d.setUTCDate(d.getUTCDate() + n)
-  return d.toISOString().slice(0, 10)
-}
-
-/** Adds months, keeping the day where possible: Jan 31 + 1 month = Feb 28 (or 29). */
-export function addMonths(day: string, n: number) {
-  const [y, m, d] = day.split("-").map(Number) as [number, number, number]
-  const target = new Date(Date.UTC(y, m - 1 + n, 1))
-  const lastDay = new Date(
-    Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0),
-  ).getUTCDate()
-  target.setUTCDate(Math.min(d, lastDay))
-  return target.toISOString().slice(0, 10)
-}
 
 /** The due date of the next occurrence of a recurring task. */
 export function nextDue(

@@ -1,4 +1,4 @@
-import { CURRENCIES, formatMoney, parseMoney } from "@templates/crm/definitions"
+import { CURRENCIES, formatMoney, parseMoney } from "@templates/core"
 import { z } from "zod"
 
 export { CURRENCIES, formatMoney }
@@ -10,6 +10,8 @@ export const APPROVAL_DOC_TYPES = [
   "supplier_bill",
   "expense",
   "discount",
+  "pos_refund",
+  "stock_variance",
 ] as const
 export type ApprovalDocType = (typeof APPROVAL_DOC_TYPES)[number]
 
@@ -19,6 +21,8 @@ export const DOC_TYPE_LABELS: Record<ApprovalDocType, string> = {
   supplier_bill: "Supplier bills",
   expense: "Expenses",
   discount: "Discounts",
+  pos_refund: "POS refunds",
+  stock_variance: "Stock count variances",
 }
 
 export const APPROVER_TYPES = ["role", "user", "manager", "department_head"] as const
@@ -31,7 +35,7 @@ export const APPROVER_LABELS: Record<ApproverType, string> = {
   department_head: "The department head",
 }
 
-export const APPROVAL_ROLES = ["owner", "admin"] as const
+export const APPROVAL_ROLES = ["owner", "admin", "assigned"] as const
 
 export const APPROVAL_STATUSES = ["pending", "approved", "rejected", "cancelled"] as const
 export type ApprovalStatus = (typeof APPROVAL_STATUSES)[number]
@@ -109,6 +113,7 @@ export type ApprovalSubject = {
   amountCents: number
   currency: string
   departmentId?: string | null
+  retailPayload?: Record<string, unknown>
   category?: string | null
 }
 

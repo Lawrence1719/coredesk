@@ -11,19 +11,20 @@ import {
   STATE_LABELS,
   today,
 } from "@templates/invoicing"
-import { Card, PageHeader } from "@templates/ui/card"
+import { PageHeader } from "@templates/ui/card"
 import { cn } from "@templates/ui/cn"
 import { Plus, Settings } from "lucide-react"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { redirect } from "next/navigation"
-
 import { formatDay, StateBadge } from "@/components/invoice-document"
+import { RecordTable } from "@/components/record-table"
+import { currentFeatures } from "@/lib/features"
 
 export const metadata: Metadata = { title: "Invoices" }
 
 const sum = (rows: { currency: string; cents: number }[]) =>
-  rows.length ? rows.map((r) => formatMoney(r.cents, r.currency)).join(" + ") : "—"
+  rows.length ? rows.map((r) => formatMoney(r.cents, r.currency)).join(" · ") : "—"
 
 export default async function InvoicesPage({ searchParams }: PageProps<"/invoices">) {
   const { orgId } = await requirePermission({ invoice: ["read"] }).catch(() =>
@@ -35,7 +36,7 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
       Array.isArray(v) ? v[0] : v || undefined,
     ]),
   )
-  const t = today()
+  const t = today((await currentFeatures()).business.timeZone)
   const [{ rows, total, page, pageSize, filter }, summary, customers, canWrite, canSettings] =
     await Promise.all([
       listInvoices({ orgId }, raw, t),
@@ -45,7 +46,6 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
       can({ invoice: ["settings"] }),
     ])
   const kind = invoiceFilterSchema.parse(raw).kind
-  const pages = Math.max(1, Math.ceil(total / pageSize))
   const states = kind === "quote" ? QUOTE_FILTER_STATES : INVOICE_FILTER_STATES
   const customerName = filter.customer
     ? customers.find((c) => c.id === filter.customer)?.name
@@ -99,7 +99,7 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
             {
               label: "Outstanding",
               value: sum(summary.outstanding),
-              href: qs({ state: "open", page: undefined }),
+              href: qs({ state: "unpaid", page: undefined }),
             },
             {
               label: `Overdue${summary.overdue.length ? ` · ${summary.overdue.reduce((n, r) => n + r.n, 0)}` : ""}`,
@@ -149,22 +149,6 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
             </Link>
           ))}
         </div>
-        <form
-          action="/invoices"
-          className="flex min-w-0 flex-1 flex-wrap justify-end gap-2 sm:flex-none"
-        >
-          {kind === "quote" && <input type="hidden" name="kind" value="quote" />}
-          {filter.customer && <input type="hidden" name="customer" value={filter.customer} />}
-          {filter.state && <input type="hidden" name="state" value={filter.state} />}
-          <input
-            type="search"
-            name="q"
-            defaultValue={filter.q ?? ""}
-            aria-label="Search by number or customer"
-            placeholder="Number or customer…"
-            className="h-9 min-w-0 flex-1 rounded-md border bg-transparent px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-56 sm:flex-none"
-          />
-        </form>
       </div>
 
       <nav aria-label="Filter by status" className="-mt-2 flex flex-wrap gap-1.5 text-sm">
@@ -180,7 +164,7 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
                 : "text-muted-foreground hover:text-foreground",
             )}
           >
-            {s ? STATE_LABELS[s as keyof typeof STATE_LABELS] : "All"}
+            {s === "unpaid" ? "Unpaid" : s ? STATE_LABELS[s as keyof typeof STATE_LABELS] : "All"}
           </Link>
         ))}
         {customerName && (
@@ -193,99 +177,80 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
         )}
       </nav>
 
-      <Card className="overflow-hidden p-0">
-        {rows.length === 0 ? (
-          <p className="p-10 text-center text-sm text-muted-foreground">
-            {filter.state || filter.q || filter.customer
-              ? `No ${kind}s match.`
-              : `No ${kind}s yet.`}
-          </p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="border-b bg-muted text-left text-xs text-muted-foreground">
-                <tr>
-                  <th className="px-4 py-2.5 font-medium">Number</th>
-                  <th className="px-4 py-2.5 font-medium">Customer</th>
-                  <th className="hidden px-4 py-2.5 font-medium md:table-cell">Issued</th>
-                  <th className="hidden px-4 py-2.5 font-medium sm:table-cell">
-                    {kind === "quote" ? "Valid until" : "Due"}
-                  </th>
-                  <th className="px-4 py-2.5 text-right font-medium">
-                    {kind === "quote" ? "Total" : "Balance"}
-                  </th>
-                  <th className="px-4 py-2.5 font-medium">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {rows.map((r) => {
-                  const state = invoiceState(r, t)
-                  const shown =
-                    kind === "invoice" && r.status !== "draft"
-                      ? r.totalCents - r.amountPaidCents
-                      : r.totalCents
-                  return (
-                    <tr key={r.id} className="hover:bg-muted/50">
-                      <td className="px-4 py-3">
-                        <Link
-                          href={`/invoices/${r.id}`}
-                          className="font-mono font-medium hover:underline"
-                        >
-                          {r.number ?? "Draft"}
-                        </Link>
-                      </td>
-                      <td className="px-4 py-3">{r.customerName}</td>
-                      <td className="hidden whitespace-nowrap px-4 py-3 text-muted-foreground md:table-cell">
-                        {formatDay(r.issueDate)}
-                      </td>
-                      <td
-                        className={cn(
-                          "hidden whitespace-nowrap px-4 py-3 text-muted-foreground sm:table-cell",
-                          state === "overdue" && "text-danger",
-                        )}
-                      >
-                        {r.dueOn ? formatDay(r.dueOn) : "—"}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
-                        {formatMoney(shown, r.currency)}
-                      </td>
-                      <td className="px-4 py-3">
-                        <StateBadge state={state} />
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Card>
-
-      {total > pageSize && (
-        <nav className="flex items-center justify-between text-sm" aria-label="Pagination">
-          <span className="text-muted-foreground">
-            {total} {kind}s · page {page} of {pages}
-          </span>
-          <div className="flex gap-2">
-            {page > 1 && (
-              <Link
-                className="rounded-md border px-3 py-1.5 hover:bg-accent"
-                href={qs({ page: page - 1 })}
-              >
-                Previous
-              </Link>
-            )}
-            {page < pages && (
-              <Link
-                className="rounded-md border px-3 py-1.5 hover:bg-accent"
-                href={qs({ page: page + 1 })}
-              >
-                Next
-              </Link>
-            )}
-          </div>
-        </nav>
-      )}
+      <RecordTable
+        extraFilters={["customer", "state"]}
+        scope={orgId}
+        label={kind === "invoice" ? "Invoices" : "Quotes"}
+        page={page}
+        pageSize={pageSize}
+        total={total}
+        search="Number or customer…"
+        empty="No documents in this view."
+        columns={[
+          { key: "number", label: "Number", sortable: true },
+          { key: "customer", label: "Customer", sortable: true },
+          { key: "issued", label: "Issued", sortable: true, secondary: true },
+          {
+            key: "due",
+            label: kind === "quote" ? "Valid until" : "Due",
+            sortable: true,
+            secondary: true,
+          },
+          {
+            key: "amount",
+            label: kind === "quote" ? "Total" : "Balance",
+            sortable: true,
+            numeric: true,
+          },
+          { key: "state", label: "Status", secondary: true },
+        ]}
+        rows={rows.map((r) => {
+          const state = invoiceState(r, t)
+          const shown =
+            kind === "invoice" && r.status !== "draft"
+              ? r.totalCents - r.amountPaidCents
+              : r.totalCents
+          return {
+            id: r.id,
+            label: r.number ?? "Draft",
+            links: [{ label: "Open record", href: `/invoices/${r.id}` }],
+            cells: {
+              number: (
+                <>
+                  <Link
+                    href={`/invoices/${r.id}`}
+                    className="font-mono font-medium hover:underline"
+                  >
+                    {r.number ?? "Draft"}
+                  </Link>
+                </>
+              ),
+              customer: r.customerName,
+              issued: (
+                <div className="whitespace-nowrap text-muted-foreground">
+                  {formatDay(r.issueDate)}
+                </div>
+              ),
+              due: (
+                <div
+                  className={cn(
+                    "whitespace-nowrap text-muted-foreground",
+                    state === "overdue" && "text-danger",
+                  )}
+                >
+                  {r.dueOn ? formatDay(r.dueOn) : "—"}
+                </div>
+              ),
+              amount: (
+                <div className="whitespace-nowrap text-right tabular-nums">
+                  {formatMoney(shown, r.currency)}
+                </div>
+              ),
+              state: <StateBadge state={state} />,
+            },
+          }
+        })}
+      />
     </div>
   )
 }

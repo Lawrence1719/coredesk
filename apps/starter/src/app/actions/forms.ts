@@ -1,7 +1,6 @@
 "use server"
 
 import { auth } from "@templates/auth"
-import { requirePermission } from "@templates/auth/guards"
 import {
   createForm,
   deleteForm,
@@ -13,6 +12,7 @@ import {
 import { headers } from "next/headers"
 import { redirect } from "next/navigation"
 import { z } from "zod"
+import { requireModulePermission } from "@/lib/module-access"
 
 type Result = { ok: true } | { ok: false; error: string; fieldErrors?: Record<string, string> }
 
@@ -22,7 +22,7 @@ const asResult = (e: unknown): Result => {
 }
 
 async function manager() {
-  const { user, orgId } = await requirePermission({ form: ["manage"] })
+  const { user, orgId } = await requireModulePermission("forms", { form: ["manage"] })
   return { orgId, user: { id: user.id, name: user.name, email: user.email } }
 }
 

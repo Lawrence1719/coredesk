@@ -14,6 +14,7 @@ import {
 } from "drizzle-orm/pg-core"
 
 import { organization, user } from "./auth"
+import { catalogItem } from "./catalog"
 import { customer } from "./crm"
 import { location, product } from "./inventory"
 
@@ -47,14 +48,14 @@ export const posSettings = pgTable("pos_settings", {
   receiptFooter: text("receipt_footer"),
 })
 
-/** A till. Sells from one inventory location. */
+/** A till. Only stock-tracking registers need an inventory location. */
 export const posRegister = pgTable(
   "pos_register",
   {
     id: uuid("id").default(sql`gen_random_uuid()`).primaryKey(),
     orgId: orgId(),
     name: text("name").notNull(),
-    locationId: uuid("location_id").notNull(),
+    locationId: uuid("location_id"),
     status: text("status", { enum: ["active", "archived"] })
       .notNull()
       .default("active"),
@@ -185,7 +186,8 @@ export const posSaleLine = pgTable(
     orgId: orgId(),
     saleId: uuid("sale_id").notNull(),
     position: integer("position").notNull(),
-    /** Null for a custom item typed in at the till. */
+    /** Only a stock issue writes productId. A custom line has neither ID. */
+    catalogItemId: uuid("catalog_item_id"),
     productId: uuid("product_id"),
     description: text("description").notNull(),
     quantityMilli: bigint("quantity_milli", { mode: "number" }).notNull(),
@@ -209,6 +211,11 @@ export const posSaleLine = pgTable(
       columns: [t.saleId, t.orgId],
       foreignColumns: [posSale.id, posSale.orgId],
     }).onDelete("cascade"),
+    foreignKey({
+      name: "pos_sale_line_catalog_fk",
+      columns: [t.catalogItemId, t.orgId],
+      foreignColumns: [catalogItem.id, catalogItem.orgId],
+    }).onDelete("no action"),
     foreignKey({
       name: "pos_sale_line_product_fk",
       columns: [t.productId, t.orgId],

@@ -2,7 +2,7 @@ import "server-only"
 
 import { db } from "@templates/db"
 import { member, notification, user } from "@templates/db/schema"
-import { and, eq, inArray } from "drizzle-orm"
+import { and, eq, inArray, sql } from "drizzle-orm"
 
 import { appUrl, renderEmail, sendEmail } from "./email"
 import { channelsFor } from "./preferences"
@@ -35,15 +35,29 @@ export async function notify(input: NotifyInput) {
     const ids = [...new Set(input.to)]
     if (!ids.length) return sent
 
+    // Legacy low-stock and drawer notices carry business-wide information.
+    // Recheck access at delivery, before either channel sees the message.
+    const retail = input.type === "stock.low" || input.type === "pos.cash_variance"
     const members = new Set(
       (
         await db
           .select({ userId: member.userId })
           .from(member)
-          .where(and(eq(member.organizationId, input.orgId), inArray(member.userId, ids)))
+          .where(
+            and(
+              eq(member.organizationId, input.orgId),
+              inArray(member.userId, ids),
+              retail
+                ? and(
+                    inArray(member.role, ["owner", "admin"]),
+                    sql`not retail_scoped(${member.organizationId},${member.userId})`,
+                  )
+                : undefined,
+            ),
+          )
       ).map((m) => m.userId),
     )
-    const recipients = input.allowNonMembers ? ids : ids.filter((id) => members.has(id))
+    const recipients = input.allowNonMembers && !retail ? ids : ids.filter((id) => members.has(id))
     if (!recipients.length) return sent
 
     const [channels, users] = await Promise.all([

@@ -4,6 +4,8 @@ import { cn } from "@templates/ui/cn"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound, redirect } from "next/navigation"
+import { BusinessStatus } from "@/components/business-status"
+import { RecordDetail } from "@/components/record-detail"
 
 import { DueLabel, PriorityBadge, ProjectActions, QuickAdd, StatusSelect } from "@/components/tasks"
 
@@ -32,11 +34,7 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
           </Link>
           <h1 className="flex flex-wrap items-center gap-2 text-2xl font-semibold tracking-tight">
             {p.name}
-            {archived && (
-              <span className="rounded-full border px-2 py-0.5 text-xs font-normal text-muted-foreground">
-                Archived
-              </span>
-            )}
+            {archived && <BusinessStatus status="archived">Archived</BusinessStatus>}
           </h1>
           {p.description && <p className="text-sm text-muted-foreground">{p.description}</p>}
           <p className="text-xs text-muted-foreground">
@@ -46,57 +44,59 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
         {canManage && <ProjectActions id={p.id} name={p.name} archived={archived} />}
       </div>
 
-      {canWrite && !archived && (
-        <QuickAdd projectId={p.id} placeholder={`Add a task to ${p.name}…`} />
-      )}
+      <RecordDetail type="project" id={id} events={[{ at: p.createdAt, label: "Project created" }]}>
+        {canWrite && !archived && (
+          <QuickAdd projectId={p.id} placeholder={`Add a task to ${p.name}…`} />
+        )}
 
-      <div className="-mx-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0">
-        <div className="grid min-w-[42rem] grid-cols-3 gap-3">
-          {TASK_STATUSES.map((status) => {
-            const col = tasks.filter((t) => t.status === status)
-            return (
-              <section
-                key={status}
-                aria-label={STATUS_LABELS[status]}
-                className="grid content-start gap-2"
-              >
-                <h2 className="px-1 text-sm font-semibold">
-                  {STATUS_LABELS[status]}{" "}
-                  <span className="font-normal text-muted-foreground">{col.length}</span>
-                </h2>
-                <ul className="grid min-h-24 gap-2 rounded-xl bg-muted/60 p-2">
-                  {col.map((t) => (
-                    <li key={t.id} className="grid gap-2 rounded-lg border bg-background p-3">
-                      <div className="flex items-start justify-between gap-2">
-                        <Link
-                          href={`/tasks/${t.id}`}
-                          className={cn(
-                            "text-sm font-medium leading-snug hover:underline",
-                            status === "done" && "text-muted-foreground line-through",
+        <div className="-mx-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0">
+          <div className="grid min-w-[42rem] grid-cols-3 gap-3">
+            {TASK_STATUSES.map((status) => {
+              const col = tasks.filter((t) => t.status === status)
+              return (
+                <section
+                  key={status}
+                  aria-label={STATUS_LABELS[status]}
+                  className="grid content-start gap-2"
+                >
+                  <h2 className="px-1 text-sm font-semibold">
+                    {STATUS_LABELS[status]}{" "}
+                    <span className="font-normal text-muted-foreground">{col.length}</span>
+                  </h2>
+                  <ul className="grid min-h-24 gap-2 rounded-xl bg-muted/60 p-2">
+                    {col.map((t) => (
+                      <li key={t.id} className="grid gap-2 rounded-lg border bg-background p-3">
+                        <div className="flex items-start justify-between gap-2">
+                          <Link
+                            href={`/tasks/${t.id}`}
+                            className={cn(
+                              "text-sm font-medium leading-snug hover:underline",
+                              status === "done" && "text-muted-foreground line-through",
+                            )}
+                          >
+                            {t.title}
+                          </Link>
+                          <PriorityBadge priority={t.priority} />
+                        </div>
+                        <p className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
+                          <span>{t.assigneeName ?? "Unassigned"}</span>
+                          {t.dueOn && (
+                            <>
+                              <span aria-hidden>·</span>
+                              <DueLabel dueOn={t.dueOn} done={status === "done"} />
+                            </>
                           )}
-                        >
-                          {t.title}
-                        </Link>
-                        <PriorityBadge priority={t.priority} />
-                      </div>
-                      <p className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
-                        <span>{t.assigneeName ?? "Unassigned"}</span>
-                        {t.dueOn && (
-                          <>
-                            <span aria-hidden>·</span>
-                            <DueLabel dueOn={t.dueOn} done={status === "done"} />
-                          </>
-                        )}
-                      </p>
-                      {canWrite && <StatusSelect id={t.id} status={t.status} title={t.title} />}
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )
-          })}
+                        </p>
+                        {canWrite && <StatusSelect id={t.id} status={t.status} title={t.title} />}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )
+            })}
+          </div>
         </div>
-      </div>
+      </RecordDetail>
     </div>
   )
 }

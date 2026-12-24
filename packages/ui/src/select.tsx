@@ -16,7 +16,9 @@ import {
 } from "react"
 
 import { cn } from "./cn"
+import { dropdownRow } from "./dropdown-styles"
 import { Floating, useFormReset } from "./floating"
+import { enabledIndex, filterOptions, type Option as Opt } from "./select-options"
 
 /**
  * A dropdown that looks the same everywhere and can be searched, written as
@@ -27,8 +29,6 @@ import { Floating, useFormReset } from "./floating"
  * Keyboard: Enter, Space or the arrows open it; arrows, Home and End move;
  * typing jumps (or filters, when searchable); Enter picks; Escape closes.
  */
-
-type Opt = { value: string; label: string; disabled: boolean }
 
 function text(node: ReactNode): string {
   if (node === null || node === undefined || typeof node === "boolean") return ""
@@ -76,6 +76,10 @@ export type SelectProps = Omit<
   onChange?: (e: SelectChange) => void
   /** Show a search box. Default: when there are more than 8 options. */
   searchable?: boolean
+  /** A free-text field with suggestions. Typing a new value is allowed. */
+  editable?: boolean
+  maxLength?: number
+  placeholder?: string
 }
 
 export function Select({
@@ -88,149 +92,209 @@ export function Select({
   disabled,
   className,
   searchable,
+  editable = false,
+  maxLength,
+  placeholder,
+  required,
+  form,
   "aria-invalid": invalid,
   "aria-describedby": describedBy,
   "aria-label": ariaLabel,
   title,
 }: SelectProps) {
   const opts = useMemo(() => options(children), [children])
-  const initial = () => String(defaultValue ?? opts.find((o) => !o.disabled)?.value ?? "")
+  const initial = String(
+    defaultValue ?? (editable ? "" : (opts.find((o) => !o.disabled)?.value ?? "")),
+  )
   const [own, setOwn] = useState(initial)
   const current = value !== undefined ? String(value) : own
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState("")
   const [active, setActive] = useState(0)
-  const triggerRef = useRef<HTMLButtonElement>(null)
+  const triggerRef = useRef<HTMLElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
   const listId = useId()
   const optId = (i: number) => `${listId}-o${i}`
-  const canSearch = searchable ?? opts.length > 8
+  const canSearch = !editable && (searchable ?? opts.length > 8)
 
   useFormReset(
     triggerRef,
-    useCallback(
-      () => setOwn(String(defaultValue ?? opts.find((o) => !o.disabled)?.value ?? "")),
-      [defaultValue, opts],
-    ),
+    useCallback(() => {
+      setOwn(initial)
+      setOpen(false)
+    }, [initial]),
   )
 
-  const shown = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    return q ? opts.filter((o) => o.label.toLowerCase().includes(q)) : opts
-  }, [opts, query])
+  const shown = useMemo(() => filterOptions(opts, query), [opts, query])
   const selected = opts.find((o) => o.value === current)
 
   const show = () => {
     if (disabled) return
     setQuery("")
-    const i = Math.max(
-      0,
-      opts.findIndex((o) => o.value === current),
-    )
+    const selectedIndex = opts.findIndex((o) => !o.disabled && o.value === current)
+    const i = editable
+      ? -1
+      : selectedIndex >= 0
+        ? selectedIndex
+        : opts.findIndex((o) => !o.disabled)
     setActive(i)
     setOpen(true)
-    requestAnimationFrame(() => {
-      const panel = panelRef.current
-      ;(
-        panel?.querySelector("input") ?? panel?.querySelector<HTMLElement>("[role=listbox]")
-      )?.focus()
-      panel?.querySelector(`#${CSS.escape(optId(i))}`)?.scrollIntoView({ block: "nearest" })
-    })
+    if (!editable)
+      requestAnimationFrame(() => {
+        const panel = panelRef.current
+        ;(
+          panel?.querySelector("input") ?? panel?.querySelector<HTMLElement>("[role=listbox]")
+        )?.focus({ preventScroll: true })
+        panel?.querySelector(`#${CSS.escape(optId(i))}`)?.scrollIntoView({ block: "nearest" })
+      })
   }
   const close = useCallback((refocus = true) => {
     setOpen(false)
     if (refocus) triggerRef.current?.focus()
   }, [])
-  const pick = (o: Opt | undefined) => {
-    if (!o || o.disabled) return
-    if (value === undefined) setOwn(o.value)
-    if (o.value !== current)
-      onChange?.({ target: { value: o.value, name }, currentTarget: { value: o.value, name } })
-    close()
+  const change = (next: string) => {
+    if (value === undefined) setOwn(next)
+    if (next !== current)
+      onChange?.({ target: { value: next, name }, currentTarget: { value: next, name } })
   }
-  const move = (to: number) => {
-    if (!shown.length) return
-    let i = Math.min(shown.length - 1, Math.max(0, to))
-    // Skip disabled options in the direction of travel.
-    const dir = to >= active ? 1 : -1
-    while (shown[i]?.disabled && i + dir >= 0 && i + dir < shown.length) i += dir
+  const pick = (o: Opt | undefined) => {
+    if (!o || o.disabled || disabled) return
+    close()
+    change(o.value)
+  }
+  const move = (from: number, direction: 1 | -1) => {
+    const i = enabledIndex(shown, from, direction)
+    if (i < 0) return
     setActive(i)
     panelRef.current
       ?.querySelector(`#${CSS.escape(optId(i))}`)
       ?.scrollIntoView({ block: "nearest" })
   }
-
   const onListKey = (e: KeyboardEvent) => {
-    if (e.key === "ArrowDown") {
-      e.preventDefault()
-      move(active + 1)
-    } else if (e.key === "ArrowUp") {
-      e.preventDefault()
-      move(active - 1)
-    } else if (e.key === "Home") {
-      e.preventDefault()
-      move(0)
-    } else if (e.key === "End") {
-      e.preventDefault()
-      move(shown.length - 1)
-    } else if (e.key === "Enter" || (e.key === " " && !canSearch)) {
-      e.preventDefault()
-      pick(shown[active])
-    } else if (e.key === "Escape") {
-      e.preventDefault()
+    // A palette or parent form must not interpret a picker keystroke.
+    e.stopPropagation()
+    if (e.nativeEvent.isComposing) return
+    if (e.key === "Tab") {
+      // Move Tab's starting point back from the portal to the field.
       close()
-    } else if (e.key === "Tab") {
-      close(false)
-    } else if (!canSearch && e.key.length === 1) {
-      const i = shown.findIndex(
-        (o, k) => k > active && o.label.toLowerCase().startsWith(e.key.toLowerCase()),
-      )
-      const j =
-        i >= 0 ? i : shown.findIndex((o) => o.label.toLowerCase().startsWith(e.key.toLowerCase()))
-      if (j >= 0) move(j)
+      return
     }
+    if (e.key === "Escape") close()
+    else if (e.key === "ArrowDown") move(active + 1, 1)
+    else if (e.key === "ArrowUp") move(active < 0 ? shown.length - 1 : active - 1, -1)
+    else if (e.key === "Enter" || (e.key === " " && !canSearch && !editable)) {
+      if (editable && active < 0) close()
+      else pick(shown[active])
+    } else if (canSearch || editable) return
+    else if (e.key === "Home") move(0, 1)
+    else if (e.key === "End") move(shown.length - 1, -1)
+    else if (e.key.length === 1) {
+      const matches = (o: Opt) =>
+        !o.disabled && o.label.toLowerCase().startsWith(e.key.toLowerCase())
+      const next = shown.findIndex((o, i) => i > active && matches(o))
+      move(next >= 0 ? next : shown.findIndex(matches), 1)
+    } else return
+    e.preventDefault()
   }
-
+  const trigger = {
+    id,
+    title,
+    disabled,
+    "data-picker": "",
+    "aria-controls": open ? listId : undefined,
+    "aria-expanded": open,
+    "aria-label": ariaLabel,
+    "aria-describedby": describedBy,
+    "data-invalid": invalid === true || invalid === "true" ? "" : undefined,
+    className: cn(
+      "h-9 min-w-0 rounded-md border bg-transparent px-3 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 data-invalid:border-danger",
+      editable ? "w-full pr-9" : "inline-flex items-center justify-between gap-2",
+      className,
+    ),
+  }
   return (
     <>
-      <button
-        ref={triggerRef}
-        id={id}
-        type="button"
-        title={title}
-        disabled={disabled}
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-controls={open ? listId : undefined}
-        // A button can't be aria-invalid; the error text is linked through aria-describedby.
-        data-invalid={invalid === true || invalid === "true" ? "" : undefined}
-        aria-describedby={describedBy}
-        aria-label={ariaLabel}
-        onClick={() => (open ? close() : show())}
-        onKeyDown={(e) => {
-          if (["ArrowDown", "ArrowUp", "Enter", " "].includes(e.key)) {
-            e.preventDefault()
-            show()
-          }
-        }}
-        className={cn(
-          "inline-flex h-9 min-w-0 items-center justify-between gap-2 rounded-md border bg-transparent px-3 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 data-invalid:border-danger",
-          className,
-        )}
-      >
-        <span className={cn("truncate", !selected?.value && "text-muted-foreground")}>
-          {selected?.label ?? "Choose…"}
-        </span>
-        <ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-      </button>
-      {name && <input type="hidden" name={name} value={current} />}
+      {editable ? (
+        <div className="relative min-w-0">
+          <input
+            {...trigger}
+            ref={(node) => {
+              triggerRef.current = node
+            }}
+            role="combobox"
+            aria-autocomplete="list"
+            aria-invalid={invalid}
+            aria-activedescendant={open && shown[active] ? optId(active) : undefined}
+            name={name}
+            form={form}
+            value={current}
+            placeholder={placeholder}
+            maxLength={maxLength}
+            required={required}
+            autoComplete="off"
+            onClick={() => (open ? close() : show())}
+            onChange={(e) => {
+              const next = e.target.value
+              change(next)
+              setQuery(next)
+              setActive(-1)
+              setOpen(true)
+            }}
+            onKeyDown={(e) => {
+              if (open) onListKey(e)
+              else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                e.preventDefault()
+                show()
+                setActive(
+                  e.key === "ArrowDown"
+                    ? opts.findIndex((o) => !o.disabled)
+                    : enabledIndex(opts, opts.length - 1, -1),
+                )
+              }
+            }}
+          />
+          <ChevronDown
+            className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden
+          />
+        </div>
+      ) : (
+        <>
+          <button
+            {...trigger}
+            ref={(node) => {
+              triggerRef.current = node
+            }}
+            type="button"
+            aria-haspopup="listbox"
+            onClick={() => (open ? close() : show())}
+            onKeyDown={(e) => {
+              e.stopPropagation()
+              if (open) {
+                onListKey(e)
+                return
+              }
+              if (["ArrowDown", "ArrowUp", "Enter", " "].includes(e.key)) {
+                e.preventDefault()
+                show()
+              }
+            }}
+          >
+            <span className={cn("truncate", !selected?.value && "text-muted-foreground")}>
+              {selected?.label ?? placeholder ?? "Choose…"}
+            </span>
+            <ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+          </button>
+          {name && <input type="hidden" name={name} value={current} form={form} />}
+        </>
+      )}
       <Floating
         anchor={triggerRef}
         panelRef={panelRef}
         open={open}
         onClose={() => close(false)}
         minWidth={176}
-        className="overflow-hidden p-1"
+        className="flex w-max flex-col overflow-hidden p-1"
       >
         {canSearch && (
           <div className="flex items-center gap-2 border-b px-2 pb-1">
@@ -245,7 +309,7 @@ export function Select({
               placeholder="Search…"
               onChange={(e) => {
                 setQuery(e.target.value)
-                setActive(0)
+                setActive(enabledIndex(filterOptions(opts, e.target.value), 0, 1))
               }}
               onKeyDown={onListKey}
               className="h-8 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
@@ -255,11 +319,13 @@ export function Select({
         <div
           id={listId}
           role="listbox"
-          tabIndex={canSearch ? -1 : 0}
-          aria-label={ariaLabel}
-          aria-activedescendant={!canSearch && shown[active] ? optId(active) : undefined}
+          tabIndex={canSearch || editable ? -1 : 0}
+          aria-label={ariaLabel ?? "Options"}
+          aria-activedescendant={
+            !canSearch && !editable && shown[active] ? optId(active) : undefined
+          }
           onKeyDown={canSearch ? undefined : onListKey}
-          className="max-h-64 overflow-y-auto outline-none"
+          className="min-h-0 max-h-64 overflow-y-auto overscroll-contain outline-none"
         >
           {shown.map((o, i) => (
             <div
@@ -268,12 +334,16 @@ export function Select({
               role="option"
               aria-selected={o.value === current}
               aria-disabled={o.disabled || undefined}
-              onPointerMove={() => !o.disabled && setActive(i)}
+              data-highlighted={i === active ? "" : undefined}
+              data-disabled={o.disabled ? "" : undefined}
+              onMouseDown={(e) => e.preventDefault()}
+              onPointerMove={(e) => {
+                if (e.pointerType !== "touch" && !o.disabled) setActive(i)
+              }}
               onClick={() => pick(o)}
               className={cn(
-                "flex cursor-default items-center justify-between gap-3 rounded-sm px-2 py-1.5 text-sm select-none",
-                i === active && "bg-accent",
-                o.disabled && "opacity-50",
+                dropdownRow,
+                "justify-between gap-3",
                 !o.value && "text-muted-foreground",
               )}
             >
@@ -282,7 +352,9 @@ export function Select({
             </div>
           ))}
           {!shown.length && (
-            <p className="px-2 py-3 text-center text-sm text-muted-foreground">No matches</p>
+            <p className="px-2 py-3 text-center text-sm text-muted-foreground">
+              {editable ? (current ? "Use the typed value" : "Type a new value") : "No matches"}
+            </p>
           )}
         </div>
       </Floating>

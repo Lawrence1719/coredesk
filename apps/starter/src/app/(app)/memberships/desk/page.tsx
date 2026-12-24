@@ -1,6 +1,7 @@
 import { can, requirePermission } from "@templates/auth/guards"
 import { getMembershipSettings, todaysCheckIns } from "@templates/memberships"
 import { Card, PageHeader } from "@templates/ui/card"
+import { EmptyState } from "@templates/ui/states"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { redirect } from "next/navigation"
@@ -34,7 +35,7 @@ export default async function DeskPage() {
         </h2>
         <Card className="overflow-hidden p-0">
           {visits.length === 0 ? (
-            <p className="p-8 text-center text-sm text-muted-foreground">Nobody yet.</p>
+            <EmptyState title="Nobody yet." />
           ) : (
             <ul className="divide-y text-sm">
               {visits.map((v) => {

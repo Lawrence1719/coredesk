@@ -19,7 +19,12 @@ export async function dailyCounts(
   orgFilter: ReturnType<typeof eq>,
   range: Pick<DateRange, "from" | "to" | "days">,
 ): Promise<Point[]> {
-  const day = sql<string>`to_char(date_trunc('day', ${dateCol} at time zone 'UTC'), 'YYYY-MM-DD')`
+  // Auth stores UTC wall time without a zone. AT TIME ZONE on that type
+  // would turn it into an instant and to_char would apply the session zone.
+  const utc = dateCol.getSQLType().includes("with time zone")
+    ? sql`${dateCol} at time zone 'UTC'`
+    : dateCol
+  const day = sql<string>`to_char(${utc}, 'YYYY-MM-DD')`
   const rows = await db
     .select({ day, n: count() })
     .from(table)
@@ -39,6 +44,8 @@ export function countMetric(opts: {
   table: PgTable
   dateCol: AnyPgColumn
   orgCol: AnyPgColumn
+  /** Additional row restriction, applied alongside the tenant in both periods. */
+  filter?: ReturnType<typeof eq>
   goodDirection?: Metric["goodDirection"]
   hint?: string
 }): Metric {
@@ -48,7 +55,7 @@ export function countMetric(opts: {
     goodDirection: opts.goodDirection,
     hint: opts.hint,
     async compute(orgId, range) {
-      const f = eq(opts.orgCol, orgId)
+      const f = and(eq(opts.orgCol, orgId), opts.filter)!
       const [series, previous] = await Promise.all([
         dailyCounts(opts.table, opts.dateCol, f, range),
         dailyCounts(opts.table, opts.dateCol, f, prevRange(range)),

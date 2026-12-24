@@ -1,6 +1,6 @@
 "use server"
 
-import { AuthError, requirePermission } from "@templates/auth/guards"
+import { AuthError } from "@templates/auth/guards"
 import type { Permissions } from "@templates/auth/permissions"
 import {
   addTimeOff,
@@ -28,15 +28,15 @@ import {
 } from "@templates/bookings"
 import { headers } from "next/headers"
 import { z } from "zod"
-
 import { flushEventsLater } from "@/lib/events"
+import { requireModulePermission } from "@/lib/module-access"
 
 export type BookingResult =
   | { ok: true; id?: string; token?: string | null; status?: string }
   | { ok: false; error: string; fieldErrors?: Record<string, string> }
 
 async function ctxWith(permission: Permissions) {
-  const { user, orgId } = await requirePermission(permission)
+  const { user, orgId } = await requireModulePermission("bookings", permission)
   // Whatever this action announces runs after the response.
   flushEventsLater(orgId)
   return { orgId, user: { id: user.id, name: user.name, email: user.email } }

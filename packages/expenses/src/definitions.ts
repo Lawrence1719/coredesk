@@ -1,4 +1,4 @@
-import { CURRENCIES, formatMoney, parseMoney } from "@templates/crm/definitions"
+import { CURRENCIES, formatMoney, parseMoney } from "@templates/core"
 import { z } from "zod"
 
 export { CURRENCIES, formatMoney }

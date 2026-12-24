@@ -1,4 +1,5 @@
 import { getPublicBookingPage } from "@templates/bookings"
+import { EmptyState } from "@templates/ui/states"
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 
@@ -29,9 +30,11 @@ export default async function BookPage({ params }: PageProps<"/book/[slug]">) {
         </header>
         <div className="rounded-xl border bg-background p-5 sm:p-6">
           {page.services.length === 0 || page.resources.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              Online booking isn't available right now.
-            </p>
+            <EmptyState
+              compact
+              title="Online booking isn’t available right now."
+              description="Please check back later."
+            />
           ) : (
             <PublicBooking
               slug={slug}

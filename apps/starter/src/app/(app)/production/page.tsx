@@ -7,6 +7,7 @@ import {
   productionSummary,
 } from "@templates/production"
 import { Card, PageHeader } from "@templates/ui/card"
+import { EmptyState } from "@templates/ui/states"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { redirect } from "next/navigation"
@@ -72,7 +73,7 @@ export default async function ProductionPage() {
       <Card className="grid gap-3 p-5">
         <h2 className="font-semibold">Open work orders</h2>
         {open.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Nothing being made.</p>
+          <EmptyState compact className="p-0" title="Nothing being made." />
         ) : (
           <ul className="divide-y text-sm">
             {open.map(({ wo, productName, unit, orderNumber }) => (

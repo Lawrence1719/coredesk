@@ -12,12 +12,24 @@ import {
 } from "@templates/crm/definitions"
 import { Button } from "@templates/ui/button"
 import { cn } from "@templates/ui/cn"
-import { confirm } from "@templates/ui/confirm"
-import { ErrorText, Select } from "@templates/ui/form"
-import { Dialog, DialogContent } from "@templates/ui/sheet"
-import { toast } from "@templates/ui/toast"
+import { confirm, confirmForm } from "@templates/ui/confirm"
+import {
+  ActionForm,
+  CancelButton,
+  Choice,
+  control,
+  DateTimeField,
+  ErrorText,
+  FormActions,
+  Input,
+  Select,
+  SubmitButton,
+  Textarea,
+} from "@templates/ui/form"
+import { Dialog, DialogTrigger, ModalContent } from "@templates/ui/sheet"
+import { notifyAction } from "@templates/ui/toast"
 import { Pencil, Plus, Trash2, X } from "lucide-react"
-import { usePathname, useRouter, useSearchParams } from "next/navigation"
+import { useRouter } from "next/navigation"
 import { type ReactNode, useState, useTransition } from "react"
 import {
   addContactAction,
@@ -34,39 +46,19 @@ import {
   updateCustomerAction,
   updateDealAction,
 } from "@/app/actions/crm"
-import { Choice, control, Input, Labeled } from "@/components/fields"
+import type { FieldData } from "@/lib/custom-fields"
+import { CustomFields, collectFields } from "./custom-fields"
+import { EditorCancel } from "./editor-cancel"
+import { useCreationHost } from "./quick-create-context"
+import { useModuleAction } from "./use-module-action"
 
-type Member = { id: string; name: string; email: string }
-
-function useCrmAction() {
-  const router = useRouter()
-  const [pending, start] = useTransition()
-  const [result, setResult] = useState<CrmResult | null>(null)
-  const submit = (fn: () => Promise<CrmResult>, onOk?: (r: CrmResult & { ok: true }) => void) =>
-    start(async () => {
-      let r: Awaited<ReturnType<typeof fn>>
-      try {
-        r = await fn()
-      } catch (e) {
-        // A crash or a dropped connection: say so instead of breaking the page.
-        toast.error(e)
-        return
-      }
-      setResult(r)
-      if (r.ok) {
-        onOk?.(r)
-        router.refresh()
-      }
-    })
-  const errors = result && !result.ok ? (result.fieldErrors ?? {}) : {}
-  const formError = result && !result.ok && !result.fieldErrors ? result.error : null
-  return { pending, submit, errors, formError, reset: () => setResult(null) }
-}
+type Member = { id: string; name: string }
 
 const values = (form: HTMLFormElement) =>
   Object.fromEntries(new FormData(form)) as Record<string, string>
 
-function OwnerOptions({ members }: { members: Member[] }) {
+// Choice reads option elements directly, before child components render.
+function ownerOptions(members: Member[]) {
   return (
     <>
       <option value="">No owner</option>
@@ -95,25 +87,34 @@ export type CustomerFormValues = {
 
 export function CustomerForm({
   id,
+  custom,
   initial,
   members,
 }: {
   id?: string
+  custom: FieldData
   initial: CustomerFormValues
   members: Member[]
 }) {
   const router = useRouter()
-  const { pending, submit, errors, formError } = useCrmAction()
+  const { pending, submit, errors, formError } = useModuleAction<CrmResult>()
+  const quick = useCreationHost(pending)
   return (
-    <form
+    <ActionForm
+      pending={pending}
+      errors={errors}
       noValidate
       className="grid gap-5 sm:grid-cols-2"
       onSubmit={(e) => {
         e.preventDefault()
         const v = values(e.currentTarget) as CustomerFormValues
+        const fields = collectFields(custom, new FormData(e.currentTarget))
         submit(
-          () => (id ? updateCustomerAction(id, v) : createCustomerAction(v)),
-          (r) => router.push(`/customers/${id ?? r.id}`),
+          () =>
+            id
+              ? updateCustomerAction(id, v, custom.orgId, fields)
+              : createCustomerAction(v, custom.orgId, fields),
+          (r) => (quick && r.id ? quick.created(r.id) : router.push(`/customers/${id ?? r.id}`)),
         )
       }}
     >
@@ -143,40 +144,26 @@ export function CustomerForm({
         defaultValue={initial.name}
         required
         maxLength={120}
-        error={errors.name}
         className="sm:col-span-2"
-        autoFocus={!id}
+        autoFocus={!id || !!quick}
       />
-      <Input
-        label="Email"
-        name="email"
-        type="email"
-        defaultValue={initial.email}
-        error={errors.email}
-      />
-      <Input
-        label="Phone"
-        name="phone"
-        type="tel"
-        defaultValue={initial.phone}
-        error={errors.phone}
-      />
+      <Input label="Email" name="email" type="email" defaultValue={initial.email} />
+      <Input label="Phone" name="phone" type="tel" defaultValue={initial.phone} />
       <Input
         label="Website"
         name="website"
         defaultValue={initial.website}
         placeholder="example.com"
-        error={errors.website}
       />
-      <Choice label="Status" name="status" defaultValue={initial.status} error={errors.status}>
+      <Choice label="Status" name="status" defaultValue={initial.status}>
         {CUSTOMER_STATUSES.map((s) => (
           <option key={s} value={s}>
             {STATUS_LABELS[s]}
           </option>
         ))}
       </Choice>
-      <Choice label="Owner" name="ownerId" defaultValue={initial.ownerId} error={errors.ownerId}>
-        <OwnerOptions members={members} />
+      <Choice label="Owner" name="ownerId" defaultValue={initial.ownerId}>
+        {ownerOptions(members)}
       </Choice>
       <Input
         label="Tags"
@@ -184,34 +171,24 @@ export function CustomerForm({
         defaultValue={initial.tags}
         placeholder="vip, wholesale"
         hint="Separate with commas."
-        error={errors.tags}
       />
-      <Labeled label="Address" error={errors.address} className="sm:col-span-2">
-        {(fid, d) => (
-          <textarea
-            id={fid}
-            name="address"
-            rows={3}
-            maxLength={500}
-            defaultValue={initial.address}
-            aria-describedby={d}
-            className={cn(control, "py-2")}
-          />
-        )}
-      </Labeled>
-      <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
-        <Button disabled={pending}>
-          {pending ? "Saving…" : id ? "Save changes" : "Add customer"}
-        </Button>
-        <Button type="button" variant="quiet" onClick={() => router.back()}>
-          Cancel
-        </Button>
-        {Object.keys(errors).length > 0 && (
-          <span className="text-sm text-danger">Please fix the highlighted fields.</span>
-        )}
-        <ErrorText>{formError}</ErrorText>
-      </div>
-    </form>
+      <Textarea
+        label="Address"
+        className="sm:col-span-2"
+        name="address"
+        rows={3}
+        maxLength={500}
+        defaultValue={initial.address}
+      />
+      <CustomFields data={custom} />
+      <FormActions className="sm:col-span-2">
+        <SubmitButton>{id ? "Save changes" : "Add customer"}</SubmitButton>
+        <EditorCancel href={id ? `/customers/${id}` : "/customers"} />
+        <ErrorText>
+          {Object.keys(errors).length ? "Please fix the highlighted fields." : formError}
+        </ErrorText>
+      </FormActions>
+    </ActionForm>
   )
 }
 
@@ -223,92 +200,21 @@ export function DeleteCustomerButton({ id, name }: { id: string; name: string })
       disabled={pending}
       onClick={async () => {
         if (
-          !(await confirm(
-            `Delete ${name}? Their contacts, deals and timeline go too. This can't be undone.`,
-          ))
+          !(await confirm({
+            title: `Delete ${name}?`,
+            description: "Their contacts, deals and timeline go too. This can’t be undone.",
+            confirmLabel: "Delete customer",
+            tone: "danger",
+          }))
         )
           return
         start(async () => {
-          const r = await deleteCustomerAction(id)
-          if (r && !r.ok) alert(r.error)
+          await notifyAction(() => deleteCustomerAction(id))
         })
       }}
     >
       <Trash2 /> Delete
     </Button>
-  )
-}
-
-/** Filters live in the URL so a filtered list can be bookmarked or shared. */
-export function CustomerFilters({ tags }: { tags: string[] }) {
-  const router = useRouter()
-  const pathname = usePathname()
-  const params = useSearchParams()
-  const active = ["q", "status", "owner", "tag"].some((k) => params.get(k))
-  return (
-    <form
-      role="search"
-      className="flex flex-wrap gap-2 [&>*]:min-w-0"
-      onSubmit={(e) => {
-        e.preventDefault()
-        const p = new URLSearchParams()
-        for (const [k, v] of new FormData(e.currentTarget)) if (v) p.set(k, String(v))
-        router.push(`${pathname}${p.size ? `?${p}` : ""}`)
-      }}
-    >
-      <input
-        name="q"
-        type="search"
-        aria-label="Search customers"
-        placeholder="Search name, email, phone or contact…"
-        defaultValue={params.get("q") ?? ""}
-        className={cn(control, "h-9 basis-full sm:basis-64 sm:grow")}
-      />
-      <Select
-        name="status"
-        aria-label="Status"
-        className="flex-1 sm:flex-none"
-        defaultValue={params.get("status") ?? ""}
-      >
-        <option value="">Any status</option>
-        {CUSTOMER_STATUSES.map((s) => (
-          <option key={s} value={s}>
-            {STATUS_LABELS[s]}
-          </option>
-        ))}
-      </Select>
-      <Select
-        name="owner"
-        aria-label="Owner"
-        className="flex-1 sm:flex-none"
-        defaultValue={params.get("owner") ?? ""}
-      >
-        <option value="">Anyone's</option>
-        <option value="me">Mine</option>
-        <option value="none">No owner</option>
-      </Select>
-      {tags.length > 0 && (
-        <Select
-          name="tag"
-          aria-label="Tag"
-          className="flex-1 sm:flex-none"
-          defaultValue={params.get("tag") ?? ""}
-        >
-          <option value="">Any tag</option>
-          {tags.map((t) => (
-            <option key={t}>{t}</option>
-          ))}
-        </Select>
-      )}
-      <div className="flex gap-2">
-        <Button variant="ghost">Filter</Button>
-        {active && (
-          <Button type="button" variant="quiet" onClick={() => router.push(pathname)}>
-            Clear
-          </Button>
-        )}
-      </div>
-    </form>
   )
 }
 
@@ -365,7 +271,7 @@ export function ContactEditor({
   canEdit: boolean
 }) {
   const [open, setOpen] = useState(false)
-  const { pending, submit, errors, formError, reset } = useCrmAction()
+  const { pending, submit, errors, formError, reset } = useModuleAction<CrmResult>()
   const [deleting, startDelete] = useTransition()
   const router = useRouter()
 
@@ -428,8 +334,7 @@ export function ContactEditor({
                 )
                   return
                 startDelete(async () => {
-                  const r = await deleteContactAction(contact.id)
-                  if (!r.ok) alert(r.error)
+                  await notifyAction(() => deleteContactAction(contact.id), "Contact deleted")
                   router.refresh()
                 })
               }}
@@ -447,7 +352,9 @@ export function ContactEditor({
     setOpen(false)
   }
   return (
-    <form
+    <ActionForm
+      pending={pending}
+      errors={errors}
       noValidate
       className="grid gap-3 rounded-lg border p-3"
       onSubmit={(e) => {
@@ -462,25 +369,23 @@ export function ContactEditor({
       <ContactFields initial={contact} errors={errors} />
       <ErrorText>{formError}</ErrorText>
       <div className="flex gap-2">
-        <Button size="sm" disabled={pending}>
-          {pending ? "Saving…" : contact ? "Save" : "Add"}
-        </Button>
-        <Button type="button" size="sm" variant="quiet" onClick={close}>
-          Cancel
-        </Button>
+        <SubmitButton size="sm">{contact ? "Save" : "Add"}</SubmitButton>
+        <CancelButton size="sm" onClick={close} />
       </div>
-    </form>
+    </ActionForm>
   )
 }
 
 // ---------- Timeline ----------
 
 export function ActivityComposer({ customerId }: { customerId: string }) {
-  const { pending, submit, errors, formError } = useCrmAction()
+  const { pending, submit, errors, formError } = useModuleAction<CrmResult>()
   const [kind, setKind] = useState<(typeof ACTIVITY_KINDS)[number]>("note")
   const [key, setKey] = useState(0)
   return (
-    <form
+    <ActionForm
+      pending={pending}
+      errors={errors}
       key={key}
       noValidate
       className="grid gap-3"
@@ -531,22 +436,15 @@ export function ActivityComposer({ customerId }: { customerId: string }) {
       />
       {errors.body && <span className="text-xs text-danger">{errors.body}</span>}
       <div className="flex flex-wrap items-end gap-3">
-        <label className="grid gap-1 text-xs text-muted-foreground">
-          When (leave empty for now)
-          <input
-            type="datetime-local"
-            name="occurredAt"
-            aria-invalid={!!errors.occurredAt || undefined}
-            className={cn(control, "h-9 w-auto text-foreground")}
-          />
-        </label>
-        <Button disabled={pending}>
-          {pending ? "Saving…" : `Log ${ACTIVITY_LABELS[kind].toLowerCase()}`}
-        </Button>
-        {errors.occurredAt && <span className="text-xs text-danger">{errors.occurredAt}</span>}
+        <DateTimeField
+          label="When (leave empty for now)"
+          name="occurredAt"
+          className="min-w-0 flex-1 basis-80"
+        />
+        <SubmitButton>{`Log ${ACTIVITY_LABELS[kind].toLowerCase()}`}</SubmitButton>
         <ErrorText>{formError}</ErrorText>
       </div>
-    </form>
+    </ActionForm>
   )
 }
 
@@ -570,8 +468,7 @@ export function DeleteActivityButton({ id }: { id: string }) {
         )
           return
         start(async () => {
-          const r = await deleteActivityAction(id)
-          if (!r.ok) alert(r.error)
+          await notifyAction(() => deleteActivityAction(id), "Activity deleted")
           router.refresh()
         })
       }}
@@ -607,7 +504,7 @@ export function DealDialog({
   trigger: ReactNode
 }) {
   const [open, setOpen] = useState(false)
-  const { pending, submit, errors, formError, reset } = useCrmAction()
+  const { pending, submit, errors, formError, reset } = useModuleAction<CrmResult>()
   const [deleting, startDelete] = useTransition()
   const router = useRouter()
   const editing = !!initial.id
@@ -616,21 +513,28 @@ export function DealDialog({
     <Dialog
       open={open}
       onOpenChange={(o) => {
+        if (pending || deleting) return
         setOpen(o)
         if (!o) reset()
       }}
     >
-      <span onClickCapture={() => setOpen(true)} className="contents">
-        {trigger}
-      </span>
-      <DialogContent title={editing ? "Edit deal" : "New deal"} className="top-[10vh]">
-        <form
+      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      <ModalContent title={editing ? "Edit deal" : "New deal"} busy={pending || deleting}>
+        <ActionForm
+          pending={pending}
+          errors={errors}
           noValidate
-          className="grid gap-4 p-5"
-          onSubmit={(e) => {
+          className="grid gap-4"
+          onSubmit={async (e) => {
             e.preventDefault()
             // The server re-validates every field; this cast only satisfies the action's input type.
             const v = values(e.currentTarget) as DealInput
+            if (
+              v.stage !== initial.stage &&
+              (v.stage === "won" || v.stage === "lost") &&
+              !(await confirmForm(e.currentTarget, { ...dealDecision(v.stage) }))
+            )
+              return
             submit(
               () =>
                 initial.id ? updateDealAction(initial.id, v) : createDealAction(customerId, v),
@@ -638,13 +542,11 @@ export function DealDialog({
             )
           }}
         >
-          <h2 className="text-base font-semibold">{editing ? "Edit deal" : "New deal"}</h2>
           <Input
             label="Deal"
             name="title"
             defaultValue={initial.title}
             placeholder="Annual plan, website redesign…"
-            error={errors.title}
             autoFocus
           />
           <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-3">
@@ -654,7 +556,6 @@ export function DealDialog({
               inputMode="decimal"
               defaultValue={initial.value}
               placeholder="0.00"
-              error={errors.value}
             />
             <Choice label="Currency" name="currency" defaultValue={initial.currency}>
               {CURRENCIES.map((c) => (
@@ -663,7 +564,7 @@ export function DealDialog({
             </Choice>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Choice label="Stage" name="stage" defaultValue={initial.stage} error={errors.stage}>
+            <Choice label="Stage" name="stage" defaultValue={initial.stage}>
               {DEAL_STAGES.map((s) => (
                 <option key={s} value={s}>
                   {STAGE_LABELS[s]}
@@ -675,25 +576,15 @@ export function DealDialog({
               name="expectedCloseOn"
               type="date"
               defaultValue={initial.expectedCloseOn}
-              error={errors.expectedCloseOn}
             />
           </div>
-          <Choice
-            label="Owner"
-            name="ownerId"
-            defaultValue={initial.ownerId}
-            error={errors.ownerId}
-          >
-            <OwnerOptions members={members} />
+          <Choice label="Owner" name="ownerId" defaultValue={initial.ownerId}>
+            {ownerOptions(members)}
           </Choice>
           <ErrorText>{formError}</ErrorText>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button disabled={pending}>
-              {pending ? "Saving…" : editing ? "Save" : "Add deal"}
-            </Button>
-            <Button type="button" variant="quiet" onClick={() => setOpen(false)}>
-              Cancel
-            </Button>
+          <FormActions className="gap-2">
+            <SubmitButton>{editing ? "Save" : "Add deal"}</SubmitButton>
+            <CancelButton onClick={() => setOpen(false)} />
             {editing && canDelete && (
               <Button
                 type="button"
@@ -710,8 +601,11 @@ export function DealDialog({
                   )
                     return
                   startDelete(async () => {
-                    const r = await deleteDealAction(initial.id ?? "")
-                    if (!r.ok) return alert(r.error)
+                    const r = await notifyAction(
+                      () => deleteDealAction(initial.id ?? ""),
+                      "Deal deleted",
+                    )
+                    if (!r) return
                     setOpen(false)
                     router.refresh()
                   })
@@ -720,11 +614,22 @@ export function DealDialog({
                 <Trash2 /> Delete
               </Button>
             )}
-          </div>
-        </form>
-      </DialogContent>
+          </FormActions>
+        </ActionForm>
+      </ModalContent>
     </Dialog>
   )
+}
+
+function dealDecision(stage: "won" | "lost") {
+  return {
+    title: `Mark this deal as ${stage}?`,
+    description:
+      stage === "won"
+        ? "This may create an order if automation is enabled."
+        : "The deal will leave the active pipeline.",
+    confirmLabel: `Mark ${stage}`,
+  }
 }
 
 /** Moves a deal between stages: the pipeline board's main control, keyboard friendly. */
@@ -749,12 +654,12 @@ export function StageSelect({
         value={stage}
         disabled={disabled || pending}
         className="h-8 text-xs"
-        onChange={(e) => {
+        onChange={async (e) => {
           const next = e.target.value
+          if ((next === "won" || next === "lost") && !(await confirm(dealDecision(next)))) return
           start(async () => {
-            const r = await moveDealAction(id, next)
-            if (!r.ok) alert(r.error)
-            else if (r.orderId && r.orderNumber) setOrder({ id: r.orderId, number: r.orderNumber })
+            const r = await notifyAction(() => moveDealAction(id, next))
+            if (r?.orderId && r.orderNumber) setOrder({ id: r.orderId, number: r.orderNumber })
             router.refresh()
           })
         }}

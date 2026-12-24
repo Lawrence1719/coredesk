@@ -1,8 +1,13 @@
 import "server-only"
 
-import { approvalFor, cancelApproval, submitForApproval } from "@templates/approvals"
+import {
+  approvalFor,
+  cancelApproval,
+  matchesDecision,
+  submitForApproval,
+} from "@templates/approvals"
 import { audit } from "@templates/audit"
-import { db } from "@templates/db"
+import { db, type TableParams, tableWindow } from "@templates/db"
 import {
   customer,
   product,
@@ -64,6 +69,7 @@ async function prepare(t: Db, orgId: string, input: BillInput) {
       .select()
       .from(purchaseOrder)
       .where(and(eq(purchaseOrder.id, v.purchaseOrderId), eq(purchaseOrder.orgId, orgId)))
+      .for("share")
     if (!row) throw invalid({ purchaseOrderId: "Choose an order from the list" })
     if (row.supplierId !== supplier.id)
       throw invalid({ purchaseOrderId: "That order is to another supplier" })
@@ -145,7 +151,12 @@ function duplicate(e: unknown) {
     : null
 }
 
-export async function createBill(ctx: PayablesContext, input: BillInput) {
+/** Creation and optional submission are one intent: a blocked invoice must not reserve its reference. */
+export async function createBill(
+  ctx: PayablesContext,
+  input: BillInput,
+  options: { submit?: boolean } = {},
+) {
   try {
     return await db.transaction(async (tx) => {
       const { v, lines, subtotal, dueDate } = await prepare(tx, ctx.orgId, input)
@@ -169,7 +180,7 @@ export async function createBill(ctx: PayablesContext, input: BillInput) {
         .returning()
       if (!b) throw new Error("insert failed")
       await writeLines(tx, ctx.orgId, b.id, lines)
-      return b
+      return options.submit ? checkAndSubmit(tx, ctx, b) : b
     })
   } catch (e) {
     throw duplicate(e) ?? e
@@ -237,10 +248,18 @@ async function check(tx: Tx, b: SupplierBill) {
     .leftJoin(purchaseOrderLine, eq(purchaseOrderLine.id, supplierBillLine.purchaseOrderLineId))
     .leftJoin(product, eq(product.id, supplierBillLine.productId))
     .where(eq(supplierBillLine.billId, b.id))
+    .orderBy(asc(supplierBillLine.position))
   if (!lines.length) throw conflict("Add at least one line first.")
   const orderLines = new Map<string, MatchOrderLine>()
   const billedBefore = new Map<string, number>()
   if (b.purchaseOrderId) {
+    const [order] = await tx
+      .select({ status: purchaseOrder.status })
+      .from(purchaseOrder)
+      .where(and(eq(purchaseOrder.id, b.purchaseOrderId), eq(purchaseOrder.orgId, b.orgId)))
+      .for("share")
+    if (!order || ["draft", "pending_approval", "cancelled"].includes(order.status))
+      throw conflict("This purchase order is no longer available for billing.")
     // Lock the order's lines so two bills checked at once can't both use the same goods.
     const rows = await tx
       .select()
@@ -341,24 +360,25 @@ async function approve(tx: Tx, b: SupplierBill, actorId: string | null) {
  * A matching bill goes to approval (approved at once with no rule).
  */
 export async function submitBill(ctx: PayablesContext, id: string) {
-  const result = await db.transaction(async (tx) => {
-    const b = await lockBill(tx, ctx.orgId, id)
-    if (!["draft", "on_hold"].includes(b.status))
-      throw conflict("This bill has already been sent on.")
-    const { issues, onMismatch } = await check(tx, b)
-    if (issues.length && !b.holdReleasedAt) {
-      if (onMismatch === "block") throw conflict(`This bill doesn't match: ${issues.join(" ")}`)
-      const [row] = await tx
-        .update(supplierBill)
-        .set({ status: "on_hold", matchIssues: issues })
-        .where(eq(supplierBill.id, id))
-        .returning()
-      return row ?? b
-    }
-    await tx.update(supplierBill).set({ matchIssues: issues }).where(eq(supplierBill.id, id))
-    return (await toApproval(tx, ctx, { ...b, matchIssues: issues })) ?? b
-  })
-  return result
+  return db.transaction(async (tx) => checkAndSubmit(tx, ctx, await lockBill(tx, ctx.orgId, id)))
+}
+
+async function checkAndSubmit(tx: Tx, ctx: PayablesContext, b: SupplierBill) {
+  const id = b.id
+  if (!["draft", "on_hold"].includes(b.status))
+    throw conflict("This bill has already been sent on.")
+  const { issues, onMismatch } = await check(tx, b)
+  if (issues.length && !b.holdReleasedAt) {
+    if (onMismatch === "block") throw conflict(`This bill doesn't match: ${issues.join(" ")}`)
+    const [row] = await tx
+      .update(supplierBill)
+      .set({ status: "on_hold", matchIssues: issues })
+      .where(eq(supplierBill.id, id))
+      .returning()
+    return row ?? b
+  }
+  await tx.update(supplierBill).set({ matchIssues: issues }).where(eq(supplierBill.id, id))
+  return (await toApproval(tx, ctx, { ...b, matchIssues: issues })) ?? b
 }
 
 /** Accepts a held bill's differences (with a reason) and sends it to approval. */
@@ -368,6 +388,11 @@ export async function releaseHold(ctx: PayablesContext, id: string, note: string
   const b = await db.transaction(async (tx) => {
     const b = await lockBill(tx, ctx.orgId, id)
     if (b.status !== "on_hold") throw conflict("This bill isn't on hold.")
+    const { issues, onMismatch } = await check(tx, b)
+    if (onMismatch === "block" && issues.length)
+      throw conflict("The business now blocks mismatches. Correct this bill and check it again.")
+    if (!issues.length || JSON.stringify(issues) !== JSON.stringify(b.matchIssues))
+      throw conflict("The match changed. Check the bill again before releasing it.")
     const [held] = await tx
       .update(supplierBill)
       .set({ holdReleasedBy: ctx.user.id, holdReleasedAt: new Date(), holdNote: why })
@@ -393,10 +418,25 @@ export async function settleBill(
   id: string,
   approved: boolean,
   actorId: string | null,
+  requestId?: string,
 ) {
   return db.transaction(async (tx) => {
     const b = await lockBill(tx, orgId, id).catch(() => null)
     if (!b || b.status !== "pending_approval") return null
+    if (
+      !(await matchesDecision(
+        tx,
+        orgId,
+        {
+          docType: "supplier_bill",
+          docId: b.id,
+          amountCents: b.totalCents,
+          currency: b.currency,
+        },
+        { requestId, approved, actorId },
+      ))
+    )
+      return null
     if (approved) return approve(tx, b, actorId)
     const [row] = await tx
       .update(supplierBill)
@@ -446,20 +486,39 @@ export async function deleteBill(ctx: PayablesContext, id: string) {
 export async function listBills(
   orgId: string,
   opts: {
+    table?: TableParams
     status?: BillStatus | BillStatus[]
     supplierId?: string
     purchaseOrderId?: string
     limit?: number
   } = {},
 ) {
+  const pagination = tableWindow(
+    opts.table,
+    {
+      number: supplierBill.number,
+      supplier: customer.name,
+      due: supplierBill.dueDate,
+      total: supplierBill.totalCents,
+      status: supplierBill.status,
+    },
+    [supplierBill.number, supplierBill.supplierRef, customer.name, purchaseOrder.number],
+    opts.limit,
+  )
   const statuses = opts.status ? (Array.isArray(opts.status) ? opts.status : [opts.status]) : null
   return db
-    .select({ b: supplierBill, supplierName: customer.name, orderNumber: purchaseOrder.number })
+    .select({
+      ...pagination.count,
+      b: supplierBill,
+      supplierName: customer.name,
+      orderNumber: purchaseOrder.number,
+    })
     .from(supplierBill)
     .innerJoin(customer, eq(customer.id, supplierBill.supplierId))
     .leftJoin(purchaseOrder, eq(purchaseOrder.id, supplierBill.purchaseOrderId))
     .where(
       and(
+        pagination.search,
         eq(supplierBill.orgId, orgId),
         statuses ? inArray(supplierBill.status, statuses) : undefined,
         opts.supplierId && isUuid(opts.supplierId)
@@ -470,8 +529,15 @@ export async function listBills(
           : undefined,
       ),
     )
-    .orderBy(desc(supplierBill.billDate), desc(supplierBill.createdAt))
-    .limit(Math.min(Math.max(opts.limit ?? 100, 1), 500))
+    .orderBy(
+      ...pagination.order(
+        desc(supplierBill.billDate),
+        desc(supplierBill.createdAt),
+        desc(supplierBill.id),
+      ),
+    )
+    .limit(pagination.limit)
+    .offset(pagination.offset)
 }
 
 export async function getBill(orgId: string, id: string) {
@@ -548,7 +614,7 @@ export async function billFromOrder(orgId: string, purchaseOrderId: string) {
     .from(purchaseOrder)
     .innerJoin(customer, eq(customer.id, purchaseOrder.supplierId))
     .where(and(eq(purchaseOrder.id, purchaseOrderId), eq(purchaseOrder.orgId, orgId)))
-  if (!po) return null
+  if (!po || ["draft", "pending_approval", "cancelled"].includes(po.po.status)) return null
   const f = await getFeatures(orgId)
   const lines = await db
     .select()

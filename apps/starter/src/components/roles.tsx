@@ -3,8 +3,16 @@
 import type { PermissionGroup } from "@templates/auth/catalog"
 import type { Permissions } from "@templates/auth/permissions"
 import { Button } from "@templates/ui/button"
-import { confirm } from "@templates/ui/confirm"
-import { ErrorText, Field, Select } from "@templates/ui/form"
+import { ConfirmButton, confirm, confirmForm } from "@templates/ui/confirm"
+import {
+  ActionForm,
+  CancelButton,
+  ErrorText,
+  Field,
+  FormActions,
+  Select,
+  SubmitButton,
+} from "@templates/ui/form"
 import { toast } from "@templates/ui/toast"
 import { Check, Lock } from "lucide-react"
 import { useRouter } from "next/navigation"
@@ -128,12 +136,29 @@ export function RoleEditor({
   }
 
   return (
-    <form
+    <ActionForm
+      pending={pending}
+      errors={errors}
       className="grid gap-6"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault()
         const name = String(new FormData(e.currentTarget).get("name") ?? "")
         const input = { name, description, permission: toPermissions(picked) }
+        if (
+          !(await confirmForm(e.currentTarget, {
+            title:
+              mode === "create"
+                ? `Create role “${name}”?`
+                : `Update permissions for ${initial.label}?`,
+            description:
+              mode === "edit"
+                ? `Members with this role: ${members}. Permission changes take effect immediately.`
+                : "Review the selected permissions before creating this role.",
+            confirmLabel: mode === "create" ? "Create role" : "Update role",
+            tone: members ? "danger" : "default",
+          }))
+        )
+          return
         start(async () => {
           const r =
             mode === "create"
@@ -161,9 +186,7 @@ export function RoleEditor({
             maxLength={40}
             defaultValue={initial.label}
             placeholder="Shift lead"
-            aria-invalid={!!errors.name}
           />
-          <ErrorText>{errors.name ?? null}</ErrorText>
         </div>
         {mode === "create" && presets.length > 0 && (
           <label className="grid gap-1.5 text-sm">
@@ -182,17 +205,15 @@ export function RoleEditor({
             </Select>
           </label>
         )}
-        <label className="grid gap-1.5 text-sm sm:col-span-2">
-          <span className="font-medium">Who it's for</span>
-          <input
-            className="h-9 rounded-md border bg-transparent px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            value={description}
-            maxLength={300}
-            onChange={(e) => setDescription(e.target.value)}
-            placeholder="Runs the floor on weekends"
-          />
-          <ErrorText>{errors.description ?? null}</ErrorText>
-        </label>
+        <Field
+          label="Who it's for"
+          name="description"
+          className="sm:col-span-2"
+          value={description}
+          maxLength={300}
+          onChange={(e) => setDescription(e.target.value)}
+          placeholder="Runs the floor on weekends"
+        />
       </div>
 
       <div className="grid gap-3">
@@ -267,18 +288,14 @@ export function RoleEditor({
       </div>
 
       <ErrorText>{error}</ErrorText>
-      <div className="flex flex-wrap items-center gap-2">
-        <Button disabled={pending}>
-          {pending ? "Saving…" : mode === "create" ? "Create role" : "Save role"}
-        </Button>
-        <Button type="button" variant="ghost" onClick={() => router.back()}>
-          Cancel
-        </Button>
+      <FormActions className="gap-2">
+        <SubmitButton>{mode === "create" ? "Create role" : "Save role"}</SubmitButton>
+        <CancelButton variant="ghost" onClick={() => router.back()} />
         {mode === "edit" && (
           <DeleteRole name={initial.name} label={initial.label} members={members} />
         )}
-      </div>
-    </form>
+      </FormActions>
+    </ActionForm>
   )
 }
 
@@ -323,11 +340,15 @@ export function AddPresetRoles({ missing }: { missing: string[] }) {
   const router = useRouter()
   const [pending, start] = useTransition()
   return (
-    <Button
-      type="button"
+    <ConfirmButton
+      confirmation={{
+        title: "Add preset roles?",
+        description: "These roles will become available for assignment.",
+        confirmLabel: "Add roles",
+      }}
       variant="ghost"
       disabled={pending}
-      onClick={() =>
+      onConfirm={() =>
         start(async () => {
           const r = await addPresetRolesAction()
           if (!r.ok) return void toast.error(r.error)
@@ -337,7 +358,7 @@ export function AddPresetRoles({ missing }: { missing: string[] }) {
       }
     >
       Add ready-made roles
-    </Button>
+    </ConfirmButton>
   )
 }
 

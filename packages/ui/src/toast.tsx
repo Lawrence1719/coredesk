@@ -35,7 +35,12 @@ const emit = () => {
 function push(tone: ToastTone, title: string, opts: ToastInput = {}) {
   const id = nextId++
   // Newest on top; a pile of the same message collapses into one.
-  items = [{ id, tone, title, ...opts }, ...items.filter((t) => t.title !== title)].slice(0, 4)
+  items = [
+    { id, tone, title, ...opts },
+    ...items.filter(
+      (t) => t.tone !== tone || t.title !== title || t.description !== opts.description,
+    ),
+  ].slice(0, 4)
   emit()
   return id
 }
@@ -56,6 +61,47 @@ export const toast = Object.assign(
   },
 )
 
+export function isNavigation(error: unknown) {
+  // Next.js signals redirects and route boundaries with thrown values.
+  const digest = (error as { digest?: unknown } | null)?.digest
+  return (
+    typeof digest === "string" && /^(NEXT_REDIRECT|NEXT_NOT_FOUND|NEXT_HTTP_ERROR)/.test(digest)
+  )
+}
+
+type ActionSuccess = { ok: true; message?: string; warning?: string }
+type ActionResult = ActionSuccess | { ok: false; error: string }
+
+function succeeded(result: ActionResult): result is ActionSuccess {
+  return result.ok
+}
+
+/**
+ * For standalone actions, not forms with inline validation. Return the successful
+ * result for follow-up work; report a failure once and let the caller roll back.
+ */
+export async function notifyAction<T extends ActionResult | undefined>(
+  run: () => Promise<T>,
+  success?: string,
+): Promise<(T & ActionSuccess) | null> {
+  try {
+    const result = await run()
+    if (!result) return null
+    if (!succeeded(result)) {
+      toast.error(result.error)
+      return null
+    }
+    const message = result.message ?? success
+    if (result.warning) toast.warning(result.warning)
+    else if (message) toast.success(message)
+    return result
+  } catch (error) {
+    if (isNavigation(error)) throw error
+    toast.error(error)
+    return null
+  }
+}
+
 const subscribe = (l: () => void) => {
   listeners.add(l)
   return () => listeners.delete(l)
@@ -66,14 +112,16 @@ const serverSnapshot = () => none
 
 const ICONS = { success: CheckCircle2, error: XCircle, info: Info, warning: TriangleAlert }
 const TONES = {
-  success: "text-success",
-  error: "text-danger",
-  info: "text-muted-foreground",
-  warning: "text-warning-foreground",
+  success: "bg-success/12 text-success",
+  error: "bg-danger/10 text-danger",
+  info: "bg-muted text-muted-foreground",
+  warning: "bg-warning/20 text-warning-foreground",
 }
 
 function ToastView({ t }: { t: Item }) {
-  const [paused, setPaused] = useState(false)
+  const [hovered, setHovered] = useState(false)
+  const [focused, setFocused] = useState(false)
+  const paused = hovered || focused
   const duration = t.duration ?? (t.tone === "error" ? 7000 : 4000)
   useEffect(() => {
     if (!duration || paused) return
@@ -84,14 +132,21 @@ function ToastView({ t }: { t: Item }) {
   return (
     <li
       role={t.tone === "error" ? "alert" : "status"}
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
-      onFocus={() => setPaused(true)}
-      onBlur={() => setPaused(false)}
-      className="pointer-events-auto flex w-full items-start gap-3 rounded-lg border bg-background p-3.5 text-sm shadow-lg motion-safe:animate-pop-in"
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false)
+      }}
+      className="pointer-events-auto flex w-full shrink-0 items-start gap-3 rounded-xl border bg-background p-3 text-sm shadow-lg motion-safe:animate-pop-in"
     >
-      <Icon className={cn("mt-0.5 size-4 shrink-0", TONES[t.tone])} aria-hidden />
-      <div className="min-w-0 flex-1">
+      <span
+        className={cn("grid size-8 shrink-0 place-items-center rounded-full", TONES[t.tone])}
+        aria-hidden
+      >
+        <Icon className="size-4" />
+      </span>
+      <div className="min-w-0 flex-1 self-center [overflow-wrap:anywhere]">
         <p className="font-medium">{t.title}</p>
         {t.description && <p className="mt-0.5 text-muted-foreground">{t.description}</p>}
         {t.action && (
@@ -101,7 +156,7 @@ function ToastView({ t }: { t: Item }) {
               t.action?.onClick()
               dismissToast(t.id)
             }}
-            className="mt-2 text-sm font-medium underline underline-offset-2"
+            className="mt-1 min-h-8 max-w-full rounded text-sm font-medium underline underline-offset-2 focus-visible:outline-2"
           >
             {t.action.label}
           </button>
@@ -110,8 +165,8 @@ function ToastView({ t }: { t: Item }) {
       <button
         type="button"
         onClick={() => dismissToast(t.id)}
-        aria-label="Dismiss"
-        className="-m-1 rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+        aria-label={`Dismiss: ${t.title}`}
+        className="grid size-8 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-2"
       >
         <X className="size-4" />
       </button>
@@ -129,33 +184,37 @@ export function Toaster({ catchUnhandled = true }: { catchUnhandled?: boolean })
   useEffect(() => {
     if (!catchUnhandled) return
     const onRejection = (e: PromiseRejectionEvent) => {
-      // Next.js uses thrown values for redirects and not-found: those aren't errors.
-      const digest = (e.reason as { digest?: string } | null)?.digest
-      if (
-        typeof digest === "string" &&
-        /^(NEXT_REDIRECT|NEXT_NOT_FOUND|NEXT_HTTP_ERROR)/.test(digest)
-      )
-        return
-      toast.error(e.reason)
+      if (!isNavigation(e.reason)) toast.error(e.reason)
     }
-    const onOffline = () =>
-      toast.warning("You're offline", {
-        description: "Changes won't save until you're back online.",
-      })
-    const onOnline = () => toast.success("Back online")
+    let connectionToast: number | undefined
+    const updateConnection = () => {
+      if (connectionToast !== undefined) dismissToast(connectionToast)
+      connectionToast = navigator.onLine
+        ? toast.success("Back online")
+        : toast.warning("You're offline", {
+            description: "Changes won't save until you're back online.",
+            duration: 0,
+          })
+    }
+    if (!navigator.onLine) updateConnection()
     window.addEventListener("unhandledrejection", onRejection)
-    window.addEventListener("offline", onOffline)
-    window.addEventListener("online", onOnline)
+    window.addEventListener("offline", updateConnection)
+    window.addEventListener("online", updateConnection)
     return () => {
       window.removeEventListener("unhandledrejection", onRejection)
-      window.removeEventListener("offline", onOffline)
-      window.removeEventListener("online", onOnline)
+      window.removeEventListener("offline", updateConnection)
+      window.removeEventListener("online", updateConnection)
+      if (connectionToast !== undefined) dismissToast(connectionToast)
     }
   }, [catchUnhandled])
+  // Keep the live region mounted: modal dialogs hide non-live siblings
+  // from assistive technology, even when a toast appears above them.
   return (
     <ol
       aria-label="Notifications"
-      className="pointer-events-none fixed right-4 bottom-4 left-4 z-[100] flex flex-col gap-2 sm:left-auto sm:w-96"
+      aria-live="polite"
+      aria-relevant="additions"
+      className="pointer-events-none fixed right-0 bottom-0 left-0 z-[100] flex max-h-[100dvh] flex-col gap-2 overflow-y-auto overscroll-contain p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:left-auto sm:w-[26rem]"
     >
       {list.map((t) => (
         <ToastView key={t.id} t={t} />

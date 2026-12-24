@@ -1,9 +1,12 @@
 export * from "./definitions"
 export {
+  changeProductStatuses,
+  connectReorders,
   countStock,
   createLocation,
   createProduct,
   deleteProduct,
+  exportProducts,
   getProduct,
   type InventoryContext,
   InventoryError,

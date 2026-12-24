@@ -1,6 +1,7 @@
 import { can, requirePermission } from "@templates/auth/guards"
 import { AGING_BUCKETS, AGING_LABELS, formatMoney, payablesSummary } from "@templates/payables"
 import { Card, PageHeader } from "@templates/ui/card"
+import { EmptyState } from "@templates/ui/states"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { redirect } from "next/navigation"
@@ -67,9 +68,11 @@ export default async function PayablesPage() {
         </div>
       )}
       {sum.aging.length === 0 ? (
-        <Card className="text-sm text-muted-foreground">
-          Nothing owed. Approved bills show up here until they&apos;re paid.
-        </Card>
+        <EmptyState
+          className="rounded-xl border"
+          title="Nothing owed."
+          description="Approved bills appear here until they’re paid."
+        />
       ) : (
         sum.aging.map((a) => (
           <Card key={a.currency} className="grid gap-4 p-5">
@@ -103,7 +106,7 @@ export default async function PayablesPage() {
         <Card className="grid content-start gap-3 p-5">
           <h2 className="font-semibold">Due in the next week</h2>
           {sum.dueSoon.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Nothing due.</p>
+            <EmptyState compact className="p-0" title="Nothing due." />
           ) : (
             <ul className="divide-y text-sm">
               {sum.dueSoon.map((b) => (
@@ -125,7 +128,7 @@ export default async function PayablesPage() {
         <Card className="grid content-start gap-3 p-5">
           <h2 className="font-semibold">By supplier</h2>
           {sum.bySupplier.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Nothing owed.</p>
+            <EmptyState compact className="p-0" title="Nothing owed." />
           ) : (
             <ul className="divide-y text-sm">
               {sum.bySupplier.map((s) => (

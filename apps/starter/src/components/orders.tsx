@@ -9,9 +9,19 @@ import {
 } from "@templates/orders/definitions"
 import { Button } from "@templates/ui/button"
 import { cn } from "@templates/ui/cn"
-import { confirm, prompt } from "@templates/ui/confirm"
-import { ErrorText, Select } from "@templates/ui/form"
-import { toast } from "@templates/ui/toast"
+import { ConfirmButton, confirm, prompt } from "@templates/ui/confirm"
+import {
+  ActionForm,
+  Choice,
+  control,
+  ErrorText,
+  FormActions,
+  Input,
+  Labeled,
+  Select,
+  SubmitButton,
+  Textarea,
+} from "@templates/ui/form"
 import { Plus, Trash2, X } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useState, useTransition } from "react"
@@ -26,7 +36,8 @@ import {
   type OrderResult,
   saveOrderAction,
 } from "@/app/actions/orders"
-import { Choice, control, Input, Labeled } from "@/components/fields"
+import { EditorCancel } from "./editor-cancel"
+import { useModuleAction } from "./use-module-action"
 
 type Option = { id: string; name: string }
 type ProductOption = { id: string; sku: string; name: string; unit: string; priceCents: number }
@@ -51,31 +62,6 @@ export type OrderFormValues = {
 
 const newKey = () => Math.random().toString(36).slice(2)
 
-function useOrderAction() {
-  const router = useRouter()
-  const [pending, start] = useTransition()
-  const [result, setResult] = useState<OrderResult | null>(null)
-  const submit = (fn: () => Promise<OrderResult>, onOk?: (r: OrderResult & { ok: true }) => void) =>
-    start(async () => {
-      let r: Awaited<ReturnType<typeof fn>>
-      try {
-        r = await fn()
-      } catch (e) {
-        // A crash or a dropped connection: say so instead of breaking the page.
-        toast.error(e)
-        return
-      }
-      setResult(r)
-      if (r.ok) {
-        onOk?.(r)
-        router.refresh()
-      }
-    })
-  const errors = result && !result.ok ? (result.fieldErrors ?? {}) : {}
-  const formError = result && !result.ok && !result.fieldErrors ? result.error : null
-  return { pending, submit, errors, formError, setResult }
-}
-
 /** Order editor. Picking a product fills its name and price; totals match what gets stored. */
 export function OrderEditor({
   id,
@@ -96,7 +82,7 @@ export function OrderEditor({
   stockErrors?: Record<string, string>
 }) {
   const router = useRouter()
-  const { pending, submit, errors: saveErrors, formError } = useOrderAction()
+  const { pending, submit, errors: saveErrors, formError } = useModuleAction<OrderResult>()
   const errors = { ...stockErrors, ...saveErrors }
   const [lines, setLines] = useState<LineDraft[]>(() =>
     (initial.lines.length
@@ -120,9 +106,11 @@ export function OrderEditor({
   const err = (i: number, f?: string) => errors[f ? `lines.${i}.${f}` : `lines.${i}`]
 
   return (
-    <form
+    <ActionForm
+      pending={pending}
+      errors={errors}
       noValidate
-      className="grid gap-6"
+      className="@container grid min-w-0 gap-6"
       onSubmit={(e) => {
         e.preventDefault()
         const f = new FormData(e.currentTarget)
@@ -144,13 +132,12 @@ export function OrderEditor({
         )
       }}
     >
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 @min-[28rem]:grid-cols-2 @min-[48rem]:grid-cols-4">
         <Choice
           label="Customer"
           name="customerId"
           defaultValue={initial.customerId}
-          error={errors.customerId}
-          className="sm:col-span-2"
+          className="@min-[28rem]:col-span-2"
           onChange={(e) => {
             const c = customers.find((x) => x.id === e.target.value)
             if (c?.address && !address) setAddress(c.address)
@@ -163,26 +150,18 @@ export function OrderEditor({
             </option>
           ))}
         </Choice>
-        <Input
-          label="Order date"
-          name="orderDate"
-          type="date"
-          defaultValue={initial.orderDate}
-          error={errors.orderDate}
-        />
+        <Input label="Order date" name="orderDate" type="date" defaultValue={initial.orderDate} />
         <Input
           label="Wanted by"
           name="requestedOn"
           type="date"
           defaultValue={initial.requestedOn}
-          error={errors.requestedOn}
         />
         <Choice
           label="Ship from"
           name="locationId"
           defaultValue={initial.locationId}
-          error={errors.locationId}
-          className="sm:col-span-2"
+          className="@min-[28rem]:col-span-2"
         >
           <option value="">Decide when shipping</option>
           {locations.map((l) => (
@@ -191,7 +170,7 @@ export function OrderEditor({
             </option>
           ))}
         </Choice>
-        <Labeled label="Ship to" error={errors.shippingAddress} className="sm:col-span-2">
+        <Labeled label="Ship to" error={errors.shippingAddress} className="@min-[28rem]:col-span-2">
           {(fid, d) => (
             <textarea
               id={fid}
@@ -208,7 +187,7 @@ export function OrderEditor({
       </div>
 
       <div className="grid gap-2">
-        <div className="hidden grid-cols-[12rem_minmax(0,1fr)_5rem_7rem_4.5rem_7rem_2rem] gap-2 px-1 text-xs font-medium text-muted-foreground lg:grid">
+        <div className="hidden grid-cols-[12rem_minmax(0,1fr)_5rem_7rem_4.5rem_7rem_2rem] gap-2 px-1 text-xs font-medium text-muted-foreground @min-[52rem]:grid">
           <span>Product</span>
           <span>Description</span>
           <span className="text-right">Qty</span>
@@ -217,15 +196,15 @@ export function OrderEditor({
           <span className="text-right">Amount</span>
           <span />
         </div>
-        <ol className="grid gap-3 lg:gap-2">
+        <ol className="grid gap-3 @min-[52rem]:gap-2">
           {lines.map((l, i) => {
             const p = l.productId ? byId.get(l.productId) : undefined
             return (
               <li
                 key={l.key}
-                className="grid grid-cols-3 gap-2 rounded-lg border p-3 lg:grid-cols-[12rem_minmax(0,1fr)_5rem_7rem_4.5rem_7rem_2rem] lg:items-start lg:border-0 lg:p-0"
+                className="grid grid-cols-3 gap-2 rounded-lg border p-3 @min-[52rem]:grid-cols-[12rem_minmax(0,1fr)_5rem_7rem_4.5rem_7rem_2rem] @min-[52rem]:items-start @min-[52rem]:border-0 @min-[52rem]:p-0"
               >
-                <div className="col-span-3 lg:col-span-1">
+                <div className="col-span-3 @min-[52rem]:col-span-1">
                   <Select
                     aria-label={`Line ${i + 1} product`}
                     value={l.productId}
@@ -251,7 +230,7 @@ export function OrderEditor({
                     <span className="text-xs text-danger">{err(i, "productId")}</span>
                   )}
                 </div>
-                <div className="col-span-3 lg:col-span-1">
+                <div className="col-span-3 @min-[52rem]:col-span-1">
                   <input
                     aria-label={`Line ${i + 1} description`}
                     value={l.description}
@@ -278,8 +257,11 @@ export function OrderEditor({
                     ["taxRate", "Tax %", "0"],
                   ] as const
                 ).map(([f, label, ph]) => (
-                  <label key={f} className="grid gap-1 text-xs text-muted-foreground lg:block">
-                    <span className="lg:sr-only">{label}</span>
+                  <label
+                    key={f}
+                    className="grid gap-1 text-xs text-muted-foreground @min-[52rem]:block"
+                  >
+                    <span className="@min-[52rem]:sr-only">{label}</span>
                     <input
                       aria-label={`Line ${i + 1} ${label}`}
                       inputMode="decimal"
@@ -292,11 +274,11 @@ export function OrderEditor({
                     {err(i, f) && <span className="text-danger">{err(i, f)}</span>}
                   </label>
                 ))}
-                <p className="col-span-2 self-center text-sm tabular-nums lg:col-span-1 lg:pt-2 lg:text-right">
-                  <span className="text-muted-foreground lg:hidden">Amount </span>
+                <p className="col-span-2 self-center text-sm tabular-nums @min-[52rem]:col-span-1 @min-[52rem]:pt-2 @min-[52rem]:text-right">
+                  <span className="text-muted-foreground @min-[52rem]:hidden">Amount </span>
                   {money(preview.lines[i]?.amountCents ?? 0)}
                 </p>
-                <div className="flex justify-end lg:pt-1">
+                <div className="flex justify-end @min-[52rem]:pt-1">
                   <button
                     type="button"
                     aria-label={`Remove line ${i + 1}`}
@@ -357,31 +339,24 @@ export function OrderEditor({
         </div>
       </div>
 
-      <Labeled label="Notes" error={errors.notes}>
-        {(fid, d) => (
-          <textarea
-            id={fid}
-            name="notes"
-            rows={2}
-            maxLength={2000}
-            defaultValue={initial.notes}
-            aria-describedby={d}
-            placeholder="Delivery instructions, special requests…"
-            className={cn(control, "py-2")}
-          />
-        )}
-      </Labeled>
+      <Textarea
+        label="Notes"
+        name="notes"
+        rows={2}
+        maxLength={2000}
+        defaultValue={initial.notes}
+        placeholder="Delivery instructions, special requests…"
+      />
 
-      <div className="flex flex-wrap items-center gap-3">
-        <Button disabled={pending}>
-          {pending ? "Saving…" : id ? "Save changes" : "Create order"}
-        </Button>
+      <FormActions>
+        <SubmitButton>{id ? "Save changes" : "Create order"}</SubmitButton>
+        {!id && <EditorCancel href="/orders" />}
         {Object.keys(saveErrors).length > 0 && (
           <span className="text-sm text-danger">Please fix the highlighted fields.</span>
         )}
         <ErrorText>{formError}</ErrorText>
-      </div>
-    </form>
+      </FormActions>
+    </ActionForm>
   )
 }
 
@@ -390,6 +365,7 @@ export function OrderEditor({
 export function OrderActions({
   id,
   number,
+  version,
   status,
   hasStockLines,
   locationId,
@@ -399,6 +375,7 @@ export function OrderActions({
 }: {
   id: string
   number: string
+  version: string
   status: "draft" | "confirmed" | "fulfilled" | "cancelled"
   hasStockLines: boolean
   locationId: string | null
@@ -424,9 +401,17 @@ export function OrderActions({
     <div className="grid justify-items-end gap-2">
       <div className="flex flex-wrap justify-end gap-2">
         {status === "draft" && can.confirm && (
-          <Button disabled={pending} onClick={() => act(() => confirmOrderAction(id))}>
+          <ConfirmButton
+            confirmation={{
+              title: `Confirm order ${number}?`,
+              description: "This order will leave draft status.",
+              confirmLabel: "Confirm order",
+            }}
+            disabled={pending}
+            onConfirm={() => act(() => confirmOrderAction(id, version))}
+          >
             Confirm order
-          </Button>
+          </ConfirmButton>
         )}
         {status === "confirmed" && can.fulfill && (
           <>
@@ -449,12 +434,17 @@ export function OrderActions({
               disabled={pending || (hasStockLines && !shipFrom)}
               onClick={async () => {
                 if (
-                  !(await confirm(
-                    `Mark ${number} as fulfilled?${hasStockLines ? " Its products are taken out of stock now." : ""}`,
-                  ))
+                  !(await confirm({
+                    title: `Mark ${number} as fulfilled?`,
+                    description: hasStockLines
+                      ? `All products will leave ${locations.find((l) => l.id === shipFrom)?.name ?? "this location"}. This cannot be undone.`
+                      : undefined,
+                    confirmLabel: "Mark fulfilled",
+                    tone: "danger",
+                  }))
                 )
                   return
-                act(() => fulfillOrderAction(id, shipFrom || null))
+                act(() => fulfillOrderAction(id, shipFrom || null, version))
               }}
             >
               Fulfill
@@ -462,18 +452,24 @@ export function OrderActions({
           </>
         )}
         {(status === "confirmed" || status === "fulfilled") && can.invoice && !hasInvoice && (
-          <Button
+          <ConfirmButton
+            confirmation={{
+              title: `Create an invoice for ${number}?`,
+              description:
+                "The draft will use the saved order. You’ll need to discard it before changing the order.",
+              confirmLabel: "Create invoice",
+            }}
             variant="ghost"
             disabled={pending}
-            onClick={() =>
+            onConfirm={() =>
               act(
-                () => invoiceOrderAction(id),
+                () => invoiceOrderAction(id, version),
                 (r) => r.id && router.push(`/invoices/${r.id}`),
               )
             }
           >
             Create invoice
-          </Button>
+          </ConfirmButton>
         )}
         {can.write && status !== "draft" && (
           <Button
@@ -489,7 +485,7 @@ export function OrderActions({
             Duplicate
           </Button>
         )}
-        {status === "confirmed" && can.cancel && (
+        {status === "confirmed" && !hasInvoice && can.cancel && (
           <Button
             variant="danger"
             disabled={pending}
@@ -537,10 +533,12 @@ export function OrderActions({
 }
 
 export function OrderNoteBox({ id }: { id: string }) {
-  const { pending, submit, errors, formError } = useOrderAction()
+  const { pending, submit, errors, formError } = useModuleAction<OrderResult>()
   const [key, setKey] = useState(0)
   return (
-    <form
+    <ActionForm
+      pending={pending}
+      errors={errors}
       key={key}
       className="grid gap-2"
       onSubmit={(e) => {
@@ -560,14 +558,14 @@ export function OrderNoteBox({ id }: { id: string }) {
         placeholder="Add a note…"
         className={cn(control, "py-2")}
       />
-      <div className="flex items-center gap-3">
-        <Button size="sm" variant="ghost" disabled={pending}>
+      <FormActions>
+        <SubmitButton size="sm" variant="ghost">
           Add note
-        </Button>
+        </SubmitButton>
         {(errors.body || formError) && (
           <span className="text-xs text-danger">{errors.body ?? formError}</span>
         )}
-      </div>
-    </form>
+      </FormActions>
+    </ActionForm>
   )
 }

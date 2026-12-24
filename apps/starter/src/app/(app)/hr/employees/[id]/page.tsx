@@ -19,10 +19,11 @@ import {
   PAY_LABELS,
 } from "@templates/hr/definitions"
 import { Card } from "@templates/ui/card"
+import { EmptyState } from "@templates/ui/states"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound, redirect } from "next/navigation"
-
+import { BusinessStatus } from "@/components/business-status"
 import {
   AdjustmentForm,
   CancelLeaveButton,
@@ -31,6 +32,7 @@ import {
   TimeEntryRow,
 } from "@/components/hr"
 import { entryView, formatHrDay, formatLongDay, formatRange } from "@/components/hr-format"
+import { RecordDetail } from "@/components/record-detail"
 
 export const metadata: Metadata = { title: "Employee" }
 
@@ -88,168 +90,187 @@ export default async function EmployeePage({
         )}
       </div>
 
-      <div className="grid gap-6 md:grid-cols-2">
-        <Card className="p-5">
-          <h2 className="mb-2 font-semibold">Details</h2>
-          <dl className="divide-y text-sm">
-            {detail("Work email", e.workEmail)}
-            {detail("Phone", e.phone)}
-            {detail("Started", formatLongDay(e.startDate))}
-            {detail("Reports to", data.manager?.name)}
-            {detail("App account", data.account ? data.account.email : "Not linked")}
-            {data.reports.length > 0 &&
-              detail("Their team", data.reports.map((r) => r.name).join(", "))}
-          </dl>
-        </Card>
-        {canManage && (
-          <Card className="border-dashed p-5">
-            <h2 className="mb-2 font-semibold">Private</h2>
+      <RecordDetail
+        type="employee"
+        id={id}
+        events={[{ at: e.createdAt, label: "Employee record created" }]}
+      >
+        <div className="grid gap-6 md:grid-cols-2">
+          <Card className="p-5">
+            <h2 className="mb-2 font-semibold">Details</h2>
             <dl className="divide-y text-sm">
-              {detail(
-                "Pay",
-                e.payRateCents !== null && e.payType && e.payCurrency
-                  ? `${formatMoney(e.payRateCents, e.payCurrency)} ${PAY_LABELS[e.payType]}`
-                  : null,
-              )}
-              {detail("Birthday", e.birthDate ? formatLongDay(e.birthDate) : null)}
-              {detail("Home address", e.homeAddress)}
-              {detail(
-                "Emergency contact",
-                [e.emergencyContactName, e.emergencyContactPhone].filter(Boolean).join(" · "),
-              )}
-              {detail("Notes", e.privateNotes)}
+              {detail("Work email", e.workEmail)}
+              {detail("Phone", e.phone)}
+              {detail("Started", formatLongDay(e.startDate))}
+              {detail("Reports to", data.manager?.name)}
+              {detail("App account", data.account ? data.account.email : "Not linked")}
+              {data.reports.length > 0 &&
+                detail("Their team", data.reports.map((r) => r.name).join(", "))}
             </dl>
           </Card>
-        )}
-      </div>
-
-      <section aria-labelledby="leave" className="grid gap-3">
-        <h2 id="leave" className="font-semibold">
-          Leave in {leaveYearLabel(balances.year, balances.startMonth)}
-        </h2>
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {balances.types.map((b) => (
-            <li key={b.type.id} className="rounded-xl border px-4 py-3 text-sm">
-              <p className="text-muted-foreground">{b.type.name}</p>
-              <p className="mt-1 text-lg font-semibold tabular-nums">
-                {b.tracked
-                  ? `${formatDays(b.remainingHalfDays ?? 0)} left`
-                  : `${formatDays(b.takenHalfDays)} taken`}
-              </p>
-              <p className="text-xs text-muted-foreground">
-                {b.tracked &&
-                  `${formatDays(b.allowanceHalfDays ?? 0)}${b.adjustmentHalfDays ? ` ${b.adjustmentHalfDays > 0 ? "+" : "−"} ${formatDays(Math.abs(b.adjustmentHalfDays))}` : ""} · ${formatDays(b.takenHalfDays)} taken`}
-                {b.pendingHalfDays > 0 && ` · ${formatDays(b.pendingHalfDays)} waiting`}
-              </p>
-            </li>
-          ))}
-        </ul>
-        {canManage && e.status === "active" && (
-          <div className="grid gap-4 md:grid-cols-2">
-            <Card className="grid content-start gap-3 p-5">
-              <h3 className="font-medium">Record leave</h3>
-              <LeaveForm types={typeOptions} employeeId={id} />
-            </Card>
-            <Card className="grid content-start gap-3 p-5">
-              <h3 className="font-medium">Adjust the balance</h3>
-              <p className="text-sm text-muted-foreground">
-                Carry-over, extra days or a correction for this leave year.
-              </p>
-              <AdjustmentForm
-                employeeId={id}
-                year={balances.year}
-                types={types
-                  .filter((t) => t.allowanceHalfDays !== null)
-                  .map((t) => ({ id: t.id, name: t.name }))}
-              />
-            </Card>
-          </div>
-        )}
-        <Card className="overflow-hidden p-0">
-          {leave.length === 0 ? (
-            <p className="p-6 text-center text-sm text-muted-foreground">No leave on record.</p>
-          ) : (
-            <ul className="divide-y text-sm">
-              {leave.map((r) => (
-                <li
-                  key={r.id}
-                  className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5"
-                >
-                  <span>
-                    <span className="font-medium">{r.typeName}</span> ·{" "}
-                    {formatRange(r.startDay, r.endDay, r.halfDay)} · {formatDays(r.halfDays)}
-                  </span>
-                  <span className="flex items-center gap-2 text-muted-foreground">
-                    {LEAVE_STATUS_LABELS[r.status]}
-                    {canManage && (r.status === "approved" || r.status === "pending") && (
-                      <CancelLeaveButton id={r.id} />
-                    )}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-      </section>
-
-      <section aria-labelledby="time" className="grid gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="time" className="font-semibold">
-            Time, week of {formatHrDay(sheet.weekStart)}
-          </h2>
-          <div className="flex gap-2 text-sm">
-            <Link
-              href={`/hr/employees/${id}?week=${addDays(sheet.weekStart, -7)}`}
-              className="rounded-md border px-3 py-1 hover:bg-accent"
-            >
-              ←
-            </Link>
-            <Link
-              href={`/hr/employees/${id}?week=${addDays(sheet.weekStart, 7)}`}
-              className="rounded-md border px-3 py-1 hover:bg-accent"
-            >
-              →
-            </Link>
-          </div>
-        </div>
-        <Card className="grid gap-3 p-5">
-          {mine ? (
-            <>
-              <ul className="divide-y">
-                {mine.entries.map((x) => {
-                  const v = entryView(x, sheet.timeZone)
-                  return (
-                    <TimeEntryRow
-                      key={x.id}
-                      employeeId={id}
-                      entry={v.entry}
-                      label={v.label}
-                      canEdit={canManage}
-                    />
-                  )
-                })}
-              </ul>
-              <p className="text-sm">
-                Total{" "}
-                <span className="font-medium tabular-nums">{formatHours(mine.totalMinutes)}</span>
-                {mine.overtimeMinutes > 0 && (
-                  <span className="text-warning">
-                    {" "}
-                    · {formatHours(mine.overtimeMinutes)} overtime
-                  </span>
-                )}
-              </p>
-            </>
-          ) : (
-            <p className="text-sm text-muted-foreground">No time this week.</p>
-          )}
           {canManage && (
-            <div className="border-t pt-3">
-              <TimeEntryForm employeeId={id} />
+            <Card className="border-dashed p-5">
+              <h2 className="mb-2 font-semibold">Private</h2>
+              <dl className="divide-y text-sm">
+                {detail(
+                  "Pay",
+                  e.payRateCents !== null && e.payType && e.payCurrency
+                    ? `${formatMoney(e.payRateCents, e.payCurrency)} ${PAY_LABELS[e.payType]}`
+                    : null,
+                )}
+                {detail("Birthday", e.birthDate ? formatLongDay(e.birthDate) : null)}
+                {detail("Home address", e.homeAddress)}
+                {detail(
+                  "Emergency contact",
+                  [e.emergencyContactName, e.emergencyContactPhone].filter(Boolean).join(" · "),
+                )}
+                {detail("Notes", e.privateNotes)}
+              </dl>
+            </Card>
+          )}
+        </div>
+
+        <section aria-labelledby="leave" className="grid gap-3">
+          <h2 id="leave" className="font-semibold">
+            Leave in {leaveYearLabel(balances.year, balances.startMonth)}
+          </h2>
+          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {balances.types.map((b) => (
+              <li key={b.type.id} className="rounded-xl border px-4 py-3 text-sm">
+                <p className="text-muted-foreground">{b.type.name}</p>
+                <p className="mt-1 text-lg font-semibold tabular-nums">
+                  {b.tracked
+                    ? `${formatDays(b.remainingHalfDays ?? 0)} left`
+                    : `${formatDays(b.takenHalfDays)} taken`}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {b.tracked &&
+                    `${formatDays(b.allowanceHalfDays ?? 0)}${b.adjustmentHalfDays ? ` ${b.adjustmentHalfDays > 0 ? "+" : "−"} ${formatDays(Math.abs(b.adjustmentHalfDays))}` : ""} · ${formatDays(b.takenHalfDays)} taken`}
+                  {b.pendingHalfDays > 0 && ` · ${formatDays(b.pendingHalfDays)} waiting`}
+                </p>
+              </li>
+            ))}
+          </ul>
+          {canManage && e.status === "active" && (
+            <div className="grid gap-4 md:grid-cols-2">
+              <Card className="grid content-start gap-3 p-5">
+                {e.userId === ctx.user.id ? (
+                  <>
+                    <h3 className="font-medium">Your leave</h3>
+                    <Link href="/hr/me" className="text-sm underline">
+                      Request leave for another reviewer to approve
+                    </Link>
+                  </>
+                ) : (
+                  <>
+                    <h3 className="font-medium">Record leave</h3>
+                    <LeaveForm types={typeOptions} employeeId={id} />
+                  </>
+                )}
+              </Card>
+              <Card className="grid content-start gap-3 p-5">
+                <h3 className="font-medium">Adjust the balance</h3>
+                <p className="text-sm text-muted-foreground">
+                  Carry-over, extra days or a correction for this leave year.
+                </p>
+                <AdjustmentForm
+                  employeeId={id}
+                  year={balances.year}
+                  types={types
+                    .filter((t) => t.allowanceHalfDays !== null)
+                    .map((t) => ({ id: t.id, name: t.name }))}
+                />
+              </Card>
             </div>
           )}
-        </Card>
-      </section>
+          <Card className="overflow-hidden p-0">
+            {leave.length === 0 ? (
+              <EmptyState title="No leave on record." />
+            ) : (
+              <ul className="divide-y text-sm">
+                {leave.map((r) => (
+                  <li
+                    key={r.id}
+                    className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5"
+                  >
+                    <span>
+                      <span className="font-medium">{r.typeName}</span> ·{" "}
+                      {formatRange(r.startDay, r.endDay, r.halfDay)} · {formatDays(r.halfDays)}
+                    </span>
+                    <span className="flex items-center gap-2 text-muted-foreground">
+                      <BusinessStatus status={r.status}>
+                        {LEAVE_STATUS_LABELS[r.status]}
+                      </BusinessStatus>
+                      {canManage && (r.status === "approved" || r.status === "pending") && (
+                        <CancelLeaveButton id={r.id} />
+                      )}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+        </section>
+
+        <section aria-labelledby="time" className="grid gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="time" className="font-semibold">
+              Time, week of {formatHrDay(sheet.weekStart)}
+            </h2>
+            <div className="flex gap-2 text-sm">
+              <Link
+                href={`/hr/employees/${id}?week=${addDays(sheet.weekStart, -7)}`}
+                className="rounded-md border px-3 py-1 hover:bg-accent"
+              >
+                ←
+              </Link>
+              <Link
+                href={`/hr/employees/${id}?week=${addDays(sheet.weekStart, 7)}`}
+                className="rounded-md border px-3 py-1 hover:bg-accent"
+              >
+                →
+              </Link>
+            </div>
+          </div>
+          <Card className="grid gap-3 p-5">
+            {mine ? (
+              <>
+                <ul className="divide-y">
+                  {mine.entries.map((x) => {
+                    const v = entryView(x, sheet.timeZone)
+                    return (
+                      <TimeEntryRow
+                        key={x.id}
+                        employeeId={id}
+                        entry={v.entry}
+                        label={v.label}
+                        canEdit={canManage}
+                      />
+                    )
+                  })}
+                </ul>
+                <p className="text-sm">
+                  Total{" "}
+                  <span className="font-medium tabular-nums">{formatHours(mine.totalMinutes)}</span>
+                  {mine.overtimeMinutes > 0 && (
+                    <span className="text-warning">
+                      {" "}
+                      · {formatHours(mine.overtimeMinutes)} overtime
+                    </span>
+                  )}
+                </p>
+              </>
+            ) : (
+              <EmptyState compact className="p-0" title="No time this week." />
+            )}
+            {canManage && (
+              <div className="border-t pt-3">
+                <TimeEntryForm employeeId={id} />
+              </div>
+            )}
+          </Card>
+        </section>
+      </RecordDetail>
     </div>
   )
 }

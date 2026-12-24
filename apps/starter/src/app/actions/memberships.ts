@@ -1,6 +1,6 @@
 "use server"
 
-import { AuthError, can, requirePermission } from "@templates/auth/guards"
+import { AuthError, can } from "@templates/auth/guards"
 import type { Permissions } from "@templates/auth/permissions"
 import {
   type CheckInResult,
@@ -24,15 +24,15 @@ import {
   updateMembershipSettings,
   voidCheckIn,
 } from "@templates/memberships"
-
 import { flushEventsLater } from "@/lib/events"
+import { requireModulePermission } from "@/lib/module-access"
 
 export type MembershipResult =
   | { ok: true; id?: string; emailed?: boolean }
   | { ok: false; error: string; fieldErrors?: Record<string, string> }
 
 async function ctxWith(permission: Permissions) {
-  const { user, orgId } = await requirePermission(permission)
+  const { user, orgId } = await requireModulePermission("memberships", permission)
   // Whatever this action announces runs after the response.
   flushEventsLater(orgId)
   return { orgId, user: { id: user.id, name: user.name, email: user.email } }

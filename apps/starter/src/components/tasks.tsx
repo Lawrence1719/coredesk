@@ -17,10 +17,22 @@ import {
 } from "@templates/tasks/definitions"
 import { Button } from "@templates/ui/button"
 import { cn } from "@templates/ui/cn"
-import { type ConfirmOptions, confirm } from "@templates/ui/confirm"
+import { ConfirmButton, type ConfirmOptions, confirm, confirmForm } from "@templates/ui/confirm"
 import { DatePicker } from "@templates/ui/date-picker"
-import { ErrorText, Select } from "@templates/ui/form"
-import { toast } from "@templates/ui/toast"
+import {
+  ActionForm,
+  CancelButton,
+  Choice,
+  control,
+  ErrorText,
+  FormActions,
+  Input,
+  Select,
+  SubmitButton,
+  Textarea,
+} from "@templates/ui/form"
+import { EmptyState } from "@templates/ui/states"
+import { notifyAction } from "@templates/ui/toast"
 import { CheckSquare, MessageSquare, Plus, Repeat, Trash2, X } from "lucide-react"
 import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
@@ -41,35 +53,12 @@ import {
   type TaskResult,
   updateTaskAction,
 } from "@/app/actions/tasks"
-import { Choice, control, Input, Labeled } from "@/components/fields"
+import { BusinessStatus } from "@/components/business-status"
+import { useCreationHost } from "./quick-create-context"
+import { useModuleAction } from "./use-module-action"
 
 type Member = { id: string; name: string }
 type Option = { id: string; name: string }
-
-function useTaskAction() {
-  const router = useRouter()
-  const [pending, start] = useTransition()
-  const [result, setResult] = useState<TaskResult | null>(null)
-  const submit = (fn: () => Promise<TaskResult>, onOk?: (r: TaskResult & { ok: true }) => void) =>
-    start(async () => {
-      let r: Awaited<ReturnType<typeof fn>>
-      try {
-        r = await fn()
-      } catch (e) {
-        // A crash or a dropped connection: say so instead of breaking the page.
-        toast.error(e)
-        return
-      }
-      setResult(r)
-      if (r.ok) {
-        onOk?.(r)
-        router.refresh()
-      }
-    })
-  const errors = result && !result.ok ? (result.fieldErrors ?? {}) : {}
-  const formError = result && !result.ok && !result.fieldErrors ? result.error : null
-  return { pending, submit, errors, formError, reset: () => setResult(null) }
-}
 
 /** Today in the viewer's own timezone, so "due today" matches their calendar. */
 function useToday() {
@@ -133,11 +122,8 @@ export function CompleteToggle({
         const done = e.target.checked
         setOptimistic(done)
         start(async () => {
-          const r = await setTaskStatusAction(id, done ? "done" : "todo")
-          if (!r.ok) {
-            setOptimistic(!done)
-            alert(r.error)
-          }
+          const r = await notifyAction(() => setTaskStatusAction(id, done ? "done" : "todo"))
+          if (!r) setOptimistic(!done)
           router.refresh()
         })
       }}
@@ -193,7 +179,7 @@ function TaskLine({ t, showAssignee }: { t: TaskRow; showAssignee: boolean }) {
             </Link>
           )}
           {t.status === "in_progress" && (
-            <span className="rounded-full bg-accent px-1.5 py-0.5 text-[11px]">In progress</span>
+            <BusinessStatus status="in_progress">In progress</BusinessStatus>
           )}
         </div>
         <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground [&_svg]:size-3">
@@ -240,10 +226,7 @@ export function TaskList({
   empty: string
 }) {
   const t = useToday()
-  if (tasks.length === 0)
-    return (
-      <p className="rounded-xl border p-10 text-center text-sm text-muted-foreground">{empty}</p>
-    )
+  if (tasks.length === 0) return <EmptyState className="rounded-xl border" title={empty} />
   if (!grouped || t === null)
     return (
       <ul className="divide-y rounded-xl border">
@@ -289,10 +272,13 @@ export function QuickAdd({
   projectId?: string
   placeholder?: string
 }) {
-  const { pending, submit, errors, formError } = useTaskAction()
+  const { pending, submit, errors, formError } = useModuleAction<TaskResult>()
+  const quick = useCreationHost(pending)
   const [key, setKey] = useState(0)
   return (
-    <form
+    <ActionForm
+      pending={pending}
+      errors={errors}
       key={key}
       noValidate
       className="grid gap-1.5"
@@ -301,13 +287,16 @@ export function QuickAdd({
         const f = new FormData(e.currentTarget)
         submit(
           () =>
-            createTaskAction({
-              title: String(f.get("title") ?? ""),
-              dueOn: String(f.get("dueOn") ?? ""),
-              assigneeId,
-              projectId,
-            }),
-          () => setKey((k) => k + 1),
+            createTaskAction(
+              {
+                title: String(f.get("title") ?? ""),
+                dueOn: String(f.get("dueOn") ?? ""),
+                assigneeId,
+                projectId,
+              },
+              quick?.orgId,
+            ),
+          (r) => (quick && r.id ? quick.created(r.id) : setKey((k) => k + 1)),
         )
       }}
     >
@@ -317,6 +306,7 @@ export function QuickAdd({
           <input
             name="title"
             aria-label="New task"
+            autoFocus={!!quick}
             placeholder={placeholder}
             maxLength={200}
             aria-invalid={!!errors.title || undefined}
@@ -327,16 +317,16 @@ export function QuickAdd({
           name="dueOn"
           aria-label="Due date"
           placeholder="Due date"
-          className="w-44 [&>button]:h-10"
+          className={cn("w-44 [&>button]:h-10", quick && "max-sm:w-full")}
         />
-        <Button className="h-10" disabled={pending}>
-          Add
-        </Button>
+        <SubmitButton className={cn("h-10", quick && "max-sm:w-full")}>
+          {quick ? "Add task" : "Add"}
+        </SubmitButton>
       </div>
       {(errors.title || errors.dueOn || formError) && (
         <span className="text-xs text-danger">{errors.title ?? errors.dueOn ?? formError}</span>
       )}
-    </form>
+    </ActionForm>
   )
 }
 
@@ -456,11 +446,13 @@ export function TaskEditor({
   projects: Option[]
   canEdit: boolean
 }) {
-  const { pending, submit, errors, formError } = useTaskAction()
+  const { pending, submit, errors, formError } = useModuleAction<TaskResult>()
   const [saved, setSaved] = useState(false)
   const [recurrence, setRecurrence] = useState(initial.recurrence)
   return (
-    <form
+    <ActionForm
+      pending={pending}
+      errors={errors}
       noValidate
       className="grid gap-4"
       onChange={() => setSaved(false)}
@@ -475,60 +467,32 @@ export function TaskEditor({
       }}
     >
       <fieldset disabled={!canEdit} className="grid gap-4">
-        <Input
-          label="Title"
-          name="title"
-          defaultValue={initial.title}
-          error={errors.title}
-          maxLength={200}
+        <Input label="Title" name="title" defaultValue={initial.title} maxLength={200} />
+        <Textarea
+          label="Description"
+          name="description"
+          rows={5}
+          maxLength={10_000}
+          defaultValue={initial.description}
+          placeholder="Details, links, what done looks like…"
         />
-        <Labeled label="Description" error={errors.description}>
-          {(fid, d) => (
-            <textarea
-              id={fid}
-              name="description"
-              rows={5}
-              maxLength={10_000}
-              defaultValue={initial.description}
-              aria-describedby={d}
-              placeholder="Details, links, what done looks like…"
-              className={cn(control, "py-2")}
-            />
-          )}
-        </Labeled>
         <div className="grid gap-4 sm:grid-cols-3">
-          <Choice label="Status" name="status" defaultValue={initial.status} error={errors.status}>
+          <Choice label="Status" name="status" defaultValue={initial.status}>
             {TASK_STATUSES.map((s) => (
               <option key={s} value={s}>
                 {STATUS_LABELS[s]}
               </option>
             ))}
           </Choice>
-          <Choice
-            label="Priority"
-            name="priority"
-            defaultValue={initial.priority}
-            error={errors.priority}
-          >
+          <Choice label="Priority" name="priority" defaultValue={initial.priority}>
             {TASK_PRIORITIES.map((p) => (
               <option key={p} value={p}>
                 {PRIORITY_LABELS[p]}
               </option>
             ))}
           </Choice>
-          <Input
-            label="Due"
-            name="dueOn"
-            type="date"
-            defaultValue={initial.dueOn}
-            error={errors.dueOn}
-          />
-          <Choice
-            label="Assignee"
-            name="assigneeId"
-            defaultValue={initial.assigneeId}
-            error={errors.assigneeId}
-          >
+          <Input label="Due" name="dueOn" type="date" defaultValue={initial.dueOn} />
+          <Choice label="Assignee" name="assigneeId" defaultValue={initial.assigneeId}>
             <option value="">Unassigned</option>
             {members.map((m) => (
               <option key={m.id} value={m.id}>
@@ -536,12 +500,7 @@ export function TaskEditor({
               </option>
             ))}
           </Choice>
-          <Choice
-            label="Project"
-            name="projectId"
-            defaultValue={initial.projectId}
-            error={errors.projectId}
-          >
+          <Choice label="Project" name="projectId" defaultValue={initial.projectId}>
             <option value="">No project</option>
             {projects.map((p) => (
               <option key={p.id} value={p.id}>
@@ -571,22 +530,20 @@ export function TaskEditor({
               max={365}
               defaultValue={initial.recurrenceInterval}
               disabled={recurrence === "none"}
-              error={errors.recurrenceInterval}
             />
           </div>
         </div>
       </fieldset>
       {canEdit && (
-        <div className="flex flex-wrap items-center gap-3">
-          <Button disabled={pending}>{pending ? "Saving…" : "Save"}</Button>
+        <FormActions>
+          <SubmitButton>Save</SubmitButton>
           {saved && <span className="text-sm text-success">Saved</span>}
-          {Object.keys(errors).length > 0 && (
-            <span className="text-sm text-danger">Please fix the highlighted fields.</span>
-          )}
-          <ErrorText>{formError}</ErrorText>
-        </div>
+          <ErrorText>
+            {Object.keys(errors).length ? "Please fix the highlighted fields." : formError}
+          </ErrorText>
+        </FormActions>
       )}
-    </form>
+    </ActionForm>
   )
 }
 
@@ -600,14 +557,13 @@ export function Checklist({
   canEdit: boolean
 }) {
   const router = useRouter()
-  const { pending, submit, errors, formError } = useTaskAction()
+  const { pending, submit, errors, formError } = useModuleAction<TaskResult>()
   const [busy, start] = useTransition()
   const [key, setKey] = useState(0)
   const done = items.filter((i) => i.done).length
   const act = (fn: () => Promise<TaskResult>) =>
     start(async () => {
-      const r = await fn()
-      if (!r.ok) alert(r.error)
+      await notifyAction(fn)
       router.refresh()
     })
   return (
@@ -653,7 +609,17 @@ export function Checklist({
                 type="button"
                 aria-label={`Remove ${i.text}`}
                 disabled={busy}
-                onClick={() => act(() => deleteChecklistItemAction(i.id))}
+                onClick={async () => {
+                  if (
+                    await confirm({
+                      title: "Remove this checklist item?",
+                      description: i.text,
+                      confirmLabel: "Remove item",
+                      tone: "danger",
+                    })
+                  )
+                    act(() => deleteChecklistItemAction(i.id))
+                }}
                 className="rounded p-1 text-muted-foreground opacity-0 group-hover:opacity-100 hover:text-danger focus-visible:opacity-100"
               >
                 <X className="size-3.5" />
@@ -663,7 +629,8 @@ export function Checklist({
         ))}
       </ul>
       {canEdit && (
-        <form
+        <ActionForm
+          pending={pending}
           key={key}
           className="flex gap-2"
           onSubmit={(e) => {
@@ -682,10 +649,10 @@ export function Checklist({
             maxLength={300}
             className={cn(control, "h-8 flex-1")}
           />
-          <Button size="sm" variant="ghost" disabled={pending}>
+          <SubmitButton size="sm" variant="ghost">
             Add
-          </Button>
-        </form>
+          </SubmitButton>
+        </ActionForm>
       )}
       {(errors.text || formError) && (
         <span className="text-xs text-danger">{errors.text ?? formError}</span>
@@ -695,10 +662,12 @@ export function Checklist({
 }
 
 export function CommentBox({ taskId }: { taskId: string }) {
-  const { pending, submit, errors, formError } = useTaskAction()
+  const { pending, submit, errors, formError } = useModuleAction<TaskResult>()
   const [key, setKey] = useState(0)
   return (
-    <form
+    <ActionForm
+      pending={pending}
+      errors={errors}
       key={key}
       className="grid gap-2"
       onSubmit={(e) => {
@@ -718,28 +687,30 @@ export function CommentBox({ taskId }: { taskId: string }) {
         placeholder="Write a comment…"
         className={cn(control, "py-2")}
       />
-      <div className="flex items-center gap-3">
-        <Button size="sm" disabled={pending}>
-          {pending ? "Posting…" : "Comment"}
-        </Button>
+      <FormActions>
+        <SubmitButton pendingLabel="Posting…" size="sm">
+          Comment
+        </SubmitButton>
         {(errors.body || formError) && (
           <span className="text-xs text-danger">{errors.body ?? formError}</span>
         )}
-      </div>
-    </form>
+      </FormActions>
+    </ActionForm>
   )
 }
 
-function ConfirmButton({
+function TaskActionButton({
   label,
   confirmText,
+  success,
   run,
   variant = "danger",
   size = "md",
   icon = true,
 }: {
   label: string
-  confirmText?: string | ConfirmOptions
+  confirmText: ConfirmOptions
+  success?: string
   run: () => Promise<TaskResult | undefined>
   variant?: "danger" | "ghost" | "quiet"
   size?: "md" | "sm" | "icon"
@@ -748,28 +719,27 @@ function ConfirmButton({
   const router = useRouter()
   const [pending, start] = useTransition()
   return (
-    <Button
+    <ConfirmButton
+      confirmation={confirmText}
       variant={variant}
       size={size}
       disabled={pending}
       aria-label={size === "icon" ? label : undefined}
-      onClick={async () => {
-        if (confirmText && !(await confirm(confirmText))) return
+      onConfirm={() => {
         start(async () => {
-          const r = await run()
-          if (r && !r.ok) alert(r.error)
+          await notifyAction(run, success)
           router.refresh()
         })
       }}
     >
       {icon && <Trash2 />}
       {size !== "icon" && label}
-    </Button>
+    </ConfirmButton>
   )
 }
 
 export const DeleteTaskButton = ({ id, title }: { id: string; title: string }) => (
-  <ConfirmButton
+  <TaskActionButton
     label="Delete task"
     confirmText={{
       title: `Delete "${title}"?`,
@@ -782,11 +752,12 @@ export const DeleteTaskButton = ({ id, title }: { id: string; title: string }) =
 )
 
 export const DeleteCommentButton = ({ id }: { id: string }) => (
-  <ConfirmButton
+  <TaskActionButton
     label="Delete comment"
     size="icon"
     variant="quiet"
     confirmText={{ title: "Delete this comment?", tone: "danger", confirmLabel: "Delete" }}
+    success="Comment deleted"
     run={() => deleteCommentAction(id)}
   />
 )
@@ -796,7 +767,7 @@ export const DeleteCommentButton = ({ id }: { id: string }) => (
 export function NewProjectForm() {
   const router = useRouter()
   const [open, setOpen] = useState(false)
-  const { pending, submit, errors, formError, reset } = useTaskAction()
+  const { pending, submit, errors, formError, reset } = useModuleAction<TaskResult>()
   if (!open)
     return (
       <Button onClick={() => setOpen(true)}>
@@ -804,7 +775,9 @@ export function NewProjectForm() {
       </Button>
     )
   return (
-    <form
+    <ActionForm
+      pending={pending}
+      errors={errors}
       noValidate
       className="grid w-full gap-3 rounded-xl border p-4 sm:max-w-md"
       onSubmit={(e) => {
@@ -820,23 +793,19 @@ export function NewProjectForm() {
         )
       }}
     >
-      <Input label="Project name" name="name" autoFocus maxLength={120} error={errors.name} />
-      <Input label="Description" name="description" maxLength={2000} error={errors.description} />
+      <Input label="Project name" name="name" autoFocus maxLength={120} />
+      <Input label="Description" name="description" maxLength={2000} />
       <ErrorText>{formError}</ErrorText>
       <div className="flex gap-2">
-        <Button disabled={pending}>{pending ? "Creating…" : "Create"}</Button>
-        <Button
-          type="button"
-          variant="quiet"
+        <SubmitButton pendingLabel="Creating…">Create</SubmitButton>
+        <CancelButton
           onClick={() => {
             reset()
             setOpen(false)
           }}
-        >
-          Cancel
-        </Button>
+        />
       </div>
-    </form>
+    </ActionForm>
   )
 }
 
@@ -851,13 +820,19 @@ export function ProjectActions({
 }) {
   return (
     <div className="flex gap-2">
-      <ConfirmButton
+      <TaskActionButton
         label={archived ? "Restore" : "Archive"}
         variant="ghost"
         icon={false}
+        confirmText={{
+          title: `${archived ? "Restore" : "Archive"} “${name}”?`,
+          confirmLabel: archived ? "Restore project" : "Archive project",
+          tone: archived ? "default" : "danger",
+        }}
+        success={archived ? "Project restored" : "Project archived"}
         run={() => setProjectStatusAction(id, !archived)}
       />
-      <ConfirmButton
+      <TaskActionButton
         label="Delete"
         confirmText={{
           title: `Delete "${name}" and every task in it?`,
@@ -892,8 +867,7 @@ export function StatusSelect({
       onChange={(e) => {
         const next = e.target.value
         start(async () => {
-          const r = await setTaskStatusAction(id, next)
-          if (!r.ok) alert(r.error)
+          await notifyAction(() => setTaskStatusAction(id, next))
           router.refresh()
         })
       }}
@@ -919,11 +893,20 @@ export function AutoTaskRouting({
   const [pending, start] = useTransition()
   const [saved, setSaved] = useState<string | null>(null)
   return (
-    <form
+    <ActionForm
+      pending={pending}
       className="flex flex-wrap items-end gap-3 rounded-xl border p-4 text-sm"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault()
         const f = new FormData(e.currentTarget)
+        if (
+          !(await confirmForm(e.currentTarget, {
+            title: "Change automatic assignments?",
+            description: "New reorder and collection tasks will follow these assignments.",
+            confirmLabel: "Save assignments",
+          }))
+        )
+          return
         start(async () => {
           const r = await setTaskRoutingAction(
             String(f.get("reorders") ?? ""),
@@ -962,10 +945,8 @@ export function AutoTaskRouting({
           </option>
         ))}
       </Choice>
-      <Button variant="ghost" disabled={pending}>
-        Save
-      </Button>
+      <SubmitButton variant="ghost">Save</SubmitButton>
       {saved && <span className="text-xs text-muted-foreground">{saved}</span>}
-    </form>
+    </ActionForm>
   )
 }

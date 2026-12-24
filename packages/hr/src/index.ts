@@ -1,4 +1,6 @@
 export * from "./definitions"
+export { type PayrollWeek, weeklyPayroll } from "./payroll"
+export { changePayroll, type PayrollCommand, payrollDesk } from "./payroll-runs"
 export {
   addHoliday,
   addLeaveAdjustment,

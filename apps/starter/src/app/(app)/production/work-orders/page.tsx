@@ -7,12 +7,13 @@ import {
   WORK_ORDER_STATUSES,
   type WorkOrderStatus,
 } from "@templates/production"
-import { Card, PageHeader } from "@templates/ui/card"
+import { PageHeader } from "@templates/ui/card"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { redirect } from "next/navigation"
-
 import { WorkOrderStatusBadge } from "@/components/production"
+import { RecordTable } from "@/components/record-table"
+import { pageInfo, tableParams } from "@/lib/table"
 
 export const metadata: Metadata = { title: "Work orders" }
 
@@ -22,12 +23,14 @@ export default async function WorkOrdersPage({
   const { orgId } = await requirePermission({ production: ["read"] }).catch(() =>
     redirect("/dashboard"),
   )
-  const raw = (await searchParams).status
+  const sp = await searchParams
+  const table = tableParams(sp)
+  const raw = sp.status
   const status = WORK_ORDER_STATUSES.includes(raw as WorkOrderStatus)
     ? (raw as WorkOrderStatus)
     : undefined
   const [rows, canWrite] = await Promise.all([
-    listWorkOrders(orgId, { status }),
+    listWorkOrders(orgId, { table, status }),
     can({ production: ["write"] }),
   ])
   return (
@@ -46,67 +49,63 @@ export default async function WorkOrdersPage({
           ) : null
         }
       />
-      <nav className="flex flex-wrap gap-1.5 text-xs" aria-label="Filter by status">
-        <Link
-          href="/production/work-orders"
-          className={`rounded-full border px-2.5 py-1 ${!status ? "bg-accent font-medium" : "hover:bg-accent"}`}
-        >
-          All
-        </Link>
-        {WORK_ORDER_STATUSES.map((s) => (
-          <Link
-            key={s}
-            href={`/production/work-orders?status=${s}`}
-            className={`rounded-full border px-2.5 py-1 ${status === s ? "bg-accent font-medium" : "hover:bg-accent"}`}
-          >
-            {STATUS_LABELS[s]}
-          </Link>
-        ))}
-      </nav>
-      <Card className="overflow-x-auto p-0">
-        {rows.length === 0 ? (
-          <p className="p-5 text-sm text-muted-foreground">No work orders here.</p>
-        ) : (
-          <table className="w-full text-sm">
-            <thead className="border-b text-left text-xs text-muted-foreground">
-              <tr>
-                <th className="px-4 py-2 font-medium">Work order</th>
-                <th className="px-4 py-2 font-medium">Product</th>
-                <th className="px-4 py-2 text-right font-medium">Made</th>
-                <th className="px-4 py-2 font-medium">Due</th>
-                <th className="px-4 py-2 font-medium">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {rows.map(({ wo, productName, unit, locationName, orderNumber }) => (
-                <tr key={wo.id}>
-                  <td className="px-4 py-2.5">
-                    <Link
-                      href={`/production/work-orders/${wo.id}`}
-                      className="font-medium hover:underline"
-                    >
-                      {wo.number}
-                    </Link>
-                    <span className="block text-xs text-muted-foreground">
-                      {SOURCE_LABELS[wo.source]}
-                      {orderNumber && ` · ${orderNumber}`} · {locationName}
-                    </span>
-                  </td>
-                  <td className="px-4 py-2.5">{productName}</td>
-                  <td className="px-4 py-2.5 text-right tabular-nums">
-                    {formatQuantity(wo.producedMilli, unit)} /{" "}
-                    {formatQuantity(wo.quantityMilli, unit)}
-                  </td>
-                  <td className="px-4 py-2.5 text-muted-foreground">{wo.dueOn ?? "—"}</td>
-                  <td className="px-4 py-2.5">
-                    <WorkOrderStatusBadge status={wo.status} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </Card>
+
+      <RecordTable
+        filters={[
+          {
+            key: "status",
+            label: "All statuses",
+            options: WORK_ORDER_STATUSES.map((value) => ({ value, label: STATUS_LABELS[value] })),
+          },
+        ]}
+        scope={orgId}
+        label="Work orders"
+        {...pageInfo(table, rows)}
+        search="Order, product or location…"
+        empty="No work orders yet."
+        emptyDescription={
+          canWrite ? "Create a work order to start tracking production." : undefined
+        }
+        columns={[
+          { key: "number", label: "Work order", sortable: true },
+          { key: "product", label: "Product", sortable: true },
+          { key: "made", label: "Made", sortable: true, numeric: true, secondary: true },
+          { key: "due", label: "Due", sortable: true, secondary: true },
+          { key: "status", label: "Status", sortable: true },
+        ]}
+        rows={rows.map(({ wo, productName, unit, locationName, orderNumber }) => {
+          return {
+            id: wo.id,
+            label: wo.number,
+            links: [{ label: "Open record", href: `/production/work-orders/${wo.id}` }],
+            cells: {
+              number: (
+                <>
+                  <Link
+                    href={`/production/work-orders/${wo.id}`}
+                    className="font-medium hover:underline"
+                  >
+                    {wo.number}
+                  </Link>
+                  <span className="block text-xs text-muted-foreground">
+                    {SOURCE_LABELS[wo.source]}
+                    {orderNumber && ` · ${orderNumber}`} · {locationName}
+                  </span>
+                </>
+              ),
+              product: productName,
+              made: (
+                <div className="text-right tabular-nums">
+                  {formatQuantity(wo.producedMilli, unit)} /{" "}
+                  {formatQuantity(wo.quantityMilli, unit)}
+                </div>
+              ),
+              due: <div className="text-muted-foreground">{wo.dueOn ?? "—"}</div>,
+              status: <WorkOrderStatusBadge status={wo.status} />,
+            },
+          }
+        })}
+      />
     </>
   )
 }

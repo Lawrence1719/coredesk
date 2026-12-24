@@ -15,11 +15,14 @@ import { cn } from "@templates/ui/cn"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound, redirect } from "next/navigation"
-
+import { DocumentLink } from "@/components/document-link"
 import { formatDay } from "@/components/invoice-document"
 import { OrderBadge } from "@/components/order-badge"
 import { OrderActions, OrderEditor, OrderNoteBox } from "@/components/orders"
+import { RecordDetail } from "@/components/record-detail"
 import { timeAgo } from "@/components/time-ago"
+import { deskAccess } from "@/lib/desk-access"
+import { orderFlow } from "@/lib/record-workflows"
 
 export const metadata: Metadata = { title: "Order" }
 
@@ -27,6 +30,8 @@ const when = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "sh
 
 export default async function OrderPage({ params }: PageProps<"/orders/[id]">) {
   const { id } = await params
+  const { allowed, features } = await deskAccess()
+  const showInvoices = allowed.includes("/invoices")
   const ctx = await requirePermission({ order: ["read"] }).catch(() => redirect("/dashboard"))
   const data = await getOrder(ctx, id).catch((e) => {
     if (e instanceof OrderError) notFound()
@@ -41,9 +46,12 @@ export default async function OrderPage({ params }: PageProps<"/orders/[id]">) {
     can({ invoice: ["write"] }),
     orderOptions(ctx),
   ])
-  const t = today()
+  const t = today(features.business.timeZone)
+  const hasInvoice = !!invoice && invoice.status !== "void"
+  const hasStockLines = lines.some((l) => l.productId)
+  const canShip = !hasStockLines || (features.modules.inventory && options.locations.length > 0)
   const due = o.status === "confirmed" && !!o.requestedOn && o.requestedOn <= t
-  const editable = isEditable(o.status) && canWrite
+  const editable = isEditable(o.status) && canWrite && !hasInvoice
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
@@ -57,11 +65,14 @@ export default async function OrderPage({ params }: PageProps<"/orders/[id]">) {
             <OrderBadge status={o.status} due={due} />
           </h1>
           <p className="text-sm text-muted-foreground">
-            {customer && (
-              <Link href={`/customers/${customer.id}`} className="hover:underline">
-                {customer.name}
-              </Link>
-            )}
+            {customer &&
+              (allowed.includes("/customers") ? (
+                <Link href={`/customers/${customer.id}`} className="hover:underline">
+                  {customer.name}
+                </Link>
+              ) : (
+                customer.name
+              ))}
             {" · "}ordered {formatDay(o.orderDate)}
             {o.requestedOn && (
               <span className={cn(due && "text-danger")}>
@@ -71,144 +82,36 @@ export default async function OrderPage({ params }: PageProps<"/orders/[id]">) {
             )}
           </p>
         </div>
-        <OrderActions
-          id={o.id}
-          number={o.number}
-          status={o.status}
-          hasStockLines={lines.some((l) => l.productId)}
-          locationId={o.locationId}
-          locations={options.locations}
-          hasInvoice={!!o.invoiceId}
-          can={{
-            write: canWrite,
-            confirm: canConfirm,
-            fulfill: canFulfill,
-            cancel: canCancel,
-            invoice: canInvoice,
-          }}
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          <DocumentLink kind="order" id={o.id} />
+          <OrderActions
+            key={o.updatedAt.toISOString()}
+            version={o.updatedAt.toISOString()}
+            id={o.id}
+            number={o.number}
+            status={o.status}
+            hasStockLines={hasStockLines}
+            locationId={options.locations.some((l) => l.id === o.locationId) ? o.locationId : null}
+            locations={options.locations}
+            hasInvoice={hasInvoice}
+            can={{
+              write: canWrite,
+              confirm: canConfirm,
+              fulfill: canFulfill && canShip,
+              cancel: canCancel,
+              invoice: showInvoices && canInvoice,
+            }}
+          />
+        </div>
       </div>
 
-      {o.status === "cancelled" && o.cancelReason && (
-        <p className="rounded-lg border border-danger/40 px-4 py-3 text-sm">
-          <span className="font-medium">Cancelled:</span> {o.cancelReason}
-        </p>
-      )}
-
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <Card className={cn(editable ? "" : "p-0")}>
-          {editable ? (
-            <OrderEditor
-              key={o.updatedAt.toISOString()}
-              id={o.id}
-              customers={options.customers}
-              products={options.products}
-              locations={options.locations}
-              available={lines.map((l) =>
-                l.productId && l.available !== null
-                  ? formatQuantity(l.available, l.unit ?? "")
-                  : null,
-              )}
-              initial={{
-                customerId: o.customerId,
-                orderDate: o.orderDate,
-                requestedOn: o.requestedOn ?? "",
-                locationId: o.locationId ?? "",
-                currency: o.currency,
-                shippingAddress: o.shippingAddress ?? "",
-                notes: o.notes ?? "",
-                lines: lines.map((l) => ({
-                  productId: l.productId ?? "",
-                  description: l.description,
-                  quantity: String(l.quantityMilli / 1000),
-                  unitPrice: (l.unitPriceCents / 100).toFixed(2),
-                  taxRate: String(l.taxRateBp / 100),
-                })),
-              }}
-            />
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="border-b bg-muted text-left text-xs text-muted-foreground">
-                  <tr>
-                    <th className="px-4 py-2.5 font-medium">Item</th>
-                    <th className="px-4 py-2.5 text-right font-medium">Qty</th>
-                    <th className="px-4 py-2.5 text-right font-medium">Price</th>
-                    <th className="px-4 py-2.5 text-right font-medium">Amount</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y">
-                  {lines.map((l) => (
-                    <tr key={l.id}>
-                      <td className="px-4 py-3">
-                        {l.productId ? (
-                          <Link href={`/inventory/${l.productId}`} className="hover:underline">
-                            {l.description}
-                          </Link>
-                        ) : (
-                          l.description
-                        )}
-                        {l.sku && (
-                          <span className="block font-mono text-xs text-muted-foreground">
-                            {l.sku}
-                          </span>
-                        )}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
-                        {formatQuantity(l.quantityMilli, l.unit ?? undefined)}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
-                        {formatMoney(l.unitPriceCents, o.currency)}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
-                        {formatMoney(l.amountCents, o.currency)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              <dl className="ml-auto grid max-w-xs grid-cols-[1fr_auto] gap-x-6 gap-y-1 px-4 py-4 text-sm tabular-nums">
-                <dt className="text-muted-foreground">Subtotal</dt>
-                <dd className="text-right">{formatMoney(o.subtotalCents, o.currency)}</dd>
-                <dt className="text-muted-foreground">Tax</dt>
-                <dd className="text-right">{formatMoney(o.taxCents, o.currency)}</dd>
-                <dt className="border-t pt-1 font-semibold">Total</dt>
-                <dd className="border-t pt-1 text-right font-semibold">
-                  {formatMoney(o.totalCents, o.currency)}
-                </dd>
-              </dl>
-            </div>
-          )}
-        </Card>
-
-        <div className="grid gap-4">
-          <Card className="grid gap-2 p-5 text-sm">
-            <h2 className="font-semibold">Delivery</h2>
-            <p className="text-muted-foreground">
-              Ships from {location?.name ?? "a location chosen when shipping"}
-            </p>
-            {o.shippingAddress && <p className="whitespace-pre-line">{o.shippingAddress}</p>}
-            {o.fulfilledAt && (
-              <p className="text-success">Fulfilled {when.format(o.fulfilledAt)}</p>
-            )}
-          </Card>
-
-          {invoice && (
-            <Card className="grid gap-1 p-5 text-sm">
-              <h2 className="font-semibold">Invoice</h2>
-              <Link href={`/invoices/${invoice.id}`} className="font-mono hover:underline">
-                {invoice.number ?? "Draft invoice"}
-              </Link>
-              <p className="text-muted-foreground">
-                {STATE_LABELS[invoiceState(invoice, t)]} ·{" "}
-                {formatMoney(invoice.amountPaidCents, o.currency)} of{" "}
-                {formatMoney(invoice.totalCents, o.currency)} paid
-              </p>
-            </Card>
-          )}
-
+      <RecordDetail
+        workflow={orderFlow(o)}
+        type="sales_order"
+        id={id}
+        activity={
           <Card className="grid gap-4 p-5">
-            <h2 className="text-sm font-semibold">History</h2>
+            <h2 className="text-sm font-semibold">Order activity</h2>
             <OrderNoteBox id={o.id} />
             <ol className="grid gap-3">
               {events.map((e) => (
@@ -225,8 +128,150 @@ export default async function OrderPage({ params }: PageProps<"/orders/[id]">) {
               ))}
             </ol>
           </Card>
+        }
+      >
+        {o.status === "cancelled" && o.cancelReason && (
+          <p className="rounded-lg border border-danger/40 px-4 py-3 text-sm">
+            <span className="font-medium">Cancelled:</span> {o.cancelReason}
+          </p>
+        )}
+
+        <div
+          className={cn(
+            "grid items-start gap-6",
+            !editable && "xl:grid-cols-[minmax(0,1fr)_20rem]",
+          )}
+        >
+          <Card className={cn(editable ? "" : "p-0")}>
+            {editable ? (
+              <OrderEditor
+                key={o.updatedAt.toISOString()}
+                id={o.id}
+                customers={options.customers}
+                products={options.products}
+                locations={options.locations}
+                available={lines.map((l) =>
+                  l.productId && l.available !== null
+                    ? formatQuantity(l.available, l.unit ?? "")
+                    : null,
+                )}
+                initial={{
+                  customerId: o.customerId,
+                  orderDate: o.orderDate,
+                  requestedOn: o.requestedOn ?? "",
+                  locationId: o.locationId ?? "",
+                  currency: o.currency,
+                  shippingAddress: o.shippingAddress ?? "",
+                  notes: o.notes ?? "",
+                  lines: lines.map((l) => ({
+                    productId: l.productId ?? "",
+                    description: l.description,
+                    quantity: String(l.quantityMilli / 1000),
+                    unitPrice: (l.unitPriceCents / 100).toFixed(2),
+                    taxRate: String(l.taxRateBp / 100),
+                  })),
+                }}
+              />
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead className="border-b bg-muted text-left text-xs text-muted-foreground">
+                    <tr>
+                      <th className="px-4 py-2.5 font-medium">Item</th>
+                      <th className="px-4 py-2.5 text-right font-medium">Qty</th>
+                      <th className="px-4 py-2.5 text-right font-medium">Price</th>
+                      <th className="px-4 py-2.5 text-right font-medium">Amount</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {lines.map((l) => (
+                      <tr key={l.id}>
+                        <td className="px-4 py-3">
+                          {l.productId ? (
+                            <Link href={`/inventory/${l.productId}`} className="hover:underline">
+                              {l.description}
+                            </Link>
+                          ) : (
+                            l.description
+                          )}
+                          {l.sku && (
+                            <span className="block font-mono text-xs text-muted-foreground">
+                              {l.sku}
+                            </span>
+                          )}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
+                          {formatQuantity(l.quantityMilli, l.unit ?? undefined)}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
+                          {formatMoney(l.unitPriceCents, o.currency)}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
+                          {formatMoney(l.amountCents, o.currency)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <dl className="ml-auto grid max-w-xs grid-cols-[1fr_auto] gap-x-6 gap-y-1 px-4 py-4 text-sm tabular-nums">
+                  <dt className="text-muted-foreground">Subtotal</dt>
+                  <dd className="text-right">{formatMoney(o.subtotalCents, o.currency)}</dd>
+                  <dt className="text-muted-foreground">Tax</dt>
+                  <dd className="text-right">{formatMoney(o.taxCents, o.currency)}</dd>
+                  <dt className="border-t pt-1 font-semibold">Total</dt>
+                  <dd className="border-t pt-1 text-right font-semibold">
+                    {formatMoney(o.totalCents, o.currency)}
+                  </dd>
+                </dl>
+              </div>
+            )}
+          </Card>
+
+          <div className="grid min-w-0 gap-4">
+            <Card className="grid gap-2 p-5 text-sm">
+              <h2 className="font-semibold">Delivery</h2>
+              <p className="text-muted-foreground">
+                {hasStockLines
+                  ? `${o.fulfilledAt ? "Shipped" : "Ships"} from ${location?.name ?? "a location chosen when shipping"}`
+                  : "No stock movement required."}
+              </p>
+              {canFulfill && o.status === "confirmed" && !canShip && (
+                <p>
+                  {features.modules.inventory
+                    ? "Ask an administrator to check your shipping location access."
+                    : "Enable Inventory to ship these products."}
+                </p>
+              )}
+              {o.shippingAddress && <p className="whitespace-pre-line">{o.shippingAddress}</p>}
+              {o.fulfilledAt && (
+                <p className="text-success">Fulfilled {when.format(o.fulfilledAt)}</p>
+              )}
+            </Card>
+
+            {invoice && showInvoices && (
+              <Card className="grid gap-1 p-5 text-sm">
+                <h2 className="font-semibold">Invoice</h2>
+                <Link href={`/invoices/${invoice.id}`} className="font-mono hover:underline">
+                  {invoice.number ?? "Draft invoice"}
+                </Link>
+                <p className="text-muted-foreground">
+                  {STATE_LABELS[invoiceState(invoice, t)]} ·{" "}
+                  {formatMoney(invoice.totalCents, invoice.currency)}
+                  {invoice.status === "sent" && invoice.amountPaidCents < invoice.totalCents && (
+                    <span className="mt-1 block font-medium text-foreground tabular-nums">
+                      {formatMoney(invoice.totalCents - invoice.amountPaidCents, invoice.currency)}{" "}
+                      outstanding{invoice.dueOn && ` · due ${formatDay(invoice.dueOn)}`}
+                    </span>
+                  )}
+                  {invoice.status === "draft" &&
+                    o.status === "confirmed" &&
+                    " · Discard this draft to edit the order."}
+                </p>
+              </Card>
+            )}
+          </div>
         </div>
-      </div>
+      </RecordDetail>
     </div>
   )
 }

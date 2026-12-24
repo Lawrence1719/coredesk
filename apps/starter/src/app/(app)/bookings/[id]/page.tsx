@@ -11,9 +11,11 @@ import { Card } from "@templates/ui/card"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound, redirect } from "next/navigation"
-
 import { BookingStatusActions } from "@/components/bookings"
+import { BusinessStatus } from "@/components/business-status"
+import { RecordDetail } from "@/components/record-detail"
 import { timeAgo } from "@/components/time-ago"
+import { bookingFlow } from "@/lib/record-workflows"
 
 export const metadata: Metadata = { title: "Booking" }
 
@@ -58,78 +60,90 @@ export default async function BookingPage({ params }: PageProps<"/bookings/[id]"
           />
         )}
       </div>
-      <Card className="grid gap-3 text-sm">
-        <dl className="grid grid-cols-[8rem_minmax(0,1fr)] gap-x-4 gap-y-2">
-          <dt className="text-muted-foreground">Status</dt>
-          <dd>{STATUS_LABELS[b.status]}</dd>
-          {b.cancelReason && (
-            <>
-              <dt className="text-muted-foreground">Reason</dt>
-              <dd>{b.cancelReason}</dd>
-            </>
-          )}
-          {b.chargedAt && (
-            <>
-              <dt className="text-muted-foreground">Charged</dt>
-              <dd>
-                {b.invoiceId ? (
-                  <Link href={`/invoices/${b.invoiceId}`} className="underline">
-                    Invoiced to the customer (draft)
+      <RecordDetail
+        workflow={bookingFlow(b.status)}
+        type="booking"
+        id={id}
+        events={[
+          { at: b.createdAt, label: "Booking created" },
+          { at: b.chargedAt, label: "Charged" },
+        ]}
+      >
+        <Card className="grid gap-3 text-sm">
+          <dl className="grid grid-cols-[8rem_minmax(0,1fr)] gap-x-4 gap-y-2">
+            <dt className="text-muted-foreground">Status</dt>
+            <dd>
+              <BusinessStatus status={b.status}>{STATUS_LABELS[b.status]}</BusinessStatus>
+            </dd>
+            {b.cancelReason && (
+              <>
+                <dt className="text-muted-foreground">Reason</dt>
+                <dd>{b.cancelReason}</dd>
+              </>
+            )}
+            {b.chargedAt && (
+              <>
+                <dt className="text-muted-foreground">Charged</dt>
+                <dd>
+                  {b.invoiceId ? (
+                    <Link href={`/invoices/${b.invoiceId}`} className="underline">
+                      Invoiced to the customer (draft)
+                    </Link>
+                  ) : (
+                    `Paid at the visit: ${formatMoney(priceCents, currency)}, in today's takings`
+                  )}
+                </dd>
+              </>
+            )}
+            {b.customerEmail && (
+              <>
+                <dt className="text-muted-foreground">Email</dt>
+                <dd>
+                  <a className="hover:underline" href={`mailto:${b.customerEmail}`}>
+                    {b.customerEmail}
+                  </a>
+                </dd>
+              </>
+            )}
+            {b.customerPhone && (
+              <>
+                <dt className="text-muted-foreground">Phone</dt>
+                <dd>
+                  <a
+                    className="hover:underline"
+                    href={`tel:${b.customerPhone.replace(/[^\d+]/g, "")}`}
+                  >
+                    {b.customerPhone}
+                  </a>
+                </dd>
+              </>
+            )}
+            {b.customerId && (
+              <>
+                <dt className="text-muted-foreground">Customer</dt>
+                <dd>
+                  <Link href={`/customers/${b.customerId}`} className="hover:underline">
+                    Open in CRM
                   </Link>
-                ) : (
-                  `Paid at the visit: ${formatMoney(priceCents, currency)}, in today's takings`
-                )}
-              </dd>
-            </>
-          )}
-          {b.customerEmail && (
-            <>
-              <dt className="text-muted-foreground">Email</dt>
-              <dd>
-                <a className="hover:underline" href={`mailto:${b.customerEmail}`}>
-                  {b.customerEmail}
-                </a>
-              </dd>
-            </>
-          )}
-          {b.customerPhone && (
-            <>
-              <dt className="text-muted-foreground">Phone</dt>
-              <dd>
-                <a
-                  className="hover:underline"
-                  href={`tel:${b.customerPhone.replace(/[^\d+]/g, "")}`}
-                >
-                  {b.customerPhone}
-                </a>
-              </dd>
-            </>
-          )}
-          {b.customerId && (
-            <>
-              <dt className="text-muted-foreground">Customer</dt>
-              <dd>
-                <Link href={`/customers/${b.customerId}`} className="hover:underline">
-                  Open in CRM
-                </Link>
-              </dd>
-            </>
-          )}
-          <dt className="text-muted-foreground">Price</dt>
-          <dd>{formatMoney(priceCents, currency)}</dd>
-          {b.notes && (
-            <>
-              <dt className="text-muted-foreground">Notes</dt>
-              <dd className="whitespace-pre-wrap">{b.notes}</dd>
-            </>
-          )}
-          <dt className="text-muted-foreground">Booked</dt>
-          <dd>
-            {b.source === "online" ? "Online" : `By ${createdByName ?? "staff"}`} ·{" "}
-            {timeAgo(b.createdAt)}
-          </dd>
-        </dl>
-      </Card>
+                </dd>
+              </>
+            )}
+            <dt className="text-muted-foreground">Price</dt>
+            <dd>{formatMoney(priceCents, currency)}</dd>
+            {b.notes && (
+              <>
+                <dt className="text-muted-foreground">Notes</dt>
+                <dd className="whitespace-pre-wrap">{b.notes}</dd>
+              </>
+            )}
+            <dt className="text-muted-foreground">Booked</dt>
+            <dd>
+              {b.source === "online" ? "Online" : `By ${createdByName ?? "staff"}`} ·{" "}
+              {timeAgo(b.createdAt)}
+            </dd>
+          </dl>
+        </Card>
+      </RecordDetail>
     </div>
   )
 }

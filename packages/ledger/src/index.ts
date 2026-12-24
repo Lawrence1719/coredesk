@@ -8,7 +8,7 @@ import {
   type MoneySource,
   moneyEntry,
 } from "@templates/db/schema"
-import { and, desc, eq, sql } from "drizzle-orm"
+import { and, desc, eq, inArray, sql } from "drizzle-orm"
 
 export { MONEY_IN_SOURCES, MONEY_OUT_SOURCES, MONEY_SOURCES, type MoneySource }
 
@@ -65,20 +65,25 @@ export async function recordMoney(t: Tx | typeof db, m: MoneyInput) {
   return row ?? null
 }
 
-/** YYYY-MM-DD for a day `n` days before today in a time zone. */
-function dayIn(timeZone: string, offset: number) {
-  const d = new Date(Date.now() - offset * 86_400_000)
-  return new Intl.DateTimeFormat("en-CA", { timeZone, dateStyle: "short" }).format(d)
-}
+// Resolve the local date once, then count calendar days rather than 24-hour
+// intervals. DST transitions must not omit a date or repeat its entries.
+type FlowOptions = { days?: number; timeZone?: string; sources?: MoneySource[]; now?: Date }
 
 /**
  * Money in per day for the last `days` days in the business's time zone,
  * split by where it came from. One series per currency.
  */
-export async function moneyByDay(orgId: string, opts: { days?: number; timeZone?: string } = {}) {
+export async function moneyByDay(orgId: string, opts: FlowOptions = {}) {
   const days = Math.min(Math.max(opts.days ?? 14, 1), 366)
   const tz = opts.timeZone ?? "UTC"
-  const from = dayIn(tz, days - 1)
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: tz, dateStyle: "short" }).format(
+    opts.now ?? new Date(),
+  )
+  const midnight = Date.parse(today + "T00:00:00Z")
+  const dateAt = (offset: number) =>
+    new Date(midnight + offset * 86_400_000).toISOString().slice(0, 10)
+  const from = dateAt(1 - days)
+  const until = dateAt(1)
   const local = sql<string>`to_char(${moneyEntry.occurredAt} at time zone ${tz}, 'YYYY-MM-DD')`
   const rows = await db
     .select({
@@ -91,12 +96,14 @@ export async function moneyByDay(orgId: string, opts: { days?: number; timeZone?
     .where(
       and(
         eq(moneyEntry.orgId, orgId),
+        opts.sources ? inArray(moneyEntry.source, opts.sources) : undefined,
+        sql`${moneyEntry.occurredAt} < ((${until})::date)::timestamp at time zone ${tz}`,
         sql`${moneyEntry.occurredAt} >= ((${from})::date)::timestamp at time zone ${tz}`,
       ),
     )
     // By position: the day expression has its own parameters, so naming it again would not match.
     .groupBy(sql`1`, sql`2`, sql`3`)
-  const dayList = Array.from({ length: days }, (_, i) => dayIn(tz, days - 1 - i))
+  const dayList = Array.from({ length: days }, (_, i) => dateAt(i + 1 - days))
   const currencies = [...new Set(rows.map((r) => r.currency))].sort()
   return currencies.map((currency) => ({
     currency,
@@ -165,12 +172,12 @@ export async function entriesFor(orgId: string, refType: string, refId: string) 
  * days, one series per currency. Money out is reported as a positive
  * number. Built on `moneyByDay`, so the split by source is there too.
  */
-export async function moneyFlow(orgId: string, opts: { days?: number; timeZone?: string } = {}) {
+export async function moneyFlow(orgId: string, opts: FlowOptions = {}) {
   const series = await moneyByDay(orgId, opts)
   return series.map((s) => {
     const days = s.days.map((d) => {
       const inCents = MONEY_IN_SOURCES.reduce((n, k) => n + d.bySource[k], 0)
-      const outCents = -MONEY_OUT_SOURCES.reduce((n, k) => n + d.bySource[k], 0)
+      const outCents = MONEY_OUT_SOURCES.reduce((n, k) => n - d.bySource[k], 0)
       return { day: d.day, inCents, outCents, netCents: inCents - outCents, bySource: d.bySource }
     })
     const sum = (k: "inCents" | "outCents" | "netCents") => days.reduce((n, d) => n + d[k], 0)

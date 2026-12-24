@@ -70,4 +70,8 @@ Each call throws `InventoryError` with field errors like `{ quantity: "Only 2 kg
 
 ## Setup
 
-`pnpm --filter @templates/db db:migrate` creates `product`, `location`, `stock_level` and `stock_movement`, plus the ledger trigger. It needs the Auth, Audit log and Notifications modules.
+`pnpm --filter @templates/db db:migrate` creates `product`, `location`, `stock_level` and `stock_movement`, plus the ledger trigger. The starter uses Auth, Audit log and Notifications. Inventory works without Tasks. The [starter](../../apps/starter/src/lib/retail.ts) connects a reorder handler for organizations using both. A standalone host can omit it; low-stock alerts and the reorder list still work. Money and quantities come from [shared core](../core), not CRM. Supplier references still use the shared customer schema.
+
+## Counting while the shop is open
+
+The starter sends the selected location's `movementVersion` from [getProduct](./src/service.ts) as `expectedVersion` when submitting a physical count. Other interactive hosts should do the same. The [count service](./src/service.ts) checks the ledger after locking the balance, before posting or requesting approval. A movement at that location invalidates the old count even if the net change is zero. Movements elsewhere do not. Reload and count again rather than copying the old number. Approved adjustments retain their separate execution-time checks.

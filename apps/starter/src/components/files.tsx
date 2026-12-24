@@ -4,6 +4,8 @@ import { ACCEPT, formatBytes } from "@templates/files/client"
 import { Button } from "@templates/ui/button"
 import { cn } from "@templates/ui/cn"
 import { confirm } from "@templates/ui/confirm"
+import { friendlyError } from "@templates/ui/errors"
+import { notifyAction } from "@templates/ui/toast"
 import { CheckCircle2, Loader2, Trash2, Upload, XCircle } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useRef, useState, useTransition } from "react"
@@ -50,7 +52,7 @@ export function FileDropzone({
       if (res?.ok) update(key, { status: "done" })
       else {
         const msg = (await res?.json().catch(() => null))?.error ?? "Upload failed"
-        update(key, { status: "error", message: msg })
+        update(key, { status: "error", message: friendlyError(msg) })
       }
     }
     router.refresh()
@@ -133,10 +135,13 @@ export function DeleteFileButton({ id, name }: { id: string; name: string }) {
         )
           return
         start(async () => {
-          const res = await fetch(`/api/files/${id}`, { method: "DELETE" })
-          if (!res.ok)
-            alert((await res.json().catch(() => null))?.error ?? "Couldn't delete the file.")
-          router.refresh()
+          const deleted = await notifyAction(async () => {
+            const res = await fetch(`/api/files/${id}`, { method: "DELETE" })
+            if (res.ok) return { ok: true }
+            const error = (await res.json().catch(() => null))?.error
+            return { ok: false, error: error ?? "Couldn't delete the file." }
+          }, "File deleted")
+          if (deleted) router.refresh()
         })
       }}
     >

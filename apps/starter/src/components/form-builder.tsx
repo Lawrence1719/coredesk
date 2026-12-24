@@ -17,6 +17,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useState, useTransition } from "react"
 import { deleteFormAction, saveFormAction, setFormStatusAction } from "@/app/actions/forms"
+import { BusinessStatus } from "@/components/business-status"
 import { FormRenderer } from "./form-renderer"
 
 type Settings = Omit<FormSettings, "description" | "confirmation"> & {
@@ -87,6 +88,27 @@ export function FormBuilder({
 
   const changeStatus = (next: "draft" | "published" | "closed") =>
     start(async () => {
+      const label =
+        next === "published"
+          ? status === "closed"
+            ? "Reopen"
+            : "Publish"
+          : next === "closed"
+            ? "Close"
+            : "Unpublish"
+      if (
+        !(await confirm({
+          title: `${label} “${s.title}”?`,
+          description:
+            (dirty ? "Your changes will be saved. " : "") +
+            (next === "published"
+              ? "The form will accept responses."
+              : "The form will stop accepting responses."),
+          confirmLabel: `${label} form`,
+          tone: next === "published" ? "default" : "danger",
+        }))
+      )
+        return
       if (dirty && !(await save())) return
       const r = await setFormStatusAction(id, next)
       setMessage(
@@ -110,7 +132,7 @@ export function FormBuilder({
           <Link href="/forms" className="text-sm text-muted-foreground hover:text-foreground">
             ← Forms
           </Link>
-          <span className="rounded-full border px-2 py-0.5 text-xs capitalize">{status}</span>
+          <BusinessStatus status={status} />
           {message && (
             <span
               role="status"
@@ -131,7 +153,22 @@ export function FormBuilder({
           >
             Responses
           </Link>
-          <Button variant="ghost" disabled={pending || !dirty} onClick={save}>
+          <Button
+            variant="ghost"
+            disabled={pending || !dirty}
+            onClick={async () => {
+              if (
+                status === "published" &&
+                !(await confirm({
+                  title: `Update “${s.title}”?`,
+                  description: "People opening the form will see the changes immediately.",
+                  confirmLabel: "Update live form",
+                }))
+              )
+                return
+              await save()
+            }}
+          >
             Save
           </Button>
           {status === "published" ? (

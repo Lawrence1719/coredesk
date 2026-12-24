@@ -1,19 +1,15 @@
 import { type StockStatus, stockStatus } from "@templates/inventory/definitions"
 import { cn } from "@templates/ui/cn"
 import Link from "next/link"
+import { BusinessStatus } from "@/components/business-status"
 
 export function StockBadge({ onHand, reorderPoint }: { onHand: number; reorderPoint: number }) {
-  const s: StockStatus = stockStatus(onHand, reorderPoint)
-  if (s === "ok") return null
+  const status: StockStatus = stockStatus(onHand, reorderPoint)
+  if (status === "ok") return null
   return (
-    <span
-      className={cn(
-        "rounded-full border px-2 py-0.5 text-xs whitespace-nowrap",
-        s === "out" ? "border-danger/50 text-danger" : "border-foreground/30",
-      )}
-    >
-      {s === "out" ? "Out of stock" : "Low"}
-    </span>
+    <BusinessStatus status={status} tone={status === "out" ? "danger" : "waiting"}>
+      {status === "out" ? "Out of stock" : "Low"}
+    </BusinessStatus>
   )
 }
 
@@ -26,7 +22,7 @@ const TABS = [
 /** Section tabs shared by the inventory pages. */
 export function InventoryTabs({ current }: { current: (typeof TABS)[number]["href"] }) {
   return (
-    <nav aria-label="Inventory" className="flex gap-1 border-b text-sm">
+    <nav aria-label="Inventory" className="flex gap-1 border-b text-sm lg:hidden">
       {TABS.map((t) => (
         <Link
           key={t.href}

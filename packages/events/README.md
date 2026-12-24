@@ -5,12 +5,22 @@ Modules announce what happened ("a deal was won", "an invoice was paid"); other 
 ## How it works
 
 - **Outbox.** `emit(tx, …)` writes the event in the same transaction as the change, so an event exists exactly when the change committed. Events are append-only (a trigger refuses edits and deletes).
-- **Subscribers.** `subscribe(name, type, handler)` registers a reaction. The starter wires every subscriber in one place, `apps/starter/src/lib/events.ts`.
-- **Dispatch.** `dispatchPending()` runs subscribers for events they haven't handled. The starter runs it after every server action (with `after()`, so it doesn't slow the response) and from the hourly cron.
-- **Exactly one runner.** Each (event, subscriber) pair is claimed before it runs, with a 5-minute lease, so racing dispatchers never run the same work twice at once.
-- **Retries.** A failing subscriber is retried after 1, 4, 16, 64 minutes and so on (6 attempts), then left "failed" with its error. Owners and admins can retry it from **Settings → Event log**.
+- **Subscribers.** The [starter wiring](../../apps/starter/src/lib/events.ts) registers reactions with `subscribe(name, type, handler, canRetry?)`. Keep names stable. For optional features, supply a manual retry policy that checks the business’s current settings. The handler must also enforce its own business rules on normal runs.
+- **Automatic discovery.** `dispatchPending()` looks for events strictly newer than 14 days, oldest first. It runs after relevant actions and from the scheduled job. Failures back off (1, 4, 16, 64, 256 minutes) until six attempts have run or the event leaves the window.
+- **Claims.** Each event and subscriber pair has a five-minute lease. Only one runner wins a claim. A late result cannot overwrite a newer attempt, but the old handler might still be working when the lease expires. Make effects idempotent with a source-specific constraint or transaction. This is not exactly-once delivery.
 
-Subscribers run **at least once**: after a crash between the work and the "done" mark, they run again. Make the work idempotent (check first, or rely on a unique key).
+## Recover one delivery
+
+Use **Settings → Event log → Needs attention**. Check the destination for an existing effect before retrying. Owners and admins have both `audit:read` and `audit:retry` by default. Reading the log alone does not authorize a retry. The [server action](../../apps/starter/src/app/actions/events.ts) verifies the active business and permissions, then records the operator, event, subscriber, attempt and completed or failed outcome in the audit log.
+
+`retryDeliveryNow(orgId, eventId, subscriber, expectedAttempts)` immediately runs only the registered connection on the reviewed delivery, even after 14 days. It accepts exhausted failures, due failures and expired leases. It never creates a missing delivery or drains the queue. Pass the displayed attempt count to reject stale clicks.
+
+- `done`: the handler returned successfully. Check the destination; an idempotent handler may have found the work already complete.
+- `failed`: inspect the new error. A manual failure remains available for review without scheduling another automatic attempt.
+- `stale`: refresh the log. The delivery is not eligible, belongs to another business, or another attempt has taken over.
+- `disabled` or `unavailable`: check the current feature policy or registration and reconcile the source and destination. Do not recreate the transaction.
+
+The compatibility helper `retryDelivery()` returns whether an attempt ran, **not** whether it succeeded. See the [recovery tests](../../tests/integration/event-recovery.test.ts).
 
 ## Using it
 

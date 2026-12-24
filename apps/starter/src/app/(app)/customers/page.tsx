@@ -1,13 +1,16 @@
-import { requirePermission } from "@templates/auth/guards"
+import { can, requirePermission } from "@templates/auth/guards"
 import { customerFilterSchema, customerTags, listCustomers } from "@templates/crm"
-import { Card, PageHeader } from "@templates/ui/card"
-import { Building2, Plus, UserRound } from "lucide-react"
+import { CUSTOMER_STATUSES, STATUS_LABELS } from "@templates/crm/definitions"
+import { PageHeader } from "@templates/ui/card"
+import { ExportMenu } from "@templates/ui/export-menu"
+import { Building2, UserRound } from "lucide-react"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { redirect } from "next/navigation"
-
-import { CustomerFilters } from "@/components/crm"
 import { StatusBadge, Tags } from "@/components/crm-badges"
+import { QuickCreate } from "@/components/quick-create"
+import { RecordTable } from "@/components/record-table"
+import { SpreadsheetImport } from "@/components/spreadsheet-import"
 import { timeAgo } from "@/components/time-ago"
 
 export const metadata: Metadata = { title: "Customers" }
@@ -23,12 +26,13 @@ export default async function CustomersPage({ searchParams }: PageProps<"/custom
     ]),
   )
   const filter = customerFilterSchema.parse(raw)
-  const [{ rows, total, page, pageSize }, tags] = await Promise.all([
+  const canReadDeals = await can({ deal: ["read"] })
+  if (!canReadDeals && filter.sort?.replace(/^-/, "") === "deals") delete filter.sort
+  const [{ rows, total, page, pageSize }, tags, canWrite] = await Promise.all([
     listCustomers({ orgId, userId: user.id }, filter),
     customerTags({ orgId }),
+    can({ customer: ["write"] }),
   ])
-  const pages = Math.max(1, Math.ceil(total / pageSize))
-  const filtered = !!(filter.q || filter.status || filter.owner || filter.tag)
 
   const qs = (patch: Record<string, string | number | undefined>) => {
     const p = new URLSearchParams()
@@ -44,124 +48,119 @@ export default async function CustomersPage({ searchParams }: PageProps<"/custom
         title="Customers"
         description="Companies and people you sell to, with their contacts, deals and history."
         actions={
-          <div className="flex gap-2">
-            <a
-              href={`/customers/export${qs({ page: undefined })}`}
-              className="inline-flex h-9 items-center rounded-md border px-4 text-sm font-medium hover:bg-accent"
-            >
-              Export CSV
-            </a>
-            <Link
-              href="/customers/new"
-              className="inline-flex h-9 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90 [&_svg]:size-4"
-            >
-              <Plus /> New customer
-            </Link>
+          <div className="flex flex-wrap gap-2">
+            {canWrite && <SpreadsheetImport key={orgId} orgId={orgId} kind="customers" />}
+            <ExportMenu href={`/customers/export${qs({ page: undefined })}`} />
+            {canWrite && <QuickCreate key={orgId} orgId={orgId} kind="customer" />}
           </div>
         }
       />
 
-      <CustomerFilters tags={tags} />
-
-      <Card className="overflow-hidden p-0">
-        {rows.length === 0 ? (
-          <div className="grid justify-items-center gap-2 p-10 text-center text-sm text-muted-foreground">
-            {filtered ? (
-              <p>No customers match these filters.</p>
-            ) : (
-              <>
-                <p className="font-medium text-foreground">No customers yet</p>
-                <p>Add the companies and people you work with to track deals and conversations.</p>
-              </>
-            )}
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="border-b bg-muted text-left text-xs text-muted-foreground">
-                <tr>
-                  <th className="px-4 py-2.5 font-medium">Name</th>
-                  <th className="px-4 py-2.5 font-medium">Status</th>
-                  <th className="hidden px-4 py-2.5 font-medium md:table-cell">Owner</th>
-                  <th className="hidden px-4 py-2.5 text-right font-medium sm:table-cell">
-                    Open deals
-                  </th>
-                  <th className="hidden px-4 py-2.5 font-medium lg:table-cell">Updated</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {rows.map((c) => {
-                  const Icon = c.kind === "company" ? Building2 : UserRound
-                  return (
-                    <tr key={c.id} className="align-top hover:bg-muted/50">
-                      <td className="px-4 py-3">
-                        <div className="flex items-start gap-2.5">
-                          <Icon
-                            className="mt-0.5 size-4 shrink-0 text-muted-foreground"
-                            aria-label={c.kind === "company" ? "Company" : "Person"}
-                          />
-                          <div className="grid min-w-0 gap-1">
-                            <Link
-                              href={`/customers/${c.id}`}
-                              className="font-medium hover:underline"
-                            >
-                              {c.name}
-                            </Link>
-                            {(c.email || c.phone) && (
-                              <span className="truncate text-xs text-muted-foreground">
-                                {[c.email, c.phone].filter(Boolean).join(" · ")}
-                              </span>
-                            )}
-                            <Tags tags={c.tags} />
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-4 py-3">
-                        <StatusBadge status={c.status} />
-                      </td>
-                      <td className="hidden px-4 py-3 md:table-cell">
-                        {c.ownerName ?? <span className="text-muted-foreground">—</span>}
-                      </td>
-                      <td className="hidden px-4 py-3 text-right tabular-nums sm:table-cell">
-                        {c.openDeals || <span className="text-muted-foreground">0</span>}
-                      </td>
-                      <td className="hidden whitespace-nowrap px-4 py-3 text-muted-foreground lg:table-cell">
-                        {timeAgo(c.updatedAt)}
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Card>
-
-      {total > 0 && (
-        <nav className="flex items-center justify-between text-sm" aria-label="Pagination">
-          <span className="text-muted-foreground">
-            {total} {total === 1 ? "customer" : "customers"} · page {page} of {pages}
-          </span>
-          <div className="flex gap-2">
-            {page > 1 && (
-              <Link
-                className="rounded-md border px-3 py-1.5 hover:bg-accent"
-                href={qs({ page: page - 1 })}
-              >
-                Previous
-              </Link>
-            )}
-            {page < pages && (
-              <Link
-                className="rounded-md border px-3 py-1.5 hover:bg-accent"
-                href={qs({ page: page + 1 })}
-              >
-                Next
-              </Link>
-            )}
-          </div>
-        </nav>
-      )}
+      <RecordTable
+        scope={orgId}
+        editor={canWrite ? "customer" : undefined}
+        label="Customers"
+        page={page}
+        pageSize={pageSize}
+        total={total}
+        search="Name, email, phone or contact…"
+        filters={[
+          {
+            key: "status",
+            label: "Any status",
+            options: CUSTOMER_STATUSES.map((value) => ({ value, label: STATUS_LABELS[value] })),
+          },
+          {
+            key: "owner",
+            label: "Any owner",
+            options: [
+              { value: "me", label: "Mine" },
+              { value: "none", label: "No owner" },
+            ],
+          },
+          ...(tags.length
+            ? [
+                {
+                  key: "tag",
+                  label: "Any tag",
+                  options: tags.map((value) => ({ value, label: value })),
+                },
+              ]
+            : []),
+        ]}
+        exportUrl={`/customers/export${qs({ page: undefined })}`}
+        empty="No customers yet."
+        emptyDescription={
+          canWrite
+            ? "Add a customer to keep their contact details and history together."
+            : undefined
+        }
+        columns={[
+          { key: "name", label: "Name", sortable: true },
+          { key: "status", label: "Status", sortable: true },
+          { key: "owner", label: "Owner", sortable: true, secondary: true },
+          ...(canReadDeals
+            ? [
+                {
+                  key: "deals",
+                  label: "Open deals",
+                  sortable: true,
+                  numeric: true,
+                  secondary: true,
+                },
+              ]
+            : []),
+          { key: "updated", label: "Updated", sortable: true, secondary: true },
+        ]}
+        rows={rows.map((c) => {
+          const Icon = c.kind === "company" ? Building2 : UserRound
+          return {
+            id: c.id,
+            label: c.name,
+            links: [
+              { label: "Open record", href: `/customers/${c.id}` },
+              ...(canWrite
+                ? [{ label: "Edit on full page", href: `/customers/${c.id}/edit` }]
+                : []),
+            ],
+            cells: {
+              name: (
+                <>
+                  <div className="flex items-start gap-2.5">
+                    <Icon
+                      className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+                      aria-label={c.kind === "company" ? "Company" : "Person"}
+                    />
+                    <div className="grid min-w-0 gap-1">
+                      <Link href={`/customers/${c.id}`} className="font-medium hover:underline">
+                        {c.name}
+                      </Link>
+                      {(c.email || c.phone) && (
+                        <span className="truncate text-xs text-muted-foreground">
+                          {[c.email, c.phone].filter(Boolean).join(" · ")}
+                        </span>
+                      )}
+                      <Tags tags={c.tags} />
+                    </div>
+                  </div>
+                </>
+              ),
+              status: <StatusBadge status={c.status} />,
+              owner: c.ownerName ?? <span className="text-muted-foreground">—</span>,
+              deals: canReadDeals ? (
+                <div className="text-right tabular-nums">
+                  {c.openDeals || <span className="text-muted-foreground">0</span>}
+                </div>
+              ) : null,
+              updated: (
+                <div className="whitespace-nowrap text-muted-foreground">
+                  {timeAgo(c.updatedAt)}
+                </div>
+              ),
+            },
+          }
+        })}
+      />
     </div>
   )
 }

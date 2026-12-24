@@ -8,6 +8,7 @@ import {
   createRule,
   decide,
   inbox,
+  listRequests,
   pickRule,
   submitForApproval,
   updateRule,
@@ -16,6 +17,7 @@ import { createCustomer, createDeal, moveDeal } from "@templates/crm"
 import { db } from "@templates/db"
 import {
   approvalDecision,
+  approvalRuleStep,
   businessEvent,
   businessEventDelivery,
   moneyEntry,
@@ -385,6 +387,7 @@ describe("approvals", () => {
       { requestId: r.requestId, docType: "expense", docId: doc.docId, approved: true },
     ])
     const view = await approvalFor(t.org.orgId, "expense", doc.docId)
+    expect(view?.stepLabels).toEqual(["A specific person", "Owner"])
     expect(view?.decisions.map((d) => d.approved)).toEqual([true, true])
   })
 
@@ -434,6 +437,62 @@ describe("approvals", () => {
         .set({ approved: false })
         .where(eq(approvalDecision.requestId, r.requestId)),
     ).rejects.toThrow()
+  })
+
+  it("hides requests and blocks decisions while the owning module is off", async () => {
+    const t = await team()
+    await createRule(t.owner, {
+      docType: "expense",
+      name: "Review",
+      steps: [{ approverType: "role", approverRole: "owner" }],
+    })
+    const r = await submitForApproval(t.staff, expenseDoc(500))
+    if (r.status !== "pending") throw new Error("expected pending")
+    await setFeatures(t.owner, { modules: { expenses: false } })
+    expect(await inbox(t.owner)).toEqual([])
+    expect(await listRequests(t.owner.orgId)).toEqual([])
+    await expect(decide(t.owner, r.requestId, { approved: true })).rejects.toMatchObject({
+      status: 409,
+    })
+    await setFeatures(t.owner, { modules: { expenses: true } })
+    expect((await decide(t.owner, r.requestId, { approved: true })).status).toBe("approved")
+  })
+
+  it("does not turn a matched rule with missing steps into a direct approval", async () => {
+    const t = await team()
+    const rule = await createRule(t.owner, {
+      docType: "expense",
+      name: "Review",
+      steps: [{ approverType: "role", approverRole: "owner" }],
+    })
+    await db.delete(approvalRuleStep).where(eq(approvalRuleStep.ruleId, rule.id))
+    await expect(submitForApproval(t.staff, expenseDoc(100))).rejects.toMatchObject({ status: 409 })
+  })
+
+  it("keeps a sole owner's own request pending until an eligible reviewer exists", async () => {
+    const t = await team()
+    await createRule(t.owner, {
+      docType: "expense",
+      name: "Owner",
+      steps: [{ approverType: "role", approverRole: "owner" }],
+    })
+    const r = await submitForApproval(t.owner, expenseDoc(100))
+    if (r.status !== "pending") throw new Error("expected pending")
+    expect(await inbox(t.owner)).toEqual([])
+    await expect(decide(t.owner, r.requestId, { approved: true })).rejects.toMatchObject({
+      status: 403,
+    })
+    await expect(
+      db.insert(approvalDecision).values({
+        orgId: t.owner.orgId,
+        requestId: r.requestId,
+        step: 0,
+        deciderId: t.owner.user.id,
+        approved: true,
+      }),
+    ).rejects.toMatchObject({ cause: { code: "23514", message: "Self-approval is disabled." } })
+    await setFeatures(t.owner, { approvals: { allowSelfApproval: true } })
+    expect((await decide(t.owner, r.requestId, { approved: true })).status).toBe("approved")
   })
 
   it("never lets people approve their own request, unless the business allows it", async () => {
@@ -584,7 +643,13 @@ describe("expenses and money out", () => {
     const t = await team()
     subscribe("expenses.settle", "approval.decided", async (e) => {
       if (e.payload.docType === "expense")
-        await settleExpense(e.orgId, e.payload.docId, e.payload.approved, e.actorId)
+        await settleExpense(
+          e.orgId,
+          e.payload.docId,
+          e.payload.approved,
+          e.actorId,
+          e.payload.requestId,
+        )
     })
     const base = {
       spentOn: today(),
@@ -616,7 +681,30 @@ describe("expenses and money out", () => {
     expect(big.approval.status).toBe("pending")
     expect(big.expense.status).toBe("submitted")
     if (big.approval.status !== "pending") throw new Error("expected pending")
+    // Neither a fabricated outcome nor another request's delivery can post this expense.
+    expect(
+      await settleExpense(
+        t.org.orgId,
+        big.expense.id,
+        true,
+        t.owner.user.id,
+        big.approval.requestId,
+      ),
+    ).toBeNull()
     await decide(t.owner, big.approval.requestId, { approved: true })
+    expect(
+      await settleExpense(t.org.orgId, big.expense.id, true, t.owner.user.id, crypto.randomUUID()),
+    ).toBeNull()
+    expect(
+      await settleExpense(
+        t.org.orgId,
+        big.expense.id,
+        false,
+        t.owner.user.id,
+        big.approval.requestId,
+      ),
+    ).toBeNull()
+    expect((await getExpense(t.org.orgId, big.expense.id))?.expense.status).toBe("submitted")
     await dispatchPending({ orgId: t.org.orgId })
     await dispatchPending({ orgId: t.org.orgId })
     expect((await getExpense(t.org.orgId, big.expense.id))?.expense.status).toBe("approved")
@@ -666,6 +754,9 @@ describe("expenses and money out", () => {
     const [usd] = await moneyFlow(t.org.orgId, { days: 7 })
     expect(usd?.totals).toEqual({ inCents: 200000, outCents: 122500, netCents: 77500 })
     expect(usd?.days.at(-1)?.bySource.expense).toBe(-122500)
+    const [invoices] = await moneyFlow(t.org.orgId, { days: 7, sources: ["invoice"] })
+    expect(invoices?.totals).toEqual({ inCents: 200000, outCents: 0, netCents: 200000 })
+    expect(await moneyFlow(t.org.orgId, { sources: [] })).toEqual([])
   })
 
   it("validates expenses", async () => {

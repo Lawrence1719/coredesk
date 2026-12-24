@@ -1,42 +1,37 @@
 "use server"
 
 import { requireOrg } from "@templates/auth/guards"
-import {
-  getPreferences,
-  listNotifications,
-  markRead,
-  setPreference,
-  unreadCount,
-} from "@templates/notifications"
+import { setPreference, unreadCount } from "@templates/notifications"
+import { revalidatePath } from "next/cache"
 import { z } from "zod"
-
-/** Every action reads userId + orgId from the session — never from the client. */
-async function owner() {
-  const { user, orgId } = await requireOrg()
-  return { userId: user.id, orgId }
-}
+import { centerAccess, loadPreview, markCenterRead, saveReminder } from "@/lib/notification-center"
 
 export async function getInbox() {
-  const o = await owner()
-  const [items, unread] = await Promise.all([listNotifications(o, { limit: 10 }), unreadCount(o)])
-  return { items, unread }
+  return loadPreview()
 }
 
 export async function getUnreadCount() {
-  return unreadCount(await owner())
+  const { owner, memberId } = await centerAccess()
+  return { memberId, unread: await unreadCount(owner) }
 }
 
 const idsSchema = z.union([z.literal("all"), z.array(z.uuid()).max(100)])
 
-export async function markNotificationsRead(ids: string[] | "all") {
-  return markRead(await owner(), idsSchema.parse(ids))
+export async function markNotificationsRead(memberId: string, ids: string[] | "all") {
+  await markCenterRead(memberId, idsSchema.parse(ids))
+  revalidatePath("/notifications")
+}
+
+export async function changeReminder(memberId: string, kind: string, choice: string) {
+  await saveReminder(memberId, kind, choice)
+  revalidatePath("/notifications")
+  revalidatePath("/settings/notifications")
 }
 
 const prefSchema = z.object({ type: z.string().max(100), inApp: z.boolean(), email: z.boolean() })
 
 export async function saveNotificationPreference(input: z.infer<typeof prefSchema>) {
-  const { userId } = await owner()
+  const { user } = await requireOrg()
   const { type, inApp, email } = prefSchema.parse(input)
-  await setPreference(userId, type, { inApp, email })
-  return getPreferences(userId)
+  await setPreference(user.id, type, { inApp, email })
 }

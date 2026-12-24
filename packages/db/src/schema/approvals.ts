@@ -29,6 +29,8 @@ export const APPROVAL_DOC_TYPES = [
   "supplier_bill",
   "expense",
   "discount",
+  "pos_refund",
+  "stock_variance",
 ] as const
 export const APPROVER_TYPES = ["role", "user", "manager", "department_head"] as const
 export const APPROVAL_STATUSES = ["pending", "approved", "rejected", "cancelled"] as const
@@ -106,6 +108,8 @@ export const approvalRequest = pgTable(
     category: text("category"),
     requesterId: uuid("requester_id").references(() => user.id, { onDelete: "set null" }),
     ruleId: uuid("rule_id"),
+    retailPayload: jsonb("retail_payload").$type<Record<string, unknown>>(),
+    executedAt: timestamp("executed_at", { withTimezone: true }),
     /** The rule's steps, copied when submitted, so editing a rule doesn't change requests in flight. */
     steps: jsonb("steps").$type<ApprovalStepSnapshot[]>().notNull(),
     currentStep: integer("current_step").notNull().default(0),
@@ -115,10 +119,10 @@ export const approvalRequest = pgTable(
   },
   (t) => [
     index("approval_request_org_idx").on(t.orgId, t.status, t.createdAt.desc()),
-    // One open request per document.
+    // Stock counts use the separate per-location index in migration 0040.
     uniqueIndex("approval_request_open_uq")
       .on(t.orgId, t.docType, t.docId)
-      .where(sql`${t.status} = 'pending'`),
+      .where(sql`${t.status} = 'pending' and ${t.docType} <> 'stock_variance'`),
     unique("approval_request_id_org_uq").on(t.id, t.orgId),
   ],
 )

@@ -1,5 +1,5 @@
 import { db } from "@templates/db"
-import { auditLog } from "@templates/db/schema"
+import { auditLog, member } from "@templates/db/schema"
 import { delta, formatValue, parseRange, rangeDays } from "@templates/reports"
 import {
   activityByAction,
@@ -9,6 +9,7 @@ import {
   metricsToCsv,
   mostActivePeople,
 } from "@templates/reports/server"
+import { eq } from "drizzle-orm"
 import { describe, expect, it } from "vitest"
 
 import { addMember, newOrgOwner } from "../setup/client"
@@ -100,6 +101,16 @@ describe("metrics", () => {
     const [mb] = await computeMetrics([activityMetric], b.orgId, r)
     expect(mb?.value).toBe(0)
     expect(await activityByAction.compute(b.orgId, r)).toEqual([])
+  })
+
+  it("keeps late UTC joins on the correct dashboard day", async () => {
+    const org = await newOrgOwner("Late shift")
+    await db
+      .update(member)
+      .set({ createdAt: new Date("2026-03-15T23:55:00Z") })
+      .where(eq(member.organizationId, org.orgId))
+    const [m] = await computeMetrics([membersMetric], org.orgId, parseRange("7d", NOW))
+    expect(m?.series.map((p) => p.value)).toEqual([0, 0, 0, 0, 0, 0, 1])
   })
 
   it("keeps a running member total", async () => {

@@ -7,13 +7,12 @@ import {
 } from "@templates/production/definitions"
 import { Button } from "@templates/ui/button"
 import { cn } from "@templates/ui/cn"
-import { confirm, prompt } from "@templates/ui/confirm"
-import { ErrorText } from "@templates/ui/form"
-import { toast } from "@templates/ui/toast"
+import { ConfirmButton, confirm, confirmForm, prompt } from "@templates/ui/confirm"
+import { ActionForm, Choice, ErrorText, FormActions, Input, SubmitButton } from "@templates/ui/form"
 import { Plus, Trash2 } from "lucide-react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
-import { useState, useTransition } from "react"
+import { useState } from "react"
 import {
   archiveBomAction,
   cancelWorkOrderAction,
@@ -29,59 +28,15 @@ import {
   saveBomAction,
   updateWorkOrderAction,
 } from "@/app/actions/production"
-import { Choice, Input } from "./fields"
+import { BusinessStatus } from "@/components/business-status"
+import { EditorCancel } from "./editor-cancel"
+import { useModuleAction } from "./use-module-action"
 
 type Option = { id: string; name: string }
 type ProductOption = { id: string; name: string; sku: string; unit: string }
 
-function useAction() {
-  const router = useRouter()
-  const [pending, start] = useTransition()
-  const [result, setResult] = useState<ProductionResult | null>(null)
-  const submit = (
-    fn: () => Promise<ProductionResult>,
-    onOk?: (r: ProductionResult & { ok: true }) => void,
-  ) =>
-    start(async () => {
-      let r: Awaited<ReturnType<typeof fn>>
-      try {
-        r = await fn()
-      } catch (e) {
-        // A crash or a dropped connection: say so instead of breaking the page.
-        toast.error(e)
-        return
-      }
-      setResult(r)
-      if (r.ok) {
-        onOk?.(r)
-        router.refresh()
-      }
-    })
-  const errors = result && !result.ok ? (result.fieldErrors ?? {}) : {}
-  const formError = result && !result.ok ? result.error : null
-  const message = result?.ok ? (result.message ?? null) : null
-  return { pending, submit, errors, formError, ok: !!result?.ok, message }
-}
-
-const TONE: Record<WorkOrderStatus, string> = {
-  draft: "bg-muted text-muted-foreground",
-  released: "bg-primary/10 text-primary",
-  in_progress: "bg-warning/15 text-warning-foreground",
-  completed: "bg-success/15 text-success",
-  cancelled: "bg-muted text-muted-foreground",
-}
-
 export function WorkOrderStatusBadge({ status }: { status: WorkOrderStatus }) {
-  return (
-    <span
-      className={cn(
-        "inline-flex rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap",
-        TONE[status],
-      )}
-    >
-      {STATUS_LABELS[status]}
-    </span>
-  )
+  return <BusinessStatus status={status}>{STATUS_LABELS[status]}</BusinessStatus>
 }
 
 const TABS = [
@@ -139,7 +94,7 @@ export function RecipeEditor({
     operations: { name: string; minutes: string; labourRate: string }[]
   }
 }) {
-  const { pending, submit, errors, formError, ok } = useAction()
+  const { pending, submit, errors, formError, ok } = useModuleAction<ProductionResult>()
   const [components, setComponents] = useState<ComponentDraft[]>(() =>
     (initial.components.length
       ? initial.components
@@ -154,7 +109,9 @@ export function RecipeEditor({
   )
   const byId = new Map(materials.map((m) => [m.id, m]))
   return (
-    <form
+    <ActionForm
+      pending={pending}
+      errors={errors}
       noValidate
       className="grid gap-5"
       onSubmit={(e) => {
@@ -176,7 +133,6 @@ export function RecipeEditor({
           name="outputQty"
           inputMode="decimal"
           defaultValue={initial.outputQty}
-          error={errors.outputQty}
         />
         <Input label="Notes" name="notes" defaultValue={initial.notes} maxLength={2000} />
       </div>
@@ -327,16 +283,16 @@ export function RecipeEditor({
       <ErrorText>
         {Object.keys(errors).length ? "Please fix the highlighted fields." : formError}
       </ErrorText>
-      <div className="flex items-center gap-3">
-        <Button disabled={pending}>Save as a new version</Button>
+      <FormActions>
+        <SubmitButton>Save as a new version</SubmitButton>
         {ok && <span className="text-sm text-success">Saved</span>}
-      </div>
-    </form>
+      </FormActions>
+    </ActionForm>
   )
 }
 
 export function ArchiveRecipe({ productId }: { productId: string }) {
-  const { pending, submit, formError } = useAction()
+  const { pending, submit, formError } = useModuleAction<ProductionResult>()
   return (
     <>
       <Button
@@ -374,9 +330,11 @@ export function WorkOrderForm({
   locations: Option[]
   initial: { productId: string; quantity: string; locationId: string; dueOn: string; notes: string }
 }) {
-  const { pending, submit, errors, formError, ok } = useAction()
+  const { pending, submit, errors, formError, ok } = useModuleAction<ProductionResult>()
   return (
-    <form
+    <ActionForm
+      pending={pending}
+      errors={errors}
       noValidate
       className="grid gap-4"
       onSubmit={(e) => {
@@ -399,7 +357,6 @@ export function WorkOrderForm({
           name="productId"
           defaultValue={initial.productId}
           disabled={!!id}
-          error={errors.productId}
           className="sm:col-span-2"
         >
           <option value="">Choose a product with a recipe…</option>
@@ -414,20 +371,12 @@ export function WorkOrderForm({
           name="quantity"
           inputMode="decimal"
           defaultValue={initial.quantity}
-          error={errors.quantity}
         />
-        <Input
-          label="Due"
-          name="dueOn"
-          type="date"
-          defaultValue={initial.dueOn}
-          error={errors.dueOn}
-        />
+        <Input label="Due" name="dueOn" type="date" defaultValue={initial.dueOn} />
         <Choice
           label="Made at"
           name="locationId"
           defaultValue={initial.locationId}
-          error={errors.locationId}
           className="sm:col-span-2"
         >
           <option value="">Choose…</option>
@@ -445,12 +394,13 @@ export function WorkOrderForm({
           className="sm:col-span-2"
         />
       </div>
-      <ErrorText>{Object.keys(errors).length ? null : formError}</ErrorText>
-      <div className="flex items-center gap-3">
-        <Button disabled={pending}>{id ? "Save" : "Create work order"}</Button>
+      <ErrorText>{formError}</ErrorText>
+      <FormActions>
+        <SubmitButton>{id ? "Save" : "Create work order"}</SubmitButton>
+        {!id && <EditorCancel href="/production/work-orders" />}
         {ok && id && <span className="text-sm text-success">Saved</span>}
-      </div>
-    </form>
+      </FormActions>
+    </ActionForm>
   )
 }
 
@@ -465,15 +415,23 @@ export function WorkOrderActions({
   canWrite: boolean
   nothingUsed: boolean
 }) {
-  const { pending, submit, formError, message } = useAction()
+  const { pending, submit, formError, message } = useModuleAction<ProductionResult>()
   if (!canWrite) return null
   return (
     <div className="grid justify-items-end gap-1">
       <div className="flex flex-wrap justify-end gap-2">
         {status === "draft" && (
-          <Button disabled={pending} onClick={() => submit(() => releaseWorkOrderAction(id))}>
+          <ConfirmButton
+            confirmation={{
+              title: "Release this work order?",
+              description: "Production can begin against this order.",
+              confirmLabel: "Release order",
+            }}
+            disabled={pending}
+            onConfirm={() => submit(() => releaseWorkOrderAction(id))}
+          >
             Release to make
-          </Button>
+          </ConfirmButton>
         )}
         {status === "in_progress" && (
           <Button
@@ -550,7 +508,7 @@ export function IssueForm({
     onHandMilli: number
   }[]
 }) {
-  const { pending, submit, errors, formError, ok } = useAction()
+  const { pending, submit, errors, formError, ok } = useModuleAction<ProductionResult>()
   const [values, setValues] = useState<Record<string, string>>(() =>
     Object.fromEntries(
       materials.map((m) => [
@@ -560,11 +518,22 @@ export function IssueForm({
     ),
   )
   return (
-    <form
+    <ActionForm
+      pending={pending}
+      errors={errors}
       noValidate
       className="grid gap-3"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault()
+        if (
+          !(await confirmForm(e.currentTarget, {
+            title: "Issue materials to production?",
+            description: "The selected quantities will be taken out of stock.",
+            confirmLabel: "Issue materials",
+            tone: "danger",
+          }))
+        )
+          return
         submit(() =>
           issueMaterialsAction(id, {
             items: materials.map((m) => ({ materialId: m.id, quantity: values[m.id] || "0" })),
@@ -591,13 +560,11 @@ export function IssueForm({
         </div>
       ))}
       <ErrorText>{errors.quantity ?? errors.items ?? formError}</ErrorText>
-      <div className="flex items-center gap-3">
-        <Button variant="ghost" disabled={pending}>
-          Take from stock
-        </Button>
+      <FormActions>
+        <SubmitButton variant="ghost">Take from stock</SubmitButton>
         {ok && <span className="text-sm text-success">Taken from stock</span>}
-      </div>
-    </form>
+      </FormActions>
+    </ActionForm>
   )
 }
 
@@ -614,16 +581,26 @@ export function CompleteForm({
   standardMinutes: number
   backflush: boolean
 }) {
-  const { pending, submit, errors, formError, ok } = useAction()
+  const { pending, submit, errors, formError, ok } = useModuleAction<ProductionResult>()
   const [key, setKey] = useState(() => crypto.randomUUID())
   return (
-    <form
+    <ActionForm
+      pending={pending}
+      errors={errors}
       noValidate
       className="grid gap-3"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault()
         const f = new FormData(e.currentTarget)
         const s = (k: string) => String(f.get(k) ?? "")
+        if (
+          !(await confirmForm(e.currentTarget, {
+            title: "Record production output?",
+            description: `Finished: ${s("quantity")}. Scrap: ${s("scrap") || "0"}. Finished goods will be added to stock.`,
+            confirmLabel: "Record output",
+          }))
+        )
+          return
         submit(
           () =>
             completeWorkOrderAction(id, {
@@ -642,21 +619,13 @@ export function CompleteForm({
           name="quantity"
           inputMode="decimal"
           defaultValue={String(remainingMilli / 1000)}
-          error={errors.quantity}
         />
-        <Input
-          label="Scrapped"
-          name="scrap"
-          inputMode="decimal"
-          defaultValue="0"
-          error={errors.scrap}
-        />
+        <Input label="Scrapped" name="scrap" inputMode="decimal" defaultValue="0" />
         <Input
           label="Labour minutes"
           name="labourMinutes"
           inputMode="numeric"
           placeholder={standardMinutes ? `Recipe: ${standardMinutes} for all` : "From the recipe"}
-          error={errors.labourMinutes}
         />
       </div>
       <p className="text-xs text-muted-foreground">
@@ -665,12 +634,12 @@ export function CompleteForm({
           : "Uses the materials already taken from stock."}{" "}
         Good units go into stock at what they cost.
       </p>
-      <ErrorText>{Object.keys(errors).length ? null : formError}</ErrorText>
-      <div className="flex items-center gap-3">
-        <Button disabled={pending}>{pending ? "Recording…" : "Report output"}</Button>
+      <ErrorText>{formError}</ErrorText>
+      <FormActions>
+        <SubmitButton pendingLabel="Recording…">Report output</SubmitButton>
         {ok && <span className="text-sm text-success">Recorded and put into stock</span>}
-      </div>
-    </form>
+      </FormActions>
+    </ActionForm>
   )
 }
 
@@ -684,15 +653,20 @@ export function PlanningActions({
   hasMade: boolean
 }) {
   const router = useRouter()
-  const req = useAction()
-  const sub = useAction()
+  const req = useModuleAction<ProductionResult>()
+  const sub = useModuleAction<ProductionResult>()
   return (
     <div className="grid gap-2">
       <div className="flex flex-wrap gap-2">
         {canRequest && hasBought && (
-          <Button
+          <ConfirmButton
+            confirmation={{
+              title: "Request missing materials?",
+              description: "This creates a purchase request for shortages.",
+              confirmLabel: "Create request",
+            }}
             disabled={req.pending}
-            onClick={() =>
+            onConfirm={() =>
               req.submit(
                 () => requestShortagesAction(),
                 (r) => {
@@ -702,16 +676,21 @@ export function PlanningActions({
             }
           >
             Ask Purchasing for what&apos;s short
-          </Button>
+          </ConfirmButton>
         )}
         {hasMade && (
-          <Button
+          <ConfirmButton
+            confirmation={{
+              title: "Plan subassemblies?",
+              description: "This creates work orders for missing subassemblies.",
+              confirmLabel: "Create work orders",
+            }}
             variant="ghost"
             disabled={sub.pending}
-            onClick={() => sub.submit(() => planSubassembliesAction())}
+            onConfirm={() => sub.submit(() => planSubassembliesAction())}
           >
             Plan work orders for made parts
-          </Button>
+          </ConfirmButton>
         )}
       </div>
       {req.message && <p className="text-sm text-muted-foreground">{req.message}</p>}

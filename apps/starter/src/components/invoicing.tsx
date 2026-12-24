@@ -13,13 +13,22 @@ import {
   parseQuantity,
   parseSignedMoney,
   type SettingsInput,
-  today,
 } from "@templates/invoicing/definitions"
 import { Button } from "@templates/ui/button"
 import { cn } from "@templates/ui/cn"
-import { type ConfirmOptions, confirm } from "@templates/ui/confirm"
-import { ErrorText, Select } from "@templates/ui/form"
-import { toast } from "@templates/ui/toast"
+import { type ConfirmOptions, confirm, confirmForm } from "@templates/ui/confirm"
+import {
+  ActionForm,
+  Choice,
+  control,
+  ErrorText,
+  FormActions,
+  Input,
+  Select,
+  SubmitButton,
+  Textarea,
+} from "@templates/ui/form"
+import { notifyAction, toast } from "@templates/ui/toast"
 import { ArrowDown, ArrowUp, Check, Copy, Plus, Trash2, X } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useState, useTransition } from "react"
@@ -37,38 +46,12 @@ import {
   setQuoteStatusAction,
   voidInvoiceAction,
 } from "@/app/actions/invoicing"
-import { Choice, control, Input, Labeled } from "@/components/fields"
+import { DocumentLink } from "@/components/document-link"
+import { EditorCancel } from "./editor-cancel"
+import { useCreationHost } from "./quick-create-context"
+import { useModuleAction } from "./use-module-action"
 
 type Customer = { id: string; name: string; email: string | null }
-
-function useInvoiceAction() {
-  const router = useRouter()
-  const [pending, start] = useTransition()
-  const [result, setResult] = useState<InvoiceResult | null>(null)
-  const submit = (
-    fn: () => Promise<InvoiceResult>,
-    onOk?: (r: InvoiceResult & { ok: true }) => void,
-  ) =>
-    start(async () => {
-      let r: Awaited<ReturnType<typeof fn>>
-      try {
-        r = await fn()
-      } catch (e) {
-        // A crash or a dropped connection: say so instead of breaking the page.
-        toast.error(e)
-        return
-      }
-      setResult(r)
-      if (r.ok) {
-        onOk?.(r)
-        router.refresh()
-      }
-    })
-  const errors = result && !result.ok ? (result.fieldErrors ?? {}) : {}
-  const formError = result && !result.ok && !result.fieldErrors ? result.error : null
-  const message = result?.ok ? result.message : undefined
-  return { pending, submit, errors, formError, message, reset: () => setResult(null) }
-}
 
 // ---------- Editor ----------
 
@@ -99,16 +82,19 @@ export function InvoiceEditor({
   customers,
   defaultTaxRate,
   canDelete,
+  fromOrder = false,
 }: {
   id: string | null
   kind: "quote" | "invoice"
   initial: DraftValues
   customers: Customer[]
   defaultTaxRate: string
+  fromOrder?: boolean
   canDelete: boolean
 }) {
   const router = useRouter()
-  const { pending, submit, errors, formError } = useInvoiceAction()
+  const { pending, submit, errors, formError } = useModuleAction<InvoiceResult>()
+  const quick = useCreationHost(pending)
   const [lines, setLines] = useState<LineDraft[]>(() =>
     (initial.lines.length
       ? initial.lines
@@ -138,14 +124,16 @@ export function InvoiceEditor({
   const lineError = (i: number, f: string) => errors[`lines.${i}.${f}`]
 
   return (
-    <form
+    <ActionForm
+      pending={pending}
+      errors={errors}
       noValidate
-      className="grid gap-6"
+      className="@container grid min-w-0 gap-6"
       onSubmit={(e) => {
         e.preventDefault()
         const f = new FormData(e.currentTarget)
         const input = {
-          customerId: String(f.get("customerId") ?? ""),
+          customerId: fromOrder ? initial.customerId : String(f.get("customerId") ?? ""),
           issueDate: String(f.get("issueDate") ?? ""),
           dueOn: String(f.get("dueOn") ?? ""),
           currency,
@@ -154,9 +142,10 @@ export function InvoiceEditor({
           lines: lines.map(({ key: _key, ...l }) => l),
         } as InvoiceInput // The server re-validates everything.
         submit(
-          () => saveDraftAction(id, kind, input),
+          () => saveDraftAction(id, kind, input, quick?.orgId),
           (r) => {
-            if (!id && r.id) router.push(`/invoices/${r.id}`)
+            if (quick && r.id) quick.created(r.id)
+            else if (!id && r.id) router.push(`/invoices/${r.id}`)
           },
         )
       }}
@@ -165,8 +154,8 @@ export function InvoiceEditor({
         <Choice
           label="Customer"
           name="customerId"
+          disabled={fromOrder}
           defaultValue={initial.customerId}
-          error={errors.customerId}
           className="sm:col-span-2"
         >
           <option value="">Choose a customer…</option>
@@ -176,135 +165,156 @@ export function InvoiceEditor({
             </option>
           ))}
         </Choice>
-        <Input
-          label="Issue date"
-          name="issueDate"
-          type="date"
-          defaultValue={initial.issueDate}
-          error={errors.issueDate}
-        />
+        <Input label="Issue date" name="issueDate" type="date" defaultValue={initial.issueDate} />
         <Input
           label={kind === "quote" ? "Valid until" : "Due date"}
           name="dueOn"
           type="date"
           defaultValue={initial.dueOn}
-          error={errors.dueOn}
         />
       </div>
 
       <div className="grid gap-2">
-        <div className="hidden grid-cols-[minmax(0,1fr)_5rem_7rem_5rem_7rem_4.5rem] gap-2 px-1 text-xs font-medium text-muted-foreground md:grid">
-          <span>Description</span>
-          <span className="text-right">Qty</span>
-          <span className="text-right">Price</span>
-          <span className="text-right">Tax %</span>
-          <span className="text-right">Amount</span>
-          <span />
-        </div>
-        <ol className="grid gap-3 md:gap-2">
-          {lines.map((l, i) => {
-            const amount = preview.lines[i]?.amountCents ?? 0
-            return (
-              <li
-                key={l.key}
-                className="grid grid-cols-3 gap-2 rounded-lg border p-3 md:grid-cols-[minmax(0,1fr)_5rem_7rem_5rem_7rem_4.5rem] md:items-start md:border-0 md:p-0"
-              >
-                <div className="col-span-3 md:col-span-1">
-                  <textarea
-                    aria-label={`Line ${i + 1} description`}
-                    rows={1}
-                    value={l.description}
-                    maxLength={500}
-                    placeholder="What you're charging for"
-                    aria-invalid={!!lineError(i, "description") || undefined}
-                    onChange={(e) => update(l.key, { description: e.target.value })}
-                    className={cn(control, "min-h-9 py-2 field-sizing-content")}
-                  />
-                  {lineError(i, "description") && (
-                    <span className="text-xs text-danger">{lineError(i, "description")}</span>
-                  )}
-                </div>
-                {(
-                  [
-                    ["quantity", "Qty", "1"],
-                    ["unitPrice", "Price", "0.00"],
-                    ["taxRate", "Tax %", "0"],
-                  ] as const
-                ).map(([f, labelText, ph]) => (
-                  <label key={f} className="grid gap-1 text-xs text-muted-foreground md:block">
-                    <span className="md:sr-only">{labelText}</span>
-                    <input
-                      aria-label={`Line ${i + 1} ${labelText}`}
-                      inputMode="decimal"
-                      value={l[f]}
-                      placeholder={ph}
-                      aria-invalid={!!lineError(i, f) || undefined}
-                      onChange={(e) => update(l.key, { [f]: e.target.value })}
-                      className={cn(control, "h-9 text-right text-foreground tabular-nums")}
-                    />
-                    {lineError(i, f) && <span className="text-danger">{lineError(i, f)}</span>}
-                  </label>
-                ))}
-                <p className="col-span-2 self-center text-sm tabular-nums md:col-span-1 md:pt-2 md:text-right">
-                  <span className="text-muted-foreground md:hidden">Amount </span>
-                  {money(amount)}
-                </p>
-                <div className="flex justify-end gap-0.5 md:pt-0.5">
-                  <button
-                    type="button"
-                    aria-label={`Move line ${i + 1} up`}
-                    disabled={i === 0}
-                    onClick={() => move(i, -1)}
-                    className="rounded p-1 text-muted-foreground hover:bg-accent disabled:opacity-30"
+        {fromOrder ? (
+          <div className="grid gap-2 text-sm">
+            <p className="text-muted-foreground">
+              The customer, items and currency come from the sales order. You can edit dates, notes
+              and terms here.
+            </p>
+            <ul className="divide-y">
+              {lines.map((l, index) => (
+                <li key={l.key} className="flex flex-wrap justify-between gap-2 py-2">
+                  <span className="min-w-0 [overflow-wrap:anywhere]">{l.description}</span>
+                  <span className="tabular-nums">
+                    {l.quantity} × {money(preview.lines[index]?.unitPriceCents ?? 0)} · {l.taxRate}%
+                    tax
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : (
+          <>
+            {" "}
+            <div className="hidden grid-cols-[minmax(0,1fr)_5rem_7rem_5rem_7rem_4.5rem] gap-2 px-1 text-xs font-medium text-muted-foreground @min-[43rem]:grid">
+              <span>Description</span>
+              <span className="text-right">Qty</span>
+              <span className="text-right">Price</span>
+              <span className="text-right">Tax %</span>
+              <span className="text-right">Amount</span>
+              <span />
+            </div>
+            <ol className="grid gap-3 @min-[43rem]:gap-2">
+              {lines.map((l, i) => {
+                const amount = preview.lines[i]?.amountCents ?? 0
+                return (
+                  <li
+                    key={l.key}
+                    className="grid grid-cols-3 gap-2 rounded-lg border p-3 @min-[43rem]:grid-cols-[minmax(0,1fr)_5rem_7rem_5rem_7rem_4.5rem] @min-[43rem]:items-start @min-[43rem]:border-0 @min-[43rem]:p-0"
                   >
-                    <ArrowUp className="size-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`Move line ${i + 1} down`}
-                    disabled={i === lines.length - 1}
-                    onClick={() => move(i, 1)}
-                    className="rounded p-1 text-muted-foreground hover:bg-accent disabled:opacity-30"
-                  >
-                    <ArrowDown className="size-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`Remove line ${i + 1}`}
-                    disabled={lines.length === 1}
-                    onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}
-                    className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-danger disabled:opacity-30"
-                  >
-                    <X className="size-3.5" />
-                  </button>
-                </div>
-              </li>
-            )
-          })}
-        </ol>
+                    <div className="col-span-3 @min-[43rem]:col-span-1">
+                      <textarea
+                        aria-label={`Line ${i + 1} description`}
+                        rows={1}
+                        value={l.description}
+                        maxLength={500}
+                        placeholder="What you're charging for"
+                        aria-invalid={!!lineError(i, "description") || undefined}
+                        onChange={(e) => update(l.key, { description: e.target.value })}
+                        className={cn(control, "min-h-9 py-2 field-sizing-content")}
+                      />
+                      {lineError(i, "description") && (
+                        <span className="text-xs text-danger">{lineError(i, "description")}</span>
+                      )}
+                    </div>
+                    {(
+                      [
+                        ["quantity", "Qty", "1"],
+                        ["unitPrice", "Price", "0.00"],
+                        ["taxRate", "Tax %", "0"],
+                      ] as const
+                    ).map(([f, labelText, ph]) => (
+                      <label
+                        key={f}
+                        className="grid gap-1 text-xs text-muted-foreground @min-[43rem]:block"
+                      >
+                        <span className="@min-[43rem]:sr-only">{labelText}</span>
+                        <input
+                          aria-label={`Line ${i + 1} ${labelText}`}
+                          inputMode="decimal"
+                          value={l[f]}
+                          placeholder={ph}
+                          aria-invalid={!!lineError(i, f) || undefined}
+                          onChange={(e) => update(l.key, { [f]: e.target.value })}
+                          className={cn(control, "h-9 text-right text-foreground tabular-nums")}
+                        />
+                        {lineError(i, f) && <span className="text-danger">{lineError(i, f)}</span>}
+                      </label>
+                    ))}
+                    <p className="col-span-2 self-center text-sm tabular-nums @min-[43rem]:col-span-1 @min-[43rem]:pt-2 @min-[43rem]:text-right">
+                      <span className="text-muted-foreground @min-[43rem]:hidden">Amount </span>
+                      {money(amount)}
+                    </p>
+                    <div className="flex justify-end gap-0.5 @min-[43rem]:pt-0.5">
+                      <button
+                        type="button"
+                        aria-label={`Move line ${i + 1} up`}
+                        disabled={i === 0}
+                        onClick={() => move(i, -1)}
+                        className="rounded p-1 text-muted-foreground hover:bg-accent disabled:opacity-30"
+                      >
+                        <ArrowUp className="size-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Move line ${i + 1} down`}
+                        disabled={i === lines.length - 1}
+                        onClick={() => move(i, 1)}
+                        className="rounded p-1 text-muted-foreground hover:bg-accent disabled:opacity-30"
+                      >
+                        <ArrowDown className="size-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Remove line ${i + 1}`}
+                        disabled={lines.length === 1}
+                        onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}
+                        className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-danger disabled:opacity-30"
+                      >
+                        <X className="size-3.5" />
+                      </button>
+                    </div>
+                  </li>
+                )
+              })}
+            </ol>
+          </>
+        )}
         {errors.lines && <span className="text-sm text-danger">{errors.lines}</span>}
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            disabled={lines.length >= MAX_LINES}
-            onClick={() =>
-              setLines((ls) => [
-                ...ls,
-                {
-                  key: newKey(),
-                  description: "",
-                  quantity: "1",
-                  unitPrice: "",
-                  taxRate: defaultTaxRate,
-                },
-              ])
-            }
-          >
-            <Plus /> Add line
-          </Button>
-          <dl className="grid min-w-56 grid-cols-[1fr_auto] gap-x-6 gap-y-1 text-sm tabular-nums">
+          {!fromOrder && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={lines.length >= MAX_LINES}
+              onClick={() =>
+                setLines((ls) => [
+                  ...ls,
+                  {
+                    key: newKey(),
+                    description: "",
+                    quantity: "1",
+                    unitPrice: "",
+                    taxRate: defaultTaxRate,
+                  },
+                ])
+              }
+            >
+              <Plus /> Add line
+            </Button>
+          )}
+          <dl className="ml-auto grid min-w-56 grid-cols-[1fr_auto] gap-x-6 gap-y-1 text-sm tabular-nums">
             <dt className="text-muted-foreground">Subtotal</dt>
             <dd className="text-right">{money(preview.subtotalCents)}</dd>
             <dt className="text-muted-foreground">Tax</dt>
@@ -315,6 +325,7 @@ export function InvoiceEditor({
             <dd className="col-span-2 pt-1">
               <Select
                 aria-label="Currency"
+                disabled={fromOrder}
                 value={currency}
                 onChange={(e) => setCurrency(e.target.value)}
                 className={cn(control, "h-8 w-full px-2 text-xs")}
@@ -330,43 +341,35 @@ export function InvoiceEditor({
 
       <div className="grid gap-4 sm:grid-cols-2">
         {(["notes", "terms"] as const).map((f) => (
-          <Labeled
+          <Textarea
             key={f}
             label={f === "notes" ? "Notes for the customer" : "Terms"}
             error={errors[f]}
-          >
-            {(fid, d) => (
-              <textarea
-                id={fid}
-                name={f}
-                rows={3}
-                maxLength={2000}
-                defaultValue={initial[f]}
-                aria-describedby={d}
-                placeholder={
-                  f === "notes" ? "Thank you for your business!" : "Payment due within 30 days."
-                }
-                className={cn(control, "py-2")}
-              />
-            )}
-          </Labeled>
+            name={f}
+            rows={3}
+            maxLength={2000}
+            defaultValue={initial[f]}
+            placeholder={
+              f === "notes" ? "Thank you for your business!" : "Payment due within 30 days."
+            }
+          />
         ))}
       </div>
 
-      <div className="flex flex-wrap items-center gap-3">
-        <Button disabled={pending}>
-          {pending ? "Saving…" : id ? "Save draft" : `Create ${kind}`}
-        </Button>
-        {Object.keys(errors).length > 0 && (
-          <span className="text-sm text-danger">Please fix the highlighted fields.</span>
-        )}
-        <ErrorText>{formError}</ErrorText>
+      <FormActions>
+        <SubmitButton disabled={pending || deleting}>
+          {id || quick ? "Save draft" : `Create ${kind}`}
+        </SubmitButton>
+        {!id && <EditorCancel href={kind === "quote" ? "/invoices?kind=quote" : "/invoices"} />}
+        <ErrorText>
+          {Object.keys(errors).length ? "Please fix the highlighted fields." : formError}
+        </ErrorText>
         {id && canDelete && (
           <Button
             type="button"
             variant="danger"
             className="ml-auto"
-            disabled={deleting}
+            disabled={pending || deleting}
             onClick={async () => {
               if (
                 !(await confirm({
@@ -377,16 +380,15 @@ export function InvoiceEditor({
               )
                 return
               startDelete(async () => {
-                const r = await deleteDraftAction(id)
-                if (r && !r.ok) alert(r.error)
+                await notifyAction(() => deleteDraftAction(id))
               })
             }}
           >
             <Trash2 /> Delete draft
           </Button>
         )}
-      </div>
-    </form>
+      </FormActions>
+    </ActionForm>
   )
 }
 
@@ -414,12 +416,8 @@ function ActionButton({
       onClick={async () => {
         if (confirmText && !(await confirm(confirmText))) return
         start(async () => {
-          const r = await run()
-          if (!r.ok) alert(r.error)
-          else {
-            if (r.message) alert(r.message)
-            onDone?.(r)
-          }
+          const r = await notifyAction(run)
+          if (r) onDone?.(r)
           router.refresh()
         })
       }}
@@ -431,6 +429,7 @@ function ActionButton({
 
 export function DocumentActions({
   id,
+  version,
   kind,
   state,
   number,
@@ -442,6 +441,7 @@ export function DocumentActions({
   id: string
   kind: "quote" | "invoice"
   state: string
+  version: string
   number: string | null
   hasEmail: boolean
   shareUrl: string | null
@@ -456,21 +456,30 @@ export function DocumentActions({
   const liveQuote = kind === "quote" && ["sent", "accepted", "expired"].includes(state)
   return (
     <div className="flex flex-wrap gap-2">
+      <DocumentLink kind="invoice" id={id} />
       {draft && can.send && (
         <>
           {hasEmail && (
             <ActionButton
               variant="primary"
               label="Send by email"
-              confirmText={`Send this ${kind} to the customer? It gets a number and can't be edited after.`}
-              run={() => sendInvoiceAction(id, true)}
+              confirmText={{
+                title: `Send this ${kind} to the customer?`,
+                description: "It gets a number and can’t be edited after sending.",
+                confirmLabel: "Send by email",
+              }}
+              run={() => sendInvoiceAction(id, true, version)}
             />
           )}
           <ActionButton
             variant={hasEmail ? "ghost" : "primary"}
             label={hasEmail ? "Finalize without email" : `Finalize ${kind}`}
-            confirmText={`Finalize this ${kind}? It gets a number and can't be edited after.`}
-            run={() => sendInvoiceAction(id, false)}
+            confirmText={{
+              title: `Finalize this ${kind}?`,
+              description: "It gets a number and can’t be edited after finalizing.",
+              confirmLabel: `Finalize ${kind}`,
+            }}
+            run={() => sendInvoiceAction(id, false, version)}
           />
         </>
       )}
@@ -486,27 +495,23 @@ export function DocumentActions({
           >
             {copied ? <Check /> : <Copy />} {copied ? "Copied" : "Copy link"}
           </Button>
-          <a
-            href={shareUrl}
-            target="_blank"
-            rel="noopener"
-            className="inline-flex h-9 items-center rounded-md border px-4 text-sm font-medium hover:bg-accent"
-          >
-            Print / PDF
-          </a>
         </>
       )}
       {unpaid && can.send && hasEmail && (
         <ActionButton
           label="Send reminder"
           run={() => remindInvoiceAction(id)}
-          confirmText="Email a payment reminder?"
+          confirmText={{ title: "Email a payment reminder?", confirmLabel: "Send reminder" }}
         />
       )}
       {liveQuote && can.send && !convertedToId && (
         <ActionButton
           variant="primary"
           label="Convert to invoice"
+          confirmText={{
+            title: "Convert this quote to an invoice?",
+            confirmLabel: "Convert to invoice",
+          }}
           run={() => convertQuoteAction(id)}
           onDone={go}
         />
@@ -520,7 +525,15 @@ export function DocumentActions({
         </a>
       )}
       {kind === "quote" && state === "sent" && can.send && (
-        <ActionButton label="Mark declined" run={() => setQuoteStatusAction(id, false)} />
+        <ActionButton
+          label="Mark declined"
+          confirmText={{
+            title: "Mark this quote declined?",
+            confirmLabel: "Mark declined",
+            tone: "danger",
+          }}
+          run={() => setQuoteStatusAction(id, false)}
+        />
       )}
       {!draft && can.write && (
         <ActionButton label="Duplicate" run={() => duplicateInvoiceAction(id)} onDone={go} />
@@ -546,62 +559,62 @@ export function DocumentActions({
 
 export function PaymentForm({
   invoiceId,
+  label,
+  paidOn,
   balance,
   currency,
 }: {
   invoiceId: string
+  label: string
+  paidOn: string
   balance: number
   currency: string
 }) {
-  const { pending, submit, errors, formError } = useInvoiceAction()
-  const [key, setKey] = useState(0)
+  const { pending, submit, errors, formError } = useModuleAction<InvoiceResult>()
+  const [paymentId] = useState(() => crypto.randomUUID())
   return (
-    <form
-      key={key}
+    <ActionForm
+      pending={pending}
+      errors={errors}
       noValidate
       className="grid gap-3"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault()
         const v = Object.fromEntries(new FormData(e.currentTarget)) as unknown as PaymentInput
+        if (
+          !(await confirmForm(e.currentTarget, {
+            title: "Record payment?",
+            description: `Apply ${currency} ${v.amount} to ${label}${v.reference ? ` (reference: ${v.reference})` : ""}.`,
+            confirmLabel: "Record payment",
+          }))
+        )
+          return
         submit(
-          () => recordPaymentAction(invoiceId, v),
-          () => setKey((k) => k + 1),
+          () => recordPaymentAction(invoiceId, { ...v, paymentId, expectedBalanceCents: balance }),
+          () => toast.success("Payment recorded."),
         )
       }}
     >
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid gap-3">
         <Input
           label={`Amount (${currency})`}
           name="amount"
           inputMode="decimal"
           defaultValue={(balance / 100).toFixed(2)}
-          error={errors.amount}
         />
-        <Input
-          label="Date"
-          name="paidOn"
-          type="date"
-          defaultValue={today()}
-          error={errors.paidOn}
-        />
-        <Choice label="Method" name="method" defaultValue="bank_transfer" error={errors.method}>
+        <Input label="Date" name="paidOn" type="date" defaultValue={paidOn} />
+        <Choice label="Method" name="method" defaultValue="bank_transfer">
           {PAYMENT_METHODS.map((m) => (
             <option key={m} value={m}>
               {METHOD_LABELS[m]}
             </option>
           ))}
         </Choice>
-        <Input
-          label="Reference"
-          name="reference"
-          maxLength={100}
-          placeholder="Optional"
-          error={errors.reference}
-        />
+        <Input label="Reference" name="reference" maxLength={100} placeholder="Optional" />
       </div>
       <ErrorText>{formError}</ErrorText>
-      <Button disabled={pending}>{pending ? "Recording…" : "Record payment"}</Button>
-    </form>
+      <SubmitButton pendingLabel="Recording…">Record payment</SubmitButton>
+    </ActionForm>
   )
 }
 
@@ -624,8 +637,7 @@ export function DeletePaymentButton({ id }: { id: string }) {
         )
           return
         start(async () => {
-          const r = await deletePaymentAction(id)
-          if (!r.ok) alert(r.error)
+          await notifyAction(() => deletePaymentAction(id), "Payment removed")
           router.refresh()
         })
       }}
@@ -639,65 +651,60 @@ export function DeletePaymentButton({ id }: { id: string }) {
 // ---------- Settings ----------
 
 export function SettingsForm({ initial }: { initial: Record<keyof SettingsInput, string> }) {
-  const { pending, submit, errors, formError } = useInvoiceAction()
+  const { pending, submit, errors, formError } = useModuleAction<InvoiceResult>()
   const [saved, setSaved] = useState(false)
   const area = (name: keyof SettingsInput, labelText: string, hint?: string) => (
-    <Labeled label={labelText} error={errors[name]} hint={hint} className="sm:col-span-2">
-      {(fid, d) => (
-        <textarea
-          id={fid}
-          name={name}
-          rows={3}
-          maxLength={1000}
-          defaultValue={initial[name]}
-          aria-describedby={d}
-          className={cn(control, "py-2")}
-        />
-      )}
-    </Labeled>
+    <Textarea
+      label={labelText}
+      error={errors[name]}
+      hint={hint}
+      className="sm:col-span-2"
+      name={name}
+      rows={3}
+      maxLength={1000}
+      defaultValue={initial[name]}
+    />
   )
   return (
-    <form
+    <ActionForm
+      pending={pending}
+      errors={errors}
       noValidate
       className="grid gap-5 sm:grid-cols-2"
       onChange={() => setSaved(false)}
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault()
         const v = Object.fromEntries(new FormData(e.currentTarget)) as unknown as SettingsInput
+        if (
+          !(await confirmForm(e.currentTarget, {
+            title: "Update invoicing settings?",
+            description: "These settings apply to future documents.",
+            confirmLabel: "Save settings",
+          }))
+        )
+          return
         submit(
           () => saveSettingsAction(v),
           () => setSaved(true),
         )
       }}
     >
-      <Input
-        label="Invoice prefix"
-        name="invoicePrefix"
-        defaultValue={initial.invoicePrefix}
-        error={errors.invoicePrefix}
-      />
+      <Input label="Invoice prefix" name="invoicePrefix" defaultValue={initial.invoicePrefix} />
       <Input
         label="Next invoice number"
         name="nextInvoiceNumber"
         type="number"
         min={1}
         defaultValue={initial.nextInvoiceNumber}
-        error={errors.nextInvoiceNumber}
         hint="Can only go up, so numbers are never reused."
       />
-      <Input
-        label="Quote prefix"
-        name="quotePrefix"
-        defaultValue={initial.quotePrefix}
-        error={errors.quotePrefix}
-      />
+      <Input label="Quote prefix" name="quotePrefix" defaultValue={initial.quotePrefix} />
       <Input
         label="Next quote number"
         name="nextQuoteNumber"
         type="number"
         min={1}
         defaultValue={initial.nextQuoteNumber}
-        error={errors.nextQuoteNumber}
       />
       <Input
         label="Payment due after (days)"
@@ -705,14 +712,12 @@ export function SettingsForm({ initial }: { initial: Record<keyof SettingsInput,
         type="number"
         min={0}
         defaultValue={initial.defaultDueDays}
-        error={errors.defaultDueDays}
       />
       <Input
         label="Default tax rate (%)"
         name="defaultTaxRate"
         inputMode="decimal"
         defaultValue={initial.defaultTaxRate}
-        error={errors.defaultTaxRate}
       />
       <Choice
         label="Default currency"
@@ -727,7 +732,6 @@ export function SettingsForm({ initial }: { initial: Record<keyof SettingsInput,
         label="Business name on documents"
         name="businessName"
         defaultValue={initial.businessName}
-        error={errors.businessName}
       />
       {area(
         "businessDetails",
@@ -740,11 +744,11 @@ export function SettingsForm({ initial }: { initial: Record<keyof SettingsInput,
         "Bank details, payment link or other instructions. Shown on invoices.",
       )}
       {area("footer", "Footer")}
-      <div className="flex items-center gap-3 sm:col-span-2">
-        <Button disabled={pending}>{pending ? "Saving…" : "Save settings"}</Button>
+      <FormActions className="sm:col-span-2">
+        <SubmitButton>Save settings</SubmitButton>
         {saved && <span className="text-sm text-success">Saved</span>}
         <ErrorText>{formError}</ErrorText>
-      </div>
-    </form>
+      </FormActions>
+    </ActionForm>
   )
 }

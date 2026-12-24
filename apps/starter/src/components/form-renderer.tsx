@@ -1,8 +1,11 @@
 "use client"
 
 import { answerSchema, type Field, fieldErrors } from "@templates/forms/definitions"
-import { Button } from "@templates/ui/button"
 import { cn } from "@templates/ui/cn"
+import { confirmForm } from "@templates/ui/confirm"
+import { DatePicker } from "@templates/ui/date-picker"
+import { friendlyError } from "@templates/ui/errors"
+import { ActionForm, Select, SubmitButton } from "@templates/ui/form"
 import { useState } from "react"
 
 type Props = {
@@ -41,15 +44,35 @@ export function FormRenderer({ fields, onSubmit, submitLabel = "Submit", preview
       document.getElementById(`field-${Object.keys(errs)[0]}`)?.focus()
       return
     }
+    if (
+      !(await confirmForm(e.currentTarget, {
+        title: "Send your response?",
+        description: "Check your answers before sending them to the form owner.",
+        confirmLabel: "Send response",
+        cancelLabel: "Review answers",
+      }))
+    )
+      return
     setErrors({})
     setPending(true)
-    const serverErrors = await onSubmit(answers, String(fd.get("website") ?? ""))
-    setPending(false)
-    if (serverErrors) setErrors(serverErrors)
+    try {
+      const serverErrors = await onSubmit(answers, String(fd.get("website") ?? ""))
+      if (serverErrors) setErrors(serverErrors)
+    } catch (error) {
+      setErrors({ _form: friendlyError(error) })
+    } finally {
+      setPending(false)
+    }
   }
 
   return (
-    <form onSubmit={handle} noValidate className="grid gap-5">
+    <ActionForm
+      pending={pending}
+      errors={errors}
+      onSubmit={handle}
+      noValidate
+      className="grid gap-5"
+    >
       {/* Honeypot: hidden from people and screen readers; bots fill it in. */}
       <div aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
         <label>
@@ -57,7 +80,19 @@ export function FormRenderer({ fields, onSubmit, submitLabel = "Submit", preview
         </label>
       </div>
       {fields.map((f) => (
-        <FieldInput key={f.id} field={f} error={errors[f.id]} />
+        <FieldInput
+          key={f.id}
+          field={f}
+          error={errors[f.id]}
+          onDateChange={() => {
+            if (!errors[f.id]) return
+            setErrors((previous) => {
+              const next = { ...previous }
+              delete next[f.id]
+              return next
+            })
+          }}
+        />
       ))}
       {errors._form && (
         <p role="alert" className="text-sm text-danger">
@@ -65,13 +100,23 @@ export function FormRenderer({ fields, onSubmit, submitLabel = "Submit", preview
         </p>
       )}
       <div>
-        <Button disabled={pending || preview}>{pending ? "Sending…" : submitLabel}</Button>
+        <SubmitButton pendingLabel="Sending…" disabled={preview}>
+          {submitLabel}
+        </SubmitButton>
       </div>
-    </form>
+    </ActionForm>
   )
 }
 
-function FieldInput({ field: f, error }: { field: Field; error?: string }) {
+function FieldInput({
+  field: f,
+  error,
+  onDateChange,
+}: {
+  field: Field
+  error?: string
+  onDateChange: () => void
+}) {
   const id = `field-${f.id}`
   const describedBy =
     [f.help && `${id}-help`, error && `${id}-error`].filter(Boolean).join(" ") || undefined
@@ -134,6 +179,24 @@ function FieldInput({ field: f, error }: { field: Field; error?: string }) {
       </fieldset>
     )
 
+  if (f.type === "date")
+    return (
+      <div className="grid gap-1.5">
+        <label htmlFor={id}>{label}</label>
+        <DatePicker
+          id={id}
+          name={f.id}
+          placeholder={f.placeholder || "Pick a date"}
+          clearable={!f.required}
+          onChange={onDateChange}
+          aria-invalid={!!error}
+          aria-describedby={describedBy}
+          className="w-full"
+        />
+        {meta}
+      </div>
+    )
+
   return (
     <label className="grid gap-1.5">
       {label}
@@ -145,21 +208,18 @@ function FieldInput({ field: f, error }: { field: Field; error?: string }) {
           className={cn(control, "py-2")}
         />
       ) : f.type === "select" ? (
-        <select {...common} defaultValue="" className={cn(control, "h-9 px-2")}>
+        <Select {...common} defaultValue="" className="w-full">
           <option value="" disabled={f.required}>
             {f.placeholder || "Choose…"}
           </option>
           {(f.options ?? []).map((o) => (
             <option key={o}>{o}</option>
           ))}
-        </select>
+        </Select>
       ) : (
         <input
           {...common}
-          type={
-            { email: "email", phone: "tel", number: "number", date: "date" }[f.type as string] ??
-            "text"
-          }
+          type={{ email: "email", phone: "tel", number: "number" }[f.type as string] ?? "text"}
           inputMode={f.type === "number" ? "decimal" : undefined}
           min={f.min}
           max={f.max}

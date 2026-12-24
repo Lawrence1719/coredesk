@@ -1,3 +1,5 @@
+import { EmptyState } from "@templates/ui/states"
+
 const rtf = new Intl.RelativeTimeFormat("en", { numeric: "auto" })
 
 function ago(date: Date, now = Date.now()) {
@@ -30,7 +32,7 @@ export function ActivityFeed({
         )}
       </div>
       {items.length === 0 ? (
-        <p className="mt-4 text-sm text-muted-foreground">No activity yet.</p>
+        <EmptyState compact className="px-0 pb-0" title="No activity yet." />
       ) : (
         <ol className="mt-4 grid gap-3">
           {items.map((i) => (

@@ -1,5 +1,6 @@
 import "server-only"
 
+import { isDeepStrictEqual } from "node:util"
 import { db } from "@templates/db"
 import {
   type ApprovalRequest,
@@ -13,13 +14,15 @@ import {
   member,
   user,
 } from "@templates/db/schema"
+import { reviewFilter } from "@templates/db/scope"
 import { emit } from "@templates/events"
-import { getFeatures } from "@templates/features"
+import { getFeatures, type ModuleKey } from "@templates/features"
 import { notify } from "@templates/notifications"
-import { and, asc, desc, eq, inArray } from "drizzle-orm"
+import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm"
 import { z } from "zod"
 
 import {
+  APPROVAL_DOC_TYPES,
   APPROVER_LABELS,
   type ApprovalSubject,
   DOC_TYPE_LABELS,
@@ -49,6 +52,26 @@ export class ApprovalError extends Error {
 const isUuid = (s: string) => z.uuid().safeParse(s).success
 const notFound = () => new ApprovalError("Not found", 404)
 
+const documentModule: Record<ApprovalSubject["docType"], ModuleKey> = {
+  expense: "expenses",
+  purchase_requisition: "purchasing",
+  purchase_order: "purchasing",
+  supplier_bill: "payables",
+  discount: "pos",
+  pos_refund: "pos",
+  stock_variance: "inventory",
+}
+
+export async function enabledDocuments(orgId: string) {
+  const { modules } = await getFeatures(orgId)
+  return APPROVAL_DOC_TYPES.filter((type) => modules[documentModule[type]])
+}
+
+async function requireDocumentModule(t: Db, orgId: string, type: ApprovalSubject["docType"]) {
+  if (!(await getFeatures(orgId, t)).modules[documentModule[type]])
+    throw new ApprovalError("The module for this request is disabled.", 409)
+}
+
 // ---------- Rules ----------
 
 export async function listRules(orgId: string) {
@@ -68,6 +91,19 @@ export async function listRules(orgId: string) {
 }
 
 async function checkRuleRefs(t: Db, orgId: string, data: z.output<typeof ruleInputSchema>) {
+  if (data.docType === "pos_refund" || data.docType === "stock_variance") {
+    if (data.departmentId || data.category)
+      throw new ApprovalError(
+        "Refund and count rules use the amount, not a department or category.",
+        400,
+      )
+    if (data.steps.some((step) => step.approverType !== "role" && step.approverType !== "user"))
+      throw new ApprovalError(
+        "Choose an owner, administrator or named reviewer for this rule.",
+        400,
+      )
+  } else if (data.steps.some((s) => s.approverRole === "assigned"))
+    throw new ApprovalError("Site reviewers are only available for refunds and stock counts.", 400)
   if (data.departmentId) {
     const [d] = await t
       .select({ id: hrDepartment.id })
@@ -190,9 +226,16 @@ export async function submitForApproval(
   subject: ApprovalSubject,
   t: Db = db,
 ): Promise<SubmitResult> {
+  if (
+    (subject.docType === "stock_variance" || subject.docType === "pos_refund") &&
+    !subject.retailPayload
+  )
+    throw new ApprovalError("Missing review details.", 400)
   if (!Number.isInteger(subject.amountCents) || subject.amountCents < 0)
     throw new ApprovalError("Amounts are whole cents.", 400)
   const features = await getFeatures(ctx.orgId, t)
+  if (!features.modules[documentModule[subject.docType]])
+    throw new ApprovalError("The module for this request is disabled.", 409)
   if (!features.approvals.enabled)
     return { status: "approved", requestId: null, reason: "approvals_off" }
 
@@ -220,7 +263,11 @@ export async function submitForApproval(
     approverRole: s.approverRole,
     approverUserId: s.approverUserId,
   }))
-  if (!steps.length) return { status: "approved", requestId: null, reason: "no_rule" }
+  if (!steps.length)
+    throw new ApprovalError(
+      "This approval rule has no review steps. Ask an administrator to fix it.",
+      409,
+    )
 
   try {
     const [req] = await t
@@ -240,6 +287,7 @@ export async function submitForApproval(
         category: subject.category?.toLowerCase() ?? null,
         requesterId: ctx.user.id,
         ruleId: rule.id,
+        retailPayload: subject.retailPayload,
         steps,
       })
       .returning({ id: approvalRequest.id })
@@ -286,11 +334,16 @@ export async function cancelApproval(
 
 // ---------- Who can approve ----------
 
+// Better Auth stores multiple roles as a comma-separated list. Match complete names.
+function hasRole(role: "admin" | "owner") {
+  return sql`${role} = ANY(string_to_array(replace(${member.role}, ', ', ','), ','))`
+}
+
 async function owners(t: Db, orgId: string) {
   const rows = await t
     .select({ userId: member.userId })
     .from(member)
-    .where(and(eq(member.organizationId, orgId), eq(member.role, "owner")))
+    .where(and(eq(member.organizationId, orgId), hasRole("owner")))
   return rows.map((r) => r.userId)
 }
 
@@ -321,11 +374,14 @@ async function resolveStep(
 ): Promise<string[]> {
   switch (step.approverType) {
     case "role": {
-      const roles = step.approverRole === "admin" ? ["admin", "owner"] : ["owner"]
+      const roles =
+        step.approverRole === "admin"
+          ? sql`(${hasRole("admin")} OR ${hasRole("owner")})`
+          : hasRole("owner")
       const rows = await t
         .select({ userId: member.userId })
         .from(member)
-        .where(and(eq(member.organizationId, orgId), inArray(member.role, roles)))
+        .where(and(eq(member.organizationId, orgId), roles))
       return rows.map((r) => r.userId)
     }
     case "user": {
@@ -356,25 +412,50 @@ async function resolveStep(
 
 /**
  * Who may decide the current step. When nobody fits (no manager on record,
- * the department has no head, the person left), the owners decide, so a
- * request never gets stuck. The requester can't approve their own request
- * unless the business allows it, except when they are the only owner.
+ * the department has no head, the person left), try the owners. If only the
+ * requester remains and self-approval is off, the request stays pending.
  */
 export async function approversFor(
   orgId: string,
-  req: Pick<ApprovalRequest, "requesterId" | "departmentId" | "steps" | "currentStep">,
+  req: Pick<ApprovalRequest, "requesterId" | "departmentId" | "steps" | "currentStep"> &
+    Partial<Pick<ApprovalRequest, "docType" | "retailPayload">>,
   t: Db = db,
 ): Promise<string[]> {
   const step = req.steps[req.currentStep]
   if (!step) return []
-  const { approvals } = await getFeatures(orgId, t)
+  const { approvals, modules } = await getFeatures(orgId, t)
+  if (!modules.hr && (step.approverType === "manager" || step.approverType === "department_head"))
+    return []
+  if (req.retailPayload && req.docType) {
+    const assigned = step.approverType === "role" && step.approverRole === "assigned"
+    const ids = assigned ? [] : await resolveStep(t, orgId, req, step)
+    const candidates = assigned
+      ? undefined
+      : ids.length && (approvals.allowSelfApproval || ids.some((id) => id !== req.requesterId))
+        ? ids
+        : await owners(t, orgId)
+    const reviewers = await t
+      .select({ id: member.userId })
+      .from(member)
+      .where(
+        and(
+          eq(member.organizationId, orgId),
+          candidates
+            ? inArray(member.userId, candidates)
+            : sql`retail_scoped(${orgId}::uuid,${member.userId})`,
+          reviewFilter(orgId, member.userId, req.docType, req.retailPayload, "approve"),
+        ),
+      )
+    return reviewers
+      .map((r) => r.id)
+      .filter((id) => approvals.allowSelfApproval || id !== req.requesterId)
+  }
   let people = await resolveStep(t, orgId, req, step)
   if (!people.length) people = await owners(t, orgId)
   if (!approvals.allowSelfApproval && req.requesterId) {
     const others = people.filter((p) => p !== req.requesterId)
     if (others.length) return [...new Set(others)]
-    const otherOwners = (await owners(t, orgId)).filter((p) => p !== req.requesterId)
-    if (otherOwners.length) return otherOwners
+    return (await owners(t, orgId)).filter((p) => p !== req.requesterId)
   }
   return [...new Set(people)]
 }
@@ -404,6 +485,7 @@ export async function decide(
       .for("update")
     if (!req) throw notFound()
     if (req.status !== "pending") throw new ApprovalError("This has already been decided.", 409)
+    await requireDocumentModule(tx, ctx.orgId, req.docType)
     const allowed = await approversFor(ctx.orgId, req, tx)
     if (!allowed.includes(ctx.user.id))
       throw new ApprovalError(
@@ -458,6 +540,55 @@ export async function decide(
   })
 }
 
+/**
+ * The owning module holds its document lock. A delivery may be delayed or retried
+ * after a new submission: only the latest request and its final decision count.
+ * Older callers without an event ID still have to match the persisted decision.
+ */
+export async function matchesDecision(
+  tx: Tx,
+  orgId: string,
+  subject: Pick<ApprovalSubject, "docType" | "docId" | "amountCents" | "currency">,
+  result: { requestId?: string; approved: boolean; actorId: string | null },
+) {
+  const [request] = await tx
+    .select()
+    .from(approvalRequest)
+    .where(
+      and(
+        eq(approvalRequest.orgId, orgId),
+        eq(approvalRequest.docType, subject.docType),
+        eq(approvalRequest.docId, subject.docId),
+      ),
+    )
+    .orderBy(desc(approvalRequest.createdAt), desc(approvalRequest.id))
+    .limit(1)
+    .for("share")
+  if (
+    !request ||
+    (result.requestId !== undefined && request.id !== result.requestId) ||
+    request.status !== (result.approved ? "approved" : "rejected") ||
+    request.amountCents !== subject.amountCents ||
+    request.currency !== subject.currency
+  )
+    return false
+  // Keep a paused delivery retryable instead of acknowledging it as posted.
+  await requireDocumentModule(tx, orgId, request.docType)
+  const [decision] = await tx
+    .select()
+    .from(approvalDecision)
+    .where(
+      and(
+        eq(approvalDecision.orgId, orgId),
+        eq(approvalDecision.requestId, request.id),
+        eq(approvalDecision.step, request.currentStep),
+      ),
+    )
+  return (
+    !!decision && decision.approved === result.approved && decision.deciderId === result.actorId
+  )
+}
+
 // ---------- Reading ----------
 
 /** Requests waiting on this person, oldest first. */
@@ -465,12 +596,30 @@ export async function inbox(ctx: ApprovalsContext) {
   const pending = await db
     .select()
     .from(approvalRequest)
-    .where(and(eq(approvalRequest.orgId, ctx.orgId), eq(approvalRequest.status, "pending")))
-    .orderBy(asc(approvalRequest.createdAt))
-    .limit(200)
+    .where(
+      and(
+        eq(approvalRequest.orgId, ctx.orgId),
+        eq(approvalRequest.status, "pending"),
+        inArray(approvalRequest.docType, await enabledDocuments(ctx.orgId)),
+      ),
+    )
+    .orderBy(asc(approvalRequest.createdAt), asc(approvalRequest.id))
+  // A limit here would starve people behind other reviewers' requests.
+  // Reuse identical routing decisions only within this read. Site-dependent
+  // approvals must still be resolved against each individual payload.
+  const routes = new Map<string, boolean>()
   const mine = []
-  for (const r of pending)
-    if ((await approversFor(ctx.orgId, r)).includes(ctx.user.id)) mine.push(r)
+  for (const r of pending) {
+    const key = r.retailPayload
+      ? null
+      : JSON.stringify([r.steps[r.currentStep], r.requesterId, r.departmentId])
+    let eligible = key ? routes.get(key) : undefined
+    if (eligible === undefined) {
+      eligible = (await approversFor(ctx.orgId, r)).includes(ctx.user.id)
+      if (key) routes.set(key, eligible)
+    }
+    if (eligible) mine.push(r)
+  }
   return withNames(mine)
 }
 
@@ -479,18 +628,45 @@ export async function listRequests(
   opts: { status?: ApprovalRequest["status"]; requesterId?: string; limit?: number } = {},
 ) {
   const rows = await db
-    .select()
+    .select({
+      record: approvalRequest,
+      canExecute: opts.requesterId
+        ? sql<boolean>`${reviewFilter(orgId, opts.requesterId, approvalRequest.docType, approvalRequest.retailPayload, "execute")}`
+        : sql<boolean>`false`,
+    })
     .from(approvalRequest)
     .where(
       and(
         eq(approvalRequest.orgId, orgId),
+        inArray(approvalRequest.docType, await enabledDocuments(orgId)),
         opts.status ? eq(approvalRequest.status, opts.status) : undefined,
         opts.requesterId ? eq(approvalRequest.requesterId, opts.requesterId) : undefined,
       ),
     )
-    .orderBy(desc(approvalRequest.createdAt))
+    .orderBy(
+      sql`case when ${approvalRequest.retailPayload} is not null and ${approvalRequest.executedAt} is null and ${approvalRequest.status} in ('pending','approved') then 0 else 1 end`,
+      desc(approvalRequest.createdAt),
+    )
     .limit(Math.min(Math.max(opts.limit ?? 50, 1), 200))
-  return withNames(rows)
+    .then((entries) => entries.map(({ record, canExecute }) => ({ ...record, canExecute })))
+  const rejected = rows.filter((r) => r.status === "rejected").map((r) => r.id)
+  const notes = new Map(
+    rejected.length
+      ? (
+          await db
+            .select({ id: approvalDecision.requestId, note: approvalDecision.note })
+            .from(approvalDecision)
+            .where(
+              and(
+                eq(approvalDecision.orgId, orgId),
+                eq(approvalDecision.approved, false),
+                inArray(approvalDecision.requestId, rejected),
+              ),
+            )
+        ).map((r) => [r.id, r.note] as const)
+      : [],
+  )
+  return withNames(rows.map((r) => ({ ...r, rejectionNote: notes.get(r.id) ?? null })))
 }
 
 async function withNames<R extends ApprovalRequest>(rows: R[]) {
@@ -515,7 +691,7 @@ export async function getRequest(orgId: string, id: string) {
     .select()
     .from(approvalRequest)
     .where(and(eq(approvalRequest.id, id), eq(approvalRequest.orgId, orgId)))
-  if (!req) return null
+  if (!req || !(await enabledDocuments(orgId)).includes(req.docType)) return null
   return describe(orgId, req)
 }
 
@@ -525,7 +701,7 @@ export async function approvalFor(
   docType: ApprovalSubject["docType"],
   docId: string,
 ) {
-  if (!isUuid(docId)) return null
+  if (!isUuid(docId) || !(await enabledDocuments(orgId)).includes(docType)) return null
   const [req] = await db
     .select()
     .from(approvalRequest)
@@ -572,7 +748,12 @@ async function describe(orgId: string, req: ApprovalRequest) {
     requesterName: req.requesterId ? (names.get(req.requesterId) ?? null) : null,
     decisions,
     approvers: approvers.map((id) => ({ id, name: names.get(id) ?? "Someone" })),
-    stepLabels: req.steps.map((s) => APPROVER_LABELS[s.approverType]),
+    stepLabels: req.steps.map((s) => {
+      if (s.approverType !== "role") return APPROVER_LABELS[s.approverType]
+      if (s.approverRole === "assigned") return "Assigned site reviewer"
+      if (s.approverRole === "admin") return "Administrator or owner"
+      return "Owner"
+    }),
   }
 }
 
@@ -584,7 +765,8 @@ export async function notifyApprovers(orgId: string, requestId: string) {
     .select()
     .from(approvalRequest)
     .where(and(eq(approvalRequest.id, requestId), eq(approvalRequest.orgId, orgId)))
-  if (!req || req.status !== "pending") return
+  if (!req || req.status !== "pending" || !(await enabledDocuments(orgId)).includes(req.docType))
+    return
   const to = await approversFor(orgId, req)
   await notify({
     orgId,
@@ -604,13 +786,19 @@ export async function notifyRequester(orgId: string, requestId: string) {
     .select()
     .from(approvalRequest)
     .where(and(eq(approvalRequest.id, requestId), eq(approvalRequest.orgId, orgId)))
-  if (!req?.requesterId || req.status === "pending" || req.status === "cancelled") return
+  if (
+    !req?.requesterId ||
+    req.status === "pending" ||
+    req.status === "cancelled" ||
+    !(await enabledDocuments(orgId)).includes(req.docType)
+  )
+    return
   await notify({
     orgId,
     to: [req.requesterId],
     type: "approval.decided",
     title: `${req.status === "approved" ? "Approved" : "Rejected"}: ${req.title}`,
-    link: req.link,
+    link: req.retailPayload ? "/approvals" : req.link,
   })
 }
 
@@ -623,11 +811,205 @@ export async function approverOptions(orgId: string) {
       .innerJoin(user, eq(user.id, member.userId))
       .where(eq(member.organizationId, orgId))
       .orderBy(asc(user.name)),
-    db
-      .select({ id: hrDepartment.id, name: hrDepartment.name })
-      .from(hrDepartment)
-      .where(eq(hrDepartment.orgId, orgId))
-      .orderBy(asc(hrDepartment.name)),
+    !(await getFeatures(orgId)).modules.hr
+      ? []
+      : db
+          .select({ id: hrDepartment.id, name: hrDepartment.name })
+          .from(hrDepartment)
+          .where(eq(hrDepartment.orgId, orgId))
+          .orderBy(asc(hrDepartment.name)),
   ])
-  return { people, departments }
+  return { people, departments, docTypes: await enabledDocuments(orgId) }
+}
+
+/** Returned after the request commits. The caller must not show a payment or adjustment receipt. */
+export class ReviewPending extends ApprovalError {
+  constructor(readonly requestId: string) {
+    super(
+      "Sent for approval. No money or stock has changed. An authorized operator can complete it after review.",
+      409,
+    )
+  }
+}
+
+export type RetailSubject = ApprovalSubject & {
+  docType: "pos_refund" | "stock_variance"
+  retailPayload: Record<string, unknown>
+}
+
+/** Run inside the owning transaction after locking the shift/sale or stock level.
+ * An approval authorizes only the requester or an assigned executor for this snapshot. */
+export async function retailReview(
+  tx: Tx,
+  ctx: ApprovalsContext,
+  subject: RetailSubject,
+  requestId?: string,
+) {
+  await tx.execute(sql`select locked_org_settings(${ctx.orgId}::uuid)`)
+  const right = async (action: string) => {
+    const [row] = await tx.execute<{ ok: boolean }>(
+      sql`select ${reviewFilter(ctx.orgId, ctx.user.id, subject.docType, subject.retailPayload, action)} ok`,
+    )
+    return row?.ok
+  }
+  if (!(await right(requestId ? "execute" : "request")))
+    throw new ApprovalError("This action is outside your assignment.", 403)
+  if (!requestId) {
+    const [open] = await tx
+      .select({ id: approvalRequest.id })
+      .from(approvalRequest)
+      .where(
+        and(
+          eq(approvalRequest.orgId, ctx.orgId),
+          eq(approvalRequest.docType, subject.docType),
+          eq(approvalRequest.docId, subject.docId),
+          subject.docType === "stock_variance"
+            ? sql`${approvalRequest.retailPayload}->>'locationId'=${subject.retailPayload.locationId}`
+            : undefined,
+          inArray(approvalRequest.status, ["pending", "approved"]),
+          isNull(approvalRequest.executedAt),
+        ),
+      )
+    if (open)
+      throw new ApprovalError(
+        "There is an unfinished request for this record. Check Approvals.",
+        409,
+      )
+    const result = await submitForApproval(ctx, subject, tx)
+    if (result.status === "pending") return new ReviewPending(result.requestId)
+    if (!(await right("direct")))
+      throw new ApprovalError(
+        "Your assignment requires a review. Ask the owner to enable a matching approval rule.",
+        403,
+      )
+    return null
+  }
+  await requireDocumentModule(tx, ctx.orgId, subject.docType)
+  const [req] = await tx
+    .select()
+    .from(approvalRequest)
+    .where(
+      and(
+        eq(approvalRequest.orgId, ctx.orgId),
+        eq(approvalRequest.id, requestId),
+        eq(approvalRequest.docType, subject.docType),
+        eq(approvalRequest.docId, subject.docId),
+        sql`(${approvalRequest.requesterId}=${ctx.user.id}::uuid or retail_scoped(${ctx.orgId}::uuid,${ctx.user.id}::uuid))`,
+        reviewFilter(
+          ctx.orgId,
+          approvalRequest.requesterId,
+          subject.docType,
+          subject.retailPayload,
+          "request",
+        ),
+      ),
+    )
+    .for("update")
+  if (!req || req.status !== "approved" || req.executedAt)
+    throw new ApprovalError("This request is not awaiting completion.", 409)
+  if (
+    req.amountCents !== subject.amountCents ||
+    req.currency !== subject.currency ||
+    !isDeepStrictEqual(
+      req.docType === "pos_refund"
+        ? { saleRegisterId: subject.retailPayload.saleRegisterId, ...req.retailPayload }
+        : req.retailPayload,
+      subject.retailPayload,
+    )
+  )
+    throw new ApprovalError(
+      "The reviewed details have changed. Cancel this request and submit a new one.",
+      409,
+    )
+  return null
+}
+
+function scopedExecutor(ctx: ApprovalsContext) {
+  return and(
+    sql`retail_scoped(${ctx.orgId}::uuid,${ctx.user.id}::uuid)`,
+    eq(approvalRequest.status, "approved"),
+    isNull(approvalRequest.executedAt),
+    reviewFilter(
+      ctx.orgId,
+      ctx.user.id,
+      approvalRequest.docType,
+      approvalRequest.retailPayload,
+      "execute",
+    ),
+  )
+}
+
+// Approved work is not a recent-history slice. For an unscoped requester
+// the host must also verify the current refund/adjust account permission.
+export async function awaitingExecution(
+  ctx: ApprovalsContext,
+  queue: "delegated" | "own" = "delegated",
+) {
+  const rows = await db
+    .select()
+    .from(approvalRequest)
+    .where(
+      and(
+        eq(approvalRequest.orgId, ctx.orgId),
+        inArray(approvalRequest.docType, await enabledDocuments(ctx.orgId)),
+        reviewFilter(
+          ctx.orgId,
+          approvalRequest.requesterId,
+          approvalRequest.docType,
+          approvalRequest.retailPayload,
+          "request",
+        ),
+        queue === "own"
+          ? and(
+              eq(approvalRequest.requesterId, ctx.user.id),
+              eq(approvalRequest.status, "approved"),
+              isNull(approvalRequest.executedAt),
+              reviewFilter(
+                ctx.orgId,
+                ctx.user.id,
+                approvalRequest.docType,
+                approvalRequest.retailPayload,
+                "execute",
+              ),
+            )
+          : and(sql`${approvalRequest.requesterId} <> ${ctx.user.id}::uuid`, scopedExecutor(ctx)),
+      ),
+    )
+    .orderBy(asc(approvalRequest.createdAt))
+  return withNames(rows)
+}
+
+export async function retailRequest(ctx: ApprovalsContext, id: string) {
+  if (!isUuid(id)) throw notFound()
+  const [row] = await db
+    .select()
+    .from(approvalRequest)
+    .where(
+      and(
+        eq(approvalRequest.id, id),
+        eq(approvalRequest.orgId, ctx.orgId),
+        sql`(${approvalRequest.requesterId}=${ctx.user.id}::uuid or (${scopedExecutor(ctx)}))`,
+        inArray(approvalRequest.docType, ["pos_refund", "stock_variance"]),
+      ),
+    )
+  if (!row || !row.retailPayload) throw notFound()
+  return row
+}
+
+export async function withdrawRetail(ctx: ApprovalsContext, id: string) {
+  const row = await retailRequest(ctx, id)
+  const [cancelled] = await db
+    .update(approvalRequest)
+    .set({ status: "cancelled", decidedAt: new Date() })
+    .where(
+      and(
+        eq(approvalRequest.id, row.id),
+        eq(approvalRequest.orgId, ctx.orgId),
+        eq(approvalRequest.requesterId, ctx.user.id),
+        inArray(approvalRequest.status, ["approved", "pending"]),
+        isNull(approvalRequest.executedAt),
+      ),
+    )
+    .returning({ id: approvalRequest.id })
+  if (!cancelled) throw new ApprovalError("This review is already closed.", 409)
 }

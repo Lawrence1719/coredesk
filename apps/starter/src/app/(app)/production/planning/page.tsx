@@ -1,6 +1,7 @@
 import { can, requirePermission } from "@templates/auth/guards"
 import { formatQuantity, materialsPlan } from "@templates/production"
 import { Card, PageHeader } from "@templates/ui/card"
+import { EmptyState } from "@templates/ui/states"
 import type { Metadata } from "next"
 import { redirect } from "next/navigation"
 
@@ -37,7 +38,7 @@ export default async function PlanningPage() {
       )}
       <Card className="overflow-x-auto p-0">
         {plan.length === 0 ? (
-          <p className="p-5 text-sm text-muted-foreground">No open work orders need materials.</p>
+          <EmptyState title="No open work orders need materials." />
         ) : (
           <table className="w-full text-sm">
             <thead className="border-b text-left text-xs text-muted-foreground">

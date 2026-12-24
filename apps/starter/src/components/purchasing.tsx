@@ -12,13 +12,22 @@ import {
 } from "@templates/purchasing/definitions"
 import { Button } from "@templates/ui/button"
 import { cn } from "@templates/ui/cn"
-import { confirm, prompt } from "@templates/ui/confirm"
-import { ErrorText } from "@templates/ui/form"
+import { ConfirmButton, confirm, confirmForm, prompt } from "@templates/ui/confirm"
+import {
+  ActionForm,
+  CancelButton,
+  Choice,
+  ErrorText,
+  FormActions,
+  Input,
+  SubmitButton,
+} from "@templates/ui/form"
+import { EmptyState } from "@templates/ui/states"
 import { toast } from "@templates/ui/toast"
 import { Plus, Trash2 } from "lucide-react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
-import { useState, useTransition } from "react"
+import { useState } from "react"
 import {
   addQuoteAction,
   cancelOrderAction,
@@ -44,7 +53,9 @@ import {
   updateRequestAction,
   updateSupplierAction,
 } from "@/app/actions/purchasing"
-import { Choice, Input } from "./fields"
+import { BusinessStatus } from "@/components/business-status"
+import { EditorCancel } from "./editor-cancel"
+import { useModuleAction } from "./use-module-action"
 
 type Currency = (typeof CURRENCIES)[number]
 type Option = { id: string; name: string }
@@ -64,82 +75,23 @@ export type PriceOption = {
   currency: string
 }
 
-function useAction() {
-  const router = useRouter()
-  const [pending, start] = useTransition()
-  const [result, setResult] = useState<PurchasingResult | null>(null)
-  const submit = (
-    fn: () => Promise<PurchasingResult>,
-    onOk?: (r: PurchasingResult & { ok: true }) => void,
-  ) =>
-    start(async () => {
-      let r: Awaited<ReturnType<typeof fn>>
-      try {
-        r = await fn()
-      } catch (e) {
-        // A crash or a dropped connection: say so instead of breaking the page.
-        toast.error(e)
-        return
-      }
-      setResult(r)
-      if (r.ok) {
-        onOk?.(r)
-        router.refresh()
-      }
-    })
-  const errors = result && !result.ok ? (result.fieldErrors ?? {}) : {}
-  const formError = result && !result.ok ? result.error : null
-  return { pending, submit, errors, formError, ok: !!result?.ok }
-}
-
 const cents = (c: number) => (c / 100).toFixed(2)
 const qty = (milli: number) => String(milli / 1000)
 const newKey = () => Math.random().toString(36).slice(2)
 
 // ---------- Badges and tabs ----------
 
-const TONE: Record<string, string> = {
-  draft: "bg-muted text-muted-foreground",
-  submitted: "bg-warning/15 text-warning-foreground",
-  pending_approval: "bg-warning/15 text-warning-foreground",
-  approved: "bg-primary/10 text-primary",
-  sent: "bg-primary/10 text-primary",
-  partially_received: "bg-warning/15 text-warning-foreground",
-  ordered: "bg-success/15 text-success",
-  received: "bg-success/15 text-success",
-  closed: "bg-muted text-muted-foreground",
-  rejected: "bg-danger/10 text-danger",
-  cancelled: "bg-muted text-muted-foreground",
-}
-
 export function RequestStatus({ status }: { status: RequisitionStatus }) {
-  return (
-    <span
-      className={cn(
-        "inline-flex rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap",
-        TONE[status],
-      )}
-    >
-      {REQUEST_STATUS_LABELS[status]}
-    </span>
-  )
+  return <BusinessStatus status={status}>{REQUEST_STATUS_LABELS[status]}</BusinessStatus>
 }
 
 export function OrderStatus({ status }: { status: PurchaseOrderStatus }) {
-  return (
-    <span
-      className={cn(
-        "inline-flex rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap",
-        TONE[status],
-      )}
-    >
-      {ORDER_STATUS_LABELS[status]}
-    </span>
-  )
+  return <BusinessStatus status={status}>{ORDER_STATUS_LABELS[status]}</BusinessStatus>
 }
 
 const TABS = [
-  { href: "/purchasing", label: "Overview" },
+  { href: "/purchasing/overview", label: "Overview" },
+  { href: "/purchasing", label: "Purchasing desk" },
   { href: "/purchasing/requests", label: "Requests" },
   { href: "/purchasing/orders", label: "Orders" },
   { href: "/purchasing/suppliers", label: "Suppliers" },
@@ -187,9 +139,11 @@ export type SupplierValues = {
 
 export function SupplierForm({ id, initial }: { id: string | null; initial: SupplierValues }) {
   const router = useRouter()
-  const { pending, submit, errors, formError, ok } = useAction()
+  const { pending, submit, errors, formError, ok } = useModuleAction<PurchasingResult>()
   return (
-    <form
+    <ActionForm
+      pending={pending}
+      errors={errors}
       noValidate
       className="grid gap-4"
       onSubmit={(e) => {
@@ -216,34 +170,10 @@ export function SupplierForm({ id, initial }: { id: string | null; initial: Supp
       }}
     >
       <div className="grid gap-3 sm:grid-cols-2">
-        <Input
-          label="Name"
-          name="name"
-          defaultValue={initial.name}
-          maxLength={120}
-          error={errors.name}
-        />
-        <Input
-          label="Email"
-          name="email"
-          type="email"
-          defaultValue={initial.email}
-          error={errors.email}
-        />
-        <Input
-          label="Phone"
-          name="phone"
-          defaultValue={initial.phone}
-          maxLength={40}
-          error={errors.phone}
-        />
-        <Input
-          label="Tax ID"
-          name="taxId"
-          defaultValue={initial.taxId}
-          maxLength={60}
-          error={errors.taxId}
-        />
+        <Input label="Name" name="name" defaultValue={initial.name} maxLength={120} />
+        <Input label="Email" name="email" type="email" defaultValue={initial.email} />
+        <Input label="Phone" name="phone" defaultValue={initial.phone} maxLength={40} />
+        <Input label="Tax ID" name="taxId" defaultValue={initial.taxId} maxLength={60} />
         <Input
           label="Address"
           name="address"
@@ -260,7 +190,6 @@ export function SupplierForm({ id, initial }: { id: string | null; initial: Supp
           min={0}
           max={365}
           defaultValue={initial.paymentTermsDays}
-          error={errors.paymentTermsDays}
         />
         <Input
           label="Delivers in (days)"
@@ -269,7 +198,6 @@ export function SupplierForm({ id, initial }: { id: string | null; initial: Supp
           min={0}
           max={365}
           defaultValue={initial.leadTimeDays}
-          error={errors.leadTimeDays}
         />
         <Choice label="Currency" name="currency" defaultValue={initial.currency}>
           {CURRENCIES.map((c) => (
@@ -277,19 +205,14 @@ export function SupplierForm({ id, initial }: { id: string | null; initial: Supp
           ))}
         </Choice>
       </div>
-      <Input
-        label="Notes"
-        name="notes"
-        defaultValue={initial.notes}
-        maxLength={2000}
-        error={errors.notes}
-      />
-      <ErrorText>{Object.keys(errors).length ? null : formError}</ErrorText>
-      <div className="flex items-center gap-3">
-        <Button disabled={pending}>{id ? "Save" : "Add supplier"}</Button>
+      <Input label="Notes" name="notes" defaultValue={initial.notes} maxLength={2000} />
+      <ErrorText>{formError}</ErrorText>
+      <FormActions>
+        <SubmitButton>{id ? "Save" : "Add supplier"}</SubmitButton>
+        {!id && <EditorCancel href="/purchasing/suppliers" />}
         {ok && id && <span className="text-sm text-success">Saved</span>}
-      </div>
-    </form>
+      </FormActions>
+    </ActionForm>
   )
 }
 
@@ -316,14 +239,17 @@ export function SupplierPrices({
   products: ProductOption[]
   canEdit: boolean
 }) {
-  const { pending, submit, errors, formError } = useAction()
-  const del = useAction()
+  const { pending, submit, errors, formError } = useModuleAction<PurchasingResult>()
+  const del = useModuleAction<PurchasingResult>()
   return (
     <div className="grid gap-4">
       {prices.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          No prices yet. Requests and orders use them to fill in costs.
-        </p>
+        <EmptyState
+          compact
+          className="px-0"
+          title="No prices yet."
+          description="Requests and orders use them to fill in costs."
+        />
       ) : (
         <ul className="divide-y text-sm">
           {prices.map((p) => (
@@ -340,15 +266,20 @@ export function SupplierPrices({
                   </span>
                 )}
                 {canEdit && (
-                  <Button
+                  <ConfirmButton
+                    confirmation={{
+                      title: "Remove this supplier price?",
+                      confirmLabel: "Remove price",
+                      tone: "danger",
+                    }}
                     variant="quiet"
                     size="icon"
                     aria-label={`Remove ${p.name}`}
                     disabled={del.pending}
-                    onClick={() => del.submit(() => deleteSupplierPriceAction(p.id))}
+                    onConfirm={() => del.submit(() => deleteSupplierPriceAction(p.id))}
                   >
                     <Trash2 />
-                  </Button>
+                  </ConfirmButton>
                 )}
               </span>
             </li>
@@ -356,9 +287,11 @@ export function SupplierPrices({
         </ul>
       )}
       {canEdit && (
-        <form
+        <ActionForm
+          pending={pending}
+          errors={errors}
           noValidate
-          className="grid items-end gap-2 sm:grid-cols-[1fr_7rem_6rem_6rem_auto]"
+          className="grid min-w-0 gap-3"
           onSubmit={(e) => {
             e.preventDefault()
             const form = e.currentTarget
@@ -376,7 +309,7 @@ export function SupplierPrices({
             )
           }}
         >
-          <Choice label="Product" name="productId" defaultValue="" error={errors.productId}>
+          <Choice label="Product" name="productId" defaultValue="">
             <option value="">Choose…</option>
             {products.map((p) => (
               <option key={p.id} value={p.id}>
@@ -384,17 +317,19 @@ export function SupplierPrices({
               </option>
             ))}
           </Choice>
-          <Input label="Unit cost" name="unitCost" inputMode="decimal" error={errors.unitCost} />
-          <Choice label="Currency" name="currency" defaultValue={currency}>
-            {CURRENCIES.map((c) => (
-              <option key={c}>{c}</option>
-            ))}
-          </Choice>
-          <Input label="Min qty" name="minQty" inputMode="decimal" error={errors.minQty} />
-          <Button variant="ghost" disabled={pending}>
-            Save price
-          </Button>
-        </form>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Input label="Unit cost" name="unitCost" inputMode="decimal" />
+            <Choice label="Currency" name="currency" defaultValue={currency}>
+              {CURRENCIES.map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </Choice>
+            <Input label="Min qty" name="minQty" inputMode="decimal" />
+          </div>
+          <FormActions>
+            <SubmitButton pendingLabel="Saving…">Save price</SubmitButton>
+          </FormActions>
+        </ActionForm>
       )}
       <ErrorText>{formError ?? del.formError}</ErrorText>
     </div>
@@ -409,16 +344,28 @@ export function SupplierRoleToggle({
   customerId: string
   isSupplier: boolean
 }) {
-  const { pending, submit, formError } = useAction()
+  const { pending, submit, formError } = useModuleAction<PurchasingResult>()
   return (
     <div className="grid gap-1 text-sm">
       <label className="flex items-center gap-2">
         <input
           type="checkbox"
           className="size-4"
-          defaultChecked={isSupplier}
+          checked={isSupplier}
           disabled={pending}
-          onChange={(e) => submit(() => setSupplierRoleAction(customerId, e.target.checked))}
+          onChange={async (e) => {
+            const next = e.target.checked
+            if (
+              await confirm({
+                title: next
+                  ? "Add this customer as a supplier?"
+                  : "Remove this customer’s supplier role?",
+                confirmLabel: next ? "Add supplier" : "Remove role",
+                tone: next ? "default" : "danger",
+              })
+            )
+              submit(() => setSupplierRoleAction(customerId, next))
+          }}
         />
         We also buy from them (supplier)
       </label>
@@ -657,7 +604,7 @@ export function RequestEditor({
   departments: Option[]
   prices: PriceOption[]
 }) {
-  const { pending, submit, errors, formError, ok } = useAction()
+  const { pending, submit, errors, formError, ok } = useModuleAction<PurchasingResult>()
   const [currency, setCurrency] = useState(initial.currency)
   const [lines, setLines] = useState(() =>
     draftLines(
@@ -666,7 +613,7 @@ export function RequestEditor({
       (l) => l.supplierId,
     ),
   )
-  const send = (form: HTMLFormElement, andSubmit: boolean) => {
+  const send = async (form: HTMLFormElement, andSubmit: boolean) => {
     const f = new FormData(form)
     const s = (k: string) => String(f.get(k) ?? "")
     const input = {
@@ -683,10 +630,21 @@ export function RequestEditor({
         supplierId: l.supplierId,
       })),
     }
+    if (
+      andSubmit &&
+      !(await confirmForm(form, {
+        title: "Submit this purchase request?",
+        description: "This request will leave draft status.",
+        confirmLabel: "Submit request",
+      }))
+    )
+      return
     submit(() => (id ? updateRequestAction(id, input) : createRequestAction(input, andSubmit)))
   }
   return (
-    <form
+    <ActionForm
+      pending={pending}
+      errors={errors}
       noValidate
       className="grid gap-5"
       onSubmit={(e) => {
@@ -701,28 +659,16 @@ export function RequestEditor({
           name="title"
           defaultValue={initial.title}
           maxLength={200}
-          error={errors.title}
           className="sm:col-span-2"
         />
-        <Input
-          label="Needed by"
-          name="neededBy"
-          type="date"
-          defaultValue={initial.neededBy}
-          error={errors.neededBy}
-        />
+        <Input label="Needed by" name="neededBy" type="date" defaultValue={initial.neededBy} />
         <Choice label="Currency" value={currency} onChange={(e) => setCurrency(e.target.value)}>
           {CURRENCIES.map((c) => (
             <option key={c}>{c}</option>
           ))}
         </Choice>
         {departments.length > 0 && (
-          <Choice
-            label="Department"
-            name="departmentId"
-            defaultValue={initial.departmentId}
-            error={errors.departmentId}
-          >
+          <Choice label="Department" name="departmentId" defaultValue={initial.departmentId}>
             <option value="">None</option>
             {departments.map((d) => (
               <option key={d.id} value={d.id}>
@@ -736,7 +682,6 @@ export function RequestEditor({
           name="reason"
           defaultValue={initial.reason}
           maxLength={2000}
-          error={errors.reason}
           className="sm:col-span-3"
         />
       </div>
@@ -755,20 +700,21 @@ export function RequestEditor({
       </ErrorText>
       <div className="flex flex-wrap items-center gap-2">
         {id ? (
-          <Button disabled={pending}>Save</Button>
+          <SubmitButton>Save</SubmitButton>
         ) : (
           <>
-            <Button name="action" value="submit" disabled={pending}>
+            <SubmitButton pendingLabel="Sending…" name="action" value="submit">
               Send for approval
-            </Button>
-            <Button name="action" value="draft" variant="ghost" disabled={pending}>
+            </SubmitButton>
+            <SubmitButton name="action" value="draft" variant="ghost">
               Save as draft
-            </Button>
+            </SubmitButton>
+            <EditorCancel href="/purchasing/requests" />
           </>
         )}
         {ok && id && <span className="text-sm text-success">Saved</span>}
       </div>
-    </form>
+    </ActionForm>
   )
 }
 
@@ -781,15 +727,23 @@ export function RequestActions({
   status: RequisitionStatus
   canEdit: boolean
 }) {
-  const { pending, submit, formError } = useAction()
+  const { pending, submit, formError } = useModuleAction<PurchasingResult>()
   if (!canEdit) return null
   return (
     <div className="grid justify-items-end gap-1">
       <div className="flex flex-wrap gap-2">
         {status === "draft" && (
-          <Button disabled={pending} onClick={() => submit(() => submitRequestAction(id))}>
+          <ConfirmButton
+            confirmation={{
+              title: "Submit this purchase request?",
+              description: "This request will leave draft status.",
+              confirmLabel: "Submit request",
+            }}
+            disabled={pending}
+            onConfirm={() => submit(() => submitRequestAction(id))}
+          >
             Send for approval
-          </Button>
+          </ConfirmButton>
         )}
         {["draft", "submitted", "approved"].includes(status) && (
           <Button
@@ -835,14 +789,16 @@ export function QuoteForm({
   suppliers: Option[]
   currency: string
 }) {
-  const { pending, submit, errors, formError } = useAction()
+  const { pending, submit, errors, formError } = useModuleAction<PurchasingResult>()
   const [prices, setPrices] = useState<Record<string, string>>({})
   const total = lines.reduce(
     (n, l) => n + lineTotal(l.quantityMilli, Math.round(Number(prices[l.id] || 0) * 100)),
     0,
   )
   return (
-    <form
+    <ActionForm
+      pending={pending}
+      errors={errors}
       noValidate
       className="grid gap-3"
       onSubmit={(e) => {
@@ -867,13 +823,7 @@ export function QuoteForm({
       }}
     >
       <div className="grid gap-2 sm:grid-cols-4">
-        <Choice
-          label="Supplier"
-          name="supplierId"
-          defaultValue=""
-          error={errors.supplierId}
-          className="sm:col-span-2"
-        >
+        <Choice label="Supplier" name="supplierId" defaultValue="" className="sm:col-span-2">
           <option value="">Choose…</option>
           {suppliers.map((s) => (
             <option key={s.id} value={s.id}>
@@ -905,16 +855,14 @@ export function QuoteForm({
         ))}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Button variant="ghost" disabled={pending}>
-          Add quote
-        </Button>
+        <SubmitButton variant="ghost">Add quote</SubmitButton>
         <span className="text-sm">
           Quote total{" "}
           <span className="font-semibold tabular-nums">{formatMoney(total, currency)}</span>
         </span>
       </div>
-      <ErrorText>{Object.keys(errors).length ? null : formError}</ErrorText>
-    </form>
+      <ErrorText>{formError}</ErrorText>
+    </ActionForm>
   )
 }
 
@@ -927,27 +875,37 @@ export function QuoteActions({
   chosen: boolean
   canEdit: boolean
 }) {
-  const { pending, submit, formError } = useAction()
+  const { pending, submit, formError } = useModuleAction<PurchasingResult>()
   if (!canEdit) return null
   return (
     <span className="flex flex-wrap items-center justify-end gap-1">
       {!chosen && (
-        <Button
+        <ConfirmButton
+          confirmation={{
+            title: "Choose this supplier quote?",
+            description: "This selection will be used for the purchase order.",
+            confirmLabel: "Choose quote",
+          }}
           size="sm"
           disabled={pending}
-          onClick={() => submit(() => chooseQuoteAction(quoteId))}
+          onConfirm={() => submit(() => chooseQuoteAction(quoteId))}
         >
           Choose
-        </Button>
+        </ConfirmButton>
       )}
-      <Button
+      <ConfirmButton
+        confirmation={{
+          title: "Delete this supplier quote?",
+          tone: "danger",
+          confirmLabel: "Delete quote",
+        }}
         variant="quiet"
         size="sm"
         disabled={pending}
-        onClick={() => submit(() => deleteQuoteAction(quoteId))}
+        onConfirm={() => submit(() => deleteQuoteAction(quoteId))}
       >
         Remove
-      </Button>
+      </ConfirmButton>
       {formError && <span className="w-full text-right text-xs text-danger">{formError}</span>}
     </span>
   )
@@ -961,7 +919,7 @@ export function OrderFromRequest({
   locations: Option[]
 }) {
   const router = useRouter()
-  const { pending, submit, formError } = useAction()
+  const { pending, submit, formError } = useModuleAction<PurchasingResult>()
   const [loc, setLoc] = useState(locations.length === 1 ? (locations[0]?.id ?? "") : "")
   return (
     <div className="grid gap-2">
@@ -979,9 +937,14 @@ export function OrderFromRequest({
             </option>
           ))}
         </Choice>
-        <Button
+        <ConfirmButton
+          confirmation={{
+            title: "Create purchase orders?",
+            description: "Orders will be created from the selected supplier quotes.",
+            confirmLabel: "Create orders",
+          }}
           disabled={pending}
-          onClick={() =>
+          onConfirm={() =>
             submit(
               () => ordersFromRequestAction(requestId, loc),
               (r) => {
@@ -991,7 +954,7 @@ export function OrderFromRequest({
           }
         >
           Create purchase orders
-        </Button>
+        </ConfirmButton>
       </div>
       <ErrorText>{formError}</ErrorText>
     </div>
@@ -1032,12 +995,14 @@ export function PurchaseOrderEditor({
   prices: PriceOption[]
   supplierLocked?: boolean
 }) {
-  const { pending, submit, errors, formError, ok } = useAction()
+  const { pending, submit, errors, formError, ok } = useModuleAction<PurchasingResult>()
   const [currency, setCurrency] = useState(initial.currency)
   const [supplierId, setSupplierId] = useState(initial.supplierId)
   const [lines, setLines] = useState(() => draftLines(initial.lines, (l) => l.unitCostCents))
   return (
-    <form
+    <ActionForm
+      pending={pending}
+      errors={errors}
       noValidate
       className="grid gap-5"
       onSubmit={(e) => {
@@ -1081,12 +1046,7 @@ export function PurchaseOrderEditor({
             </option>
           ))}
         </Choice>
-        <Choice
-          label="Receive into"
-          name="locationId"
-          defaultValue={initial.locationId}
-          error={errors.locationId}
-        >
+        <Choice label="Receive into" name="locationId" defaultValue={initial.locationId}>
           <option value="">Decide before sending</option>
           {locations.map((l) => (
             <option key={l.id} value={l.id}>
@@ -1099,20 +1059,8 @@ export function PurchaseOrderEditor({
             <option key={c}>{c}</option>
           ))}
         </Choice>
-        <Input
-          label="Order date"
-          name="orderDate"
-          type="date"
-          defaultValue={initial.orderDate}
-          error={errors.orderDate}
-        />
-        <Input
-          label="Expected"
-          name="expectedOn"
-          type="date"
-          defaultValue={initial.expectedOn}
-          error={errors.expectedOn}
-        />
+        <Input label="Order date" name="orderDate" type="date" defaultValue={initial.orderDate} />
+        <Input label="Expected" name="expectedOn" type="date" defaultValue={initial.expectedOn} />
         <Input
           label="Notes for the supplier"
           name="notes"
@@ -1134,11 +1082,12 @@ export function PurchaseOrderEditor({
       <ErrorText>
         {Object.keys(errors).length ? "Please fix the highlighted fields." : formError}
       </ErrorText>
-      <div className="flex items-center gap-3">
-        <Button disabled={pending}>{id ? "Save" : "Create order"}</Button>
+      <FormActions>
+        <SubmitButton>{id ? "Save" : "Create order"}</SubmitButton>
+        {!id && <EditorCancel href="/purchasing/orders" />}
         {ok && id && <span className="text-sm text-success">Saved</span>}
-      </div>
-    </form>
+      </FormActions>
+    </ActionForm>
   )
 }
 
@@ -1153,20 +1102,36 @@ export function PurchaseOrderActions({
   canOrder: boolean
   hasArrivals: boolean
 }) {
-  const { pending, submit, formError } = useAction()
+  const { pending, submit, formError } = useModuleAction<PurchasingResult>()
   if (!canOrder) return null
   return (
     <div className="grid justify-items-end gap-1">
       <div className="flex flex-wrap justify-end gap-2">
         {status === "draft" && (
-          <Button disabled={pending} onClick={() => submit(() => submitOrderAction(id))}>
+          <ConfirmButton
+            confirmation={{
+              title: "Submit this purchase order?",
+              description: "The order will leave draft status.",
+              confirmLabel: "Submit order",
+            }}
+            disabled={pending}
+            onConfirm={() => submit(() => submitOrderAction(id))}
+          >
             Submit for approval
-          </Button>
+          </ConfirmButton>
         )}
         {status === "approved" && (
-          <Button disabled={pending} onClick={() => submit(() => markOrderSentAction(id))}>
+          <ConfirmButton
+            confirmation={{
+              title: "Mark this purchase order as sent?",
+              description: "This records that you already sent it to the supplier.",
+              confirmLabel: "Mark sent",
+            }}
+            disabled={pending}
+            onConfirm={() => submit(() => markOrderSentAction(id))}
+          >
             Mark as sent
-          </Button>
+          </ConfirmButton>
         )}
         {(status === "partially_received" || status === "received") && (
           <Button
@@ -1243,6 +1208,7 @@ type ReceivableLine = {
 
 export function ReceiveForm({
   orderId,
+  receivedOn,
   lines,
   locations,
   defaultLocationId,
@@ -1250,15 +1216,16 @@ export function ReceiveForm({
   partial,
 }: {
   orderId: string
+  receivedOn: string
   lines: ReceivableLine[]
   locations: Option[]
   defaultLocationId: string | null
   qc: boolean
   partial: boolean
 }) {
-  const { pending, submit, errors, formError, ok } = useAction()
+  const { pending, submit, errors, formError } = useModuleAction<PurchasingResult>()
   // One key per form: a double click or a retry records one delivery.
-  const [key, setKey] = useState(() => crypto.randomUUID())
+  const [key] = useState(() => crypto.randomUUID())
   const due = lines.filter((l) => l.quantityMilli > l.acceptedMilli)
   const [values, setValues] = useState<
     Record<string, { accepted: string; rejected: string; reason: string }>
@@ -1281,13 +1248,24 @@ export function ReceiveForm({
       [id]: { accepted: "", rejected: "", reason: "", ...v[id], ...patch },
     }))
   return (
-    <form
+    <ActionForm
+      pending={pending}
+      errors={errors}
       noValidate
       className="grid gap-4"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault()
         const f = new FormData(e.currentTarget)
         const s = (k: string) => String(f.get(k) ?? "")
+        const destination = locations.find((l) => l.id === s("locationId"))?.name
+        if (
+          !(await confirmForm(e.currentTarget, {
+            title: "Record this delivery?",
+            description: `Record ${s("deliveryNote").trim() || "this delivery"}${destination ? ` at ${destination}` : ""} on ${s("receivedOn")}. Only accepted products go into stock.`,
+            confirmLabel: "Receive goods",
+          }))
+        )
+          return
         submit(
           () =>
             receiveGoodsAction(orderId, {
@@ -1295,26 +1273,21 @@ export function ReceiveForm({
               receivedOn: s("receivedOn"),
               deliveryNote: s("deliveryNote"),
               idempotencyKey: key,
-              lines: due
-                .map((l) => ({
-                  lineId: l.id,
-                  accepted: values[l.id]?.accepted || "0",
-                  rejected: values[l.id]?.rejected || "0",
-                  rejectReason: values[l.id]?.reason ?? "",
-                }))
-                .filter((l) => Number(l.accepted) > 0 || Number(l.rejected) > 0),
+              lines: due.map((l) => ({
+                lineId: l.id,
+                expectedAcceptedMilli: l.acceptedMilli,
+                expectedRejectedMilli: l.rejectedMilli,
+                accepted: values[l.id]?.accepted || "0",
+                rejected: values[l.id]?.rejected || "0",
+                rejectReason: values[l.id]?.reason ?? "",
+              })),
             }),
-          () => setKey(crypto.randomUUID()),
+          () => toast.success("Delivery recorded."),
         )
       }}
     >
       <div className="grid gap-3 sm:grid-cols-3">
-        <Choice
-          label="Into"
-          name="locationId"
-          defaultValue={defaultLocationId ?? ""}
-          error={errors.locationId}
-        >
+        <Choice label="Into" name="locationId" defaultValue={defaultLocationId ?? ""}>
           <option value="">Choose…</option>
           {locations.map((l) => (
             <option key={l.id} value={l.id}>
@@ -1322,18 +1295,11 @@ export function ReceiveForm({
             </option>
           ))}
         </Choice>
-        <Input
-          label="Received on"
-          name="receivedOn"
-          type="date"
-          defaultValue={new Intl.DateTimeFormat("en-CA", { dateStyle: "short" }).format(new Date())}
-          error={errors.receivedOn}
-        />
+        <Input label="Received on" name="receivedOn" type="date" defaultValue={receivedOn} />
         <Input label="Delivery note no." name="deliveryNote" maxLength={80} />
       </div>
       <div className="grid gap-2">
-        {due.map((l) => {
-          const i = due.findIndex((x) => x.id === l.id)
+        {due.map((l, i) => {
           return (
             <div
               key={l.id}
@@ -1383,11 +1349,10 @@ export function ReceiveForm({
         </p>
       )}
       <ErrorText>{Object.keys(errors).length ? (errors.lines ?? null) : formError}</ErrorText>
-      <div className="flex items-center gap-3">
-        <Button disabled={pending}>{pending ? "Recording…" : "Record delivery"}</Button>
-        {ok && <span className="text-sm text-success">Recorded and put into stock</span>}
-      </div>
-    </form>
+      <FormActions>
+        <SubmitButton pendingLabel="Recording…">Record delivery</SubmitButton>
+      </FormActions>
+    </ActionForm>
   )
 }
 
@@ -1402,7 +1367,7 @@ export function ReturnForm({
   locations: Option[]
   defaultLocationId: string | null
 }) {
-  const { pending, submit, errors, formError } = useAction()
+  const { pending, submit, errors, formError } = useModuleAction<PurchasingResult>()
   const [open, setOpen] = useState(false)
   const [values, setValues] = useState<Record<string, { rejected: string; fromStock: string }>>({})
   const returnable = lines.filter(
@@ -1416,12 +1381,23 @@ export function ReturnForm({
       </Button>
     )
   return (
-    <form
+    <ActionForm
+      pending={pending}
+      errors={errors}
       noValidate
       className="grid gap-3"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault()
         const f = new FormData(e.currentTarget)
+        if (
+          !(await confirmForm(e.currentTarget, {
+            title: "Return goods to the supplier?",
+            description: "Items returned from stock will reduce the quantity on hand.",
+            confirmLabel: "Record return",
+            tone: "danger",
+          }))
+        )
+          return
         submit(
           () =>
             returnToSupplierAction(orderId, {
@@ -1441,13 +1417,8 @@ export function ReturnForm({
       }}
     >
       <div className="grid gap-3 sm:grid-cols-[1fr_14rem]">
-        <Input label="Why" name="reason" maxLength={500} error={errors.reason} />
-        <Choice
-          label="Stock leaves from"
-          name="locationId"
-          defaultValue={defaultLocationId ?? ""}
-          error={errors.locationId}
-        >
+        <Input label="Why" name="reason" maxLength={500} />
+        <Choice label="Stock leaves from" name="locationId" defaultValue={defaultLocationId ?? ""}>
           <option value="">Choose…</option>
           {locations.map((l) => (
             <option key={l.id} value={l.id}>
@@ -1496,11 +1467,9 @@ export function ReturnForm({
       })}
       <ErrorText>{Object.keys(errors).length ? (errors.lines ?? null) : formError}</ErrorText>
       <div className="flex gap-2">
-        <Button disabled={pending}>Send back</Button>
-        <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
-          Cancel
-        </Button>
+        <SubmitButton pendingLabel="Sending…">Send back</SubmitButton>
+        <CancelButton variant="ghost" onClick={() => setOpen(false)} />
       </div>
-    </form>
+    </ActionForm>
   )
 }

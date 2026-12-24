@@ -1,7 +1,7 @@
 import "server-only"
 
 import { PERMISSION_GROUPS } from "@templates/auth/catalog"
-import type { ModuleKey } from "@templates/features"
+import { isModuleKey } from "@templates/core/modules"
 
 import type { GroupView } from "@/components/roles"
 
@@ -12,6 +12,6 @@ export async function permissionGroups(): Promise<GroupView[]> {
   const { modules } = await currentFeatures()
   return PERMISSION_GROUPS.map((g) => ({
     ...g,
-    off: g.module ? !modules[g.module as ModuleKey] : false,
+    off: g.module ? !isModuleKey(g.module) || !modules[g.module] : false,
   }))
 }

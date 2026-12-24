@@ -5,5 +5,6 @@ export {
   exportAuditCsv,
   listAuditLog,
   PAGE_SIZE,
+  recordHistory,
 } from "./query"
 export { type AuditActor, type AuditEvent, audit, recordAudit } from "./record"

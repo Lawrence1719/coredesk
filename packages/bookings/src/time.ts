@@ -5,6 +5,10 @@
  * Safe to import in the browser.
  */
 
+import { addDays, isDay, isValidTimeZone } from "@templates/core"
+
+export { addDays, isDay, isValidTimeZone }
+
 const fmtCache = new Map<string, Intl.DateTimeFormat>()
 function partsFormatter(timeZone: string) {
   let f = fmtCache.get(timeZone)
@@ -23,15 +27,6 @@ function partsFormatter(timeZone: string) {
     fmtCache.set(timeZone, f)
   }
   return f
-}
-
-export function isValidTimeZone(tz: string) {
-  try {
-    new Intl.DateTimeFormat("en-US", { timeZone: tz })
-    return true
-  } catch {
-    return false
-  }
 }
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
@@ -79,17 +74,8 @@ export function zonedToUtc(day: string, minutes: number, timeZone: string): Date
 
 export const today = (timeZone: string, now = new Date()) => localParts(now, timeZone).day
 
-export function addDays(day: string, n: number) {
-  const d = new Date(`${day}T00:00:00Z`)
-  d.setUTCDate(d.getUTCDate() + n)
-  return d.toISOString().slice(0, 10)
-}
-
 /** 0 = Sunday. A calendar date's weekday doesn't depend on the zone. */
 export const weekdayOf = (day: string) => new Date(`${day}T00:00:00Z`).getUTCDay()
-
-export const isDay = (s: string) =>
-  /^\d{4}-\d{2}-\d{2}$/.test(s) && new Date(`${s}T00:00:00Z`).toISOString().slice(0, 10) === s
 
 /** "09:30" → 570. */
 export function parseClock(s: string): number | null {

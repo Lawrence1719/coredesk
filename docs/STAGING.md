@@ -1,0 +1,35 @@
+# CoreDesk · personal demo
+
+Keep the portfolio and the running ERP separate. The portfolio only needs a link to the demo. It does not need database credentials, auth secrets or a copy of the CoreDesk server. A new CoreDesk release should not redeploy the portfolio.
+
+| Environment | App | Database |
+| --- | --- | --- |
+| Development | Local Next.js | OrbStack PostgreSQL, existing development records |
+| QA | Local production build or a protected preview | Isolated disposable PostgreSQL with fictional data |
+| Personal demo | Separate [Vercel Hobby](https://vercel.com/docs/plans/hobby) project | Dedicated [Neon Free](https://neon.com/pricing) PostgreSQL project |
+
+The hosted row is a plan, not a provisioned service. Use personal accounts only. Check both dashboards for the free tier before creating resources. Stay within included quotas; pause the demo rather than enabling paid features. [Hobby terms](https://vercel.com/legal/terms) limit use to personal or non-commercial projects. This is not a plan for running a customer's live business.
+
+## Prepare the hosted demo
+
+1. Create an empty PostgreSQL 17 database on Neon Free. Do not upload a development dump. Save the direct and pooled TLS connection strings in a secret manager.
+2. From the reviewed release at the repository root, install with `pnpm install --frozen-lockfile`. Supply the **direct** connection string as a temporary secret named `NEON_DEMO_DIRECT_URL` in the migration shell. Verify the project, branch and database in Neon before running:
+   ```sh
+   DATABASE_URL="${NEON_DEMO_DIRECT_URL:?Set the direct demo URL first}" pnpm --filter @templates/db db:migrate
+   ```
+   The guard prevents fallback to the developer database. Confirm migrations completed, including the booking exclusion constraints that require `btree_gist`. Never run the test reset against a shared database.
+3. Create a separate personal Vercel project for CoreDesk using the reviewed revision, not the portfolio repository. Use the [monorepo settings](https://vercel.com/docs/monorepos): Next.js, root `apps/starter`, include source outside the root, Node 24, the repository's pinned pnpm version and `pnpm build` from the app directory. Protect the preview before adding data. Do not attach demo credentials to untrusted pull requests.
+4. Set these server-only variables on the CoreDesk deployment, then redeploy. Use a stable HTTPS origin and a separate database and secret for each environment. Never commit values or use a `NEXT_PUBLIC_` prefix.
+
+   | Variable | Demo value |
+   | --- | --- |
+   | `DATABASE_URL` | Neon **pooled** TLS connection string |
+   | `BETTER_AUTH_URL` | Exact CoreDesk origin, not the portfolio URL or a localhost address |
+   | `BETTER_AUTH_SECRET` | New random value, e.g. generated with `openssl rand -hex 32` |
+
+## Check before sharing
+
+- Create a fictional organization, choose Inventory + POS, receive stock, make a sale and verify its stock movement. Sign out and back in. Check a restricted role cannot open an unauthorized page or approve its own request.
+- Do not rely on local-disk uploads in serverless hosting. Configure and test durable S3-compatible storage before demonstrating attachments. Without an email provider, email content goes to server logs; avoid sensitive data and restrict log access.
+- The hourly job schedule in the development example does not fit [Hobby cron limits](https://vercel.com/docs/schedules/cron-jobs/usage-and-pricing). Leave scheduled work off for a manual demo or test a daily schedule with a separate `CRON_SECRET`. Do not promise hourly reminders.
+- Keep the preview private until sign-up access, demo resets, rate limits and usage monitoring are reviewed. Only then add a demo link to the portfolio. If the demo fails, remove the link and pause the demo; never point it at development data. See [deployment and recovery](manual/index.html#launch) before a real launch.

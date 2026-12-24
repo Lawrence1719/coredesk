@@ -8,6 +8,7 @@ const base =
 export default defineConfig({
   resolve: {
     alias: {
+      "@": fileURLToPath(new URL("../apps/starter/src", import.meta.url)),
       "server-only": fileURLToPath(new URL("./setup/server-only.ts", import.meta.url)),
       "next/headers": fileURLToPath(new URL("./setup/next-headers.ts", import.meta.url)),
     },

@@ -9,12 +9,34 @@ export type NavItem = {
   permission?: Permissions
   /** Hidden when the business has switched this module off (e.g. "pos"). */
   feature?: string
+  /** Overview links require at least one authorized underlying page. */
+  requiresAny?: readonly string[]
   /** Extra words the command palette matches on. */
   keywords?: string[]
 }
 
-export type NavGroup = { label?: string; items: NavItem[] }
+export type NavGroup = { label?: string; rail?: string; icon?: LucideIcon; items: NavItem[] }
 
 /** Serializable version sent to client components (icons resolved by name). */
 export type ShellUser = { name: string; email: string; image?: string | null }
 export type ShellOrg = { id: string; name: string }
+
+/** Optional, host-provided live matches. The shell never imports a business module. */
+export type RecordMatch = {
+  label: string
+  title: string
+  detail: string | null
+  category: string
+  href: string
+  download?: boolean
+}
+export type RecordSearch = {
+  scope: string
+  categories: string[]
+  find: (
+    q: string,
+    category: string,
+    page: number,
+    signal: AbortSignal,
+  ) => Promise<{ items: RecordMatch[]; more: boolean }>
+}

@@ -5,9 +5,10 @@ import { Card, PageHeader } from "@templates/ui/card"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound, redirect } from "next/navigation"
-
 import { ApprovalTrail } from "@/components/approvals"
 import { ExpenseStatusBadge, WithdrawExpense } from "@/components/expenses"
+import { RecordDetail } from "@/components/record-detail"
+import { expenseFlow } from "@/lib/record-workflows"
 
 export const metadata: Metadata = { title: "Expense" }
 
@@ -40,46 +41,56 @@ export default async function ExpensePage({ params }: PageProps<"/expenses/[id]"
           ) : null
         }
       />
-      <Card className="grid gap-4 p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-2xl font-semibold tracking-tight tabular-nums">
-            {formatMoney(e.amountCents, e.currency)}
-          </p>
-          <ExpenseStatusBadge status={e.status} />
-        </div>
-        <dl className="grid grid-cols-[8rem_1fr] gap-y-2 text-sm">
-          <dt className="text-muted-foreground">Spent on</dt>
-          <dd>{e.spentOn}</dd>
-          <dt className="text-muted-foreground">Category</dt>
-          <dd className="capitalize">{e.category}</dd>
-          <dt className="text-muted-foreground">Paid by</dt>
-          <dd>{PAID_VIA_LABELS[e.paidVia]}</dd>
-          {row.departmentName && (
-            <>
-              <dt className="text-muted-foreground">Department</dt>
-              <dd>{row.departmentName}</dd>
-            </>
+      <RecordDetail
+        workflow={expenseFlow(e.status, approval?.status === "approved")}
+        type="expense"
+        id={id}
+        events={[
+          { at: e.createdAt, label: "Expense submitted" },
+          { at: e.postedAt, label: "Posted" },
+        ]}
+      >
+        <Card className="grid gap-4 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-2xl font-semibold tracking-tight tabular-nums">
+              {formatMoney(e.amountCents, e.currency)}
+            </p>
+            <ExpenseStatusBadge status={e.status} />
+          </div>
+          <dl className="grid grid-cols-[8rem_1fr] gap-y-2 text-sm">
+            <dt className="text-muted-foreground">Spent on</dt>
+            <dd>{e.spentOn}</dd>
+            <dt className="text-muted-foreground">Category</dt>
+            <dd className="capitalize">{e.category}</dd>
+            <dt className="text-muted-foreground">Paid by</dt>
+            <dd>{PAID_VIA_LABELS[e.paidVia]}</dd>
+            {row.departmentName && (
+              <>
+                <dt className="text-muted-foreground">Department</dt>
+                <dd>{row.departmentName}</dd>
+              </>
+            )}
+            <dt className="text-muted-foreground">Submitted by</dt>
+            <dd>{row.submittedByName ?? "Someone"}</dd>
+            {e.postedAt && (
+              <>
+                <dt className="text-muted-foreground">Money out</dt>
+                <dd>Recorded in the ledger</dd>
+              </>
+            )}
+          </dl>
+        </Card>
+        <Card className="grid gap-3 p-5">
+          <h2 className="font-semibold">Approval</h2>
+          {approval ? (
+            <ApprovalTrail approval={approval} />
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              No approval was needed: no rule applied when it was submitted.
+            </p>
           )}
-          <dt className="text-muted-foreground">Submitted by</dt>
-          <dd>{row.submittedByName ?? "Someone"}</dd>
-          {e.postedAt && (
-            <>
-              <dt className="text-muted-foreground">Money out</dt>
-              <dd>Recorded in the ledger</dd>
-            </>
-          )}
-        </dl>
-      </Card>
-      <Card className="grid gap-3 p-5">
-        <h2 className="font-semibold">Approval</h2>
-        {approval ? (
-          <ApprovalTrail approval={approval} />
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            No approval was needed: no rule applied when it was submitted.
-          </p>
-        )}
-      </Card>
+        </Card>
+      </RecordDetail>
     </div>
   )
 }

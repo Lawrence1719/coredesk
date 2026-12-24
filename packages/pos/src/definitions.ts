@@ -5,25 +5,31 @@
 import {
   addDays,
   CURRENCIES,
+  centsToInput,
   formatMoney,
   formatPercent,
   formatQuantity,
   isDay,
+  isValidTimeZone,
   lineAmount,
+  mulDivRound,
   parsePercent,
   parseQuantity,
   parseSignedMoney,
   today,
-} from "@templates/invoicing/definitions"
+} from "@templates/core"
 import { z } from "zod"
 
 export {
   addDays,
   CURRENCIES,
+  centsToInput,
   formatMoney,
   formatPercent,
   formatQuantity,
   isDay,
+  isValidTimeZone,
+  mulDivRound,
   parsePercent,
   parseQuantity,
   today,
@@ -49,22 +55,11 @@ export const MAX_PAYMENTS = 10
 
 // ---------- Money math (integers only) ----------
 
-/** a × b ÷ d, rounded half away from zero, in exact integer arithmetic. */
-export function mulDivRound(a: number, b: number, d: number) {
-  const n = BigInt(a) * BigInt(b)
-  const neg = n < 0n
-  const abs = neg ? -n : n
-  const q = (abs * 2n + BigInt(d)) / (2n * BigInt(d))
-  return Number(neg ? -q : q)
-}
-
 /** "12.50" → 1250. Zero allowed, never negative. */
 export function parseMoney(input: string): number | null {
   const n = parseSignedMoney(input)
   return n === null || n < 0 ? null : n
 }
-
-export const centsToInput = (cents: number) => (cents / 100).toFixed(2)
 
 export type TaxMode = { taxRateBp: number; pricesIncludeTax: boolean }
 
@@ -170,15 +165,6 @@ export function saleState(s: { totalCents: number; refundedCents: number; refund
   return s.refundedCents > 0 ? "partly_refunded" : "paid"
 }
 
-export function isValidTimeZone(tz: string) {
-  try {
-    new Intl.DateTimeFormat("en", { timeZone: tz })
-    return tz.length > 0 && tz.length <= 64
-  } catch {
-    return false
-  }
-}
-
 // ---------- Inputs ----------
 
 const text = (max: number) =>
@@ -250,7 +236,7 @@ export type SettingsInput = z.input<typeof settingsInputSchema>
 
 export const registerInputSchema = z.object({
   name: required(60, "Name the register"),
-  locationId: z.uuid("Choose where it sells from"),
+  locationId: optionalId("Choose where it sells from"),
 })
 export type RegisterInput = z.input<typeof registerInputSchema>
 
@@ -275,6 +261,9 @@ export type CloseShiftInput = z.input<typeof closeShiftSchema>
 export const cartLineSchema = z
   .object({
     productId: optionalId("Choose a product from the list"),
+    catalogItemId: optionalId("Choose a catalog item"),
+    // Displayed amounts are preconditions only. Never use them to price a sale.
+    expectedPriceCents: z.int().nonnegative().optional(),
     /** Only used for custom items. Product lines use the product's name. */
     description: text(200),
     quantity: parsed(parseQuantity, "Enter a quantity like 1 or 2.5", "1"),
@@ -283,7 +272,9 @@ export const cartLineSchema = z
     discount: parsed(parsePercent, "Enter a discount from 0 to 100%", "0"),
   })
   .superRefine((l, ctx) => {
-    if (l.productId) return
+    if (l.productId && l.catalogItemId)
+      ctx.addIssue({ code: "custom", path: ["productId"], message: "Choose one item per line" })
+    if (l.productId || l.catalogItemId) return
     if (!l.description)
       ctx.addIssue({ code: "custom", path: ["description"], message: "Describe the item" })
     const p = parseMoney(
@@ -309,6 +300,8 @@ export const checkoutSchema = z.object({
   registerId: z.uuid("Choose a register"),
   /** Made by the till once per sale; resending it returns the same sale. */
   clientKey: z.uuid("Missing sale key"),
+  expectedTotalCents: z.int().nonnegative().optional(),
+  expectedCurrency: z.string().length(3).optional(),
   customerId: optionalId("Choose a customer from the list"),
   note: text(500),
   lines: z
@@ -340,6 +333,7 @@ export const refundInputSchema = z.object({
 export type RefundInput = z.input<typeof refundInputSchema>
 
 export const saleFilterSchema = z.object({
+  sort: z.string().max(40).optional().catch(undefined),
   q: z
     .string()
     .trim()

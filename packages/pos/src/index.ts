@@ -3,6 +3,7 @@ export {
   type CheckoutOptions,
   checkout,
   closeShift,
+  connectStock,
   getPosSettings,
   getRegister,
   getSale,

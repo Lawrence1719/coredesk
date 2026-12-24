@@ -13,6 +13,7 @@ describe("friendlyError", () => {
   })
 
   it("explains dropped connections", () => {
+    expect(friendlyError("Failed to fetch")).toBe(OFFLINE_ERROR)
     expect(friendlyError(new TypeError("Failed to fetch"))).toBe(OFFLINE_ERROR)
     expect(friendlyError(new TypeError("NetworkError when attempting to fetch resource."))).toBe(
       OFFLINE_ERROR,
@@ -41,6 +42,8 @@ describe("friendlyError", () => {
         }),
       ),
     ).toBe(GENERIC_ERROR)
+    expect(friendlyError("   ")).toBe(GENERIC_ERROR)
+    expect(friendlyError({ message: "", code: "constructor" })).toBe(GENERIC_ERROR)
     expect(friendlyError(null)).toBe(GENERIC_ERROR)
     expect(friendlyError(42)).toBe(GENERIC_ERROR)
     expect(friendlyError("x".repeat(400))).toBe(GENERIC_ERROR)

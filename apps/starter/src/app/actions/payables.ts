@@ -1,6 +1,7 @@
 "use server"
 
-import { AuthError, requirePermission } from "@templates/auth/guards"
+import { ApprovalError } from "@templates/approvals"
+import { AuthError } from "@templates/auth/guards"
 import type { Permissions } from "@templates/auth/permissions"
 import {
   applyCredit,
@@ -19,8 +20,8 @@ import {
   voidBill,
 } from "@templates/payables"
 import { redirect } from "next/navigation"
-
 import { flushEventsLater } from "@/lib/events"
+import { requireModulePermission } from "@/lib/module-access"
 
 export type PayablesResult =
   | { ok: true; id?: string; status?: string }
@@ -35,13 +36,14 @@ async function run(
   } catch (e) {
     if (e instanceof PayablesError)
       return { ok: false, error: e.message, fieldErrors: e.fieldErrors }
+    if (e instanceof ApprovalError) return { ok: false, error: e.message }
     if (e instanceof AuthError) return { ok: false, error: "You don't have permission to do that." }
     throw e
   }
 }
 
 async function ctxWith(permission: Permissions) {
-  const { user, orgId } = await requirePermission(permission)
+  const { user, orgId } = await requireModulePermission("payables", permission)
   flushEventsLater(orgId)
   return { orgId, user: { id: user.id, name: user.name, email: user.email } }
 }
@@ -53,8 +55,9 @@ const manage = { payable: ["manage"] } satisfies Permissions
 export async function createBillAction(input: BillInput, submit: boolean) {
   const r = await run(async () => {
     const ctx = await ctxWith(write)
-    const b = await createBill(ctx, input)
-    if (submit) await submitBill(ctx, b.id)
+    if (input?.purchaseOrderId)
+      await requireModulePermission("purchasing", { purchase: ["read"] }, ctx.orgId)
+    const b = await createBill(ctx, input, { submit: submit === true })
     return { id: b.id }
   })
   if (r.ok && r.id) redirect(`/payables/bills/${r.id}`)
@@ -63,7 +66,10 @@ export async function createBillAction(input: BillInput, submit: boolean) {
 
 export async function updateBillAction(id: string, input: BillInput) {
   return run(async () => {
-    await updateBill(await ctxWith(write), id, input)
+    const ctx = await ctxWith(write)
+    if (input?.purchaseOrderId)
+      await requireModulePermission("purchasing", { purchase: ["read"] }, ctx.orgId)
+    await updateBill(ctx, id, input)
   })
 }
 

@@ -1,4 +1,7 @@
+import "@/lib/retail"
+
 import { can, requirePermission } from "@templates/auth/guards"
+import { scopedAccess } from "@templates/db/scope"
 import { getRegister, PosError, tillCatalog } from "@templates/pos"
 import type { Metadata } from "next"
 import Link from "next/link"
@@ -9,12 +12,15 @@ import { OpenShift, Till } from "@/components/pos-till"
 export const metadata: Metadata = { title: "Till" }
 
 export default async function TillPage({ params }: PageProps<"/pos/till/[registerId]">) {
-  const { orgId } = await requirePermission({ pos: ["sell"] }).catch(() => redirect("/pos"))
+  const { orgId, user } = await requirePermission({ pos: ["sell"] }).catch(() => redirect("/pos"))
   const { registerId } = await params
-  const reg = await getRegister({ orgId }, registerId).catch((e) => {
+  const reg = await getRegister({ orgId, user }, registerId).catch((e) => {
     if (e instanceof PosError && e.status === 404) notFound()
     throw e
   })
+  const access = await scopedAccess({ orgId, user }, "pos.sell", registerId)
+  if (!access.allowed || (access.scoped && reg.shift && reg.shift.openedBy !== user.id))
+    redirect("/pos")
   if (reg.register.status !== "active") redirect("/pos")
   const back = (
     <Link href="/pos" className="text-sm text-muted-foreground hover:underline">
@@ -22,7 +28,7 @@ export default async function TillPage({ params }: PageProps<"/pos/till/[registe
     </Link>
   )
   if (!reg.shift) {
-    const { settings } = await tillCatalog({ orgId }, registerId)
+    const { settings } = await tillCatalog({ orgId, user }, registerId)
     return (
       <div className="grid gap-6">
         {back}
@@ -31,7 +37,7 @@ export default async function TillPage({ params }: PageProps<"/pos/till/[registe
     )
   }
   const [catalog, canDiscountAny] = await Promise.all([
-    tillCatalog({ orgId }, registerId),
+    tillCatalog({ orgId, user }, registerId),
     can({ pos: ["manage"] }),
   ])
   return (
@@ -46,6 +52,7 @@ export default async function TillPage({ params }: PageProps<"/pos/till/[registe
           openedBy: reg.openedByName,
         }}
         products={catalog.products}
+        customersEnabled={catalog.customersEnabled}
         customers={catalog.customers}
         settings={{
           currency: catalog.settings.currency,

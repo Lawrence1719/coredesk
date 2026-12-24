@@ -2,8 +2,9 @@
 
 import { organization } from "@templates/auth/client"
 import { Button } from "@templates/ui/button"
-import { confirm } from "@templates/ui/confirm"
-import { ErrorText, Field, Select } from "@templates/ui/form"
+import { ConfirmButton, confirm, confirmForm } from "@templates/ui/confirm"
+import { friendlyError } from "@templates/ui/errors"
+import { ActionForm, ErrorText, Field, Select, SubmitButton } from "@templates/ui/form"
 import { toast } from "@templates/ui/toast"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
@@ -21,25 +22,40 @@ export function CreateOrgForm() {
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    setPending(true)
     const name = String(new FormData(e.currentTarget).get("name"))
-    const slug = `${slugify(name)}-${crypto.randomUUID().slice(0, 6)}`
-    const { data, error } = await organization.create({ name, slug })
-    if (error || !data) {
+    if (
+      !(await confirmForm(e.currentTarget, {
+        title: `Create “${name}”?`,
+        description: "You’ll switch to the new organization to set up its modules.",
+        confirmLabel: "Create organization",
+      }))
+    )
+      return
+    setPending(true)
+    try {
+      const slug = `${slugify(name)}-${crypto.randomUUID().slice(0, 6)}`
+      const { data, error } = await organization.create({ name, slug })
+      if (error || !data) {
+        return setError(error?.message ?? "Could not create organization")
+      }
+      const active = await organization.setActive({ organizationId: data.id })
+      if (active.error)
+        return setError("Organization created. Switch to it from the business menu.")
+      router.replace("/settings/modules")
+      router.refresh()
+    } catch (error) {
+      setError(friendlyError(error))
+    } finally {
       setPending(false)
-      return setError(error?.message ?? "Could not create organization")
     }
-    await organization.setActive({ organizationId: data.id })
-    router.replace("/dashboard")
-    router.refresh()
   }
 
   return (
-    <form onSubmit={onSubmit} className="mt-6 grid gap-4">
+    <ActionForm pending={pending} onSubmit={onSubmit} className="mt-6 grid gap-4">
       <Field label="Organization name" name="name" required maxLength={80} />
       <ErrorText>{error}</ErrorText>
-      <Button disabled={pending}>{pending ? "Creating…" : "Create organization"}</Button>
-    </form>
+      <SubmitButton pendingLabel="Creating…">Create organization</SubmitButton>
+    </ActionForm>
   )
 }
 
@@ -54,20 +70,38 @@ export function InviteForm({ roles }: { roles: RoleOption[] }) {
     e.preventDefault()
     const formEl = e.currentTarget
     const form = new FormData(formEl)
+    if (
+      !(await confirmForm(formEl, {
+        title: `Invite ${form.get("email")}?`,
+        description: `Role: ${roles.find((r) => r.name === form.get("role"))?.label}. The invitation will be sent by email.`,
+        confirmLabel: "Send invite",
+      }))
+    )
+      return
     setPending(true)
-    const { error } = await organization.inviteMember({
-      email: String(form.get("email")),
-      role: String(form.get("role")) as "member",
-    })
-    setPending(false)
-    if (error) return setMsg({ ok: false, text: error.message ?? "Could not send invite" })
-    formEl.reset()
-    setMsg({ ok: true, text: "Invitation sent." })
-    router.refresh()
+    try {
+      const { error } = await organization.inviteMember({
+        email: String(form.get("email")),
+        role: String(form.get("role")) as "member",
+      })
+
+      if (error) return setMsg({ ok: false, text: error.message ?? "Could not send invite" })
+      formEl.reset()
+      setMsg({ ok: true, text: "Invitation sent." })
+      router.refresh()
+    } catch (error) {
+      setMsg({ ok: false, text: friendlyError(error) })
+    } finally {
+      setPending(false)
+    }
   }
 
   return (
-    <form onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-[1fr_auto_auto] sm:items-end">
+    <ActionForm
+      pending={pending}
+      onSubmit={onSubmit}
+      className="grid gap-3 sm:grid-cols-[1fr_auto_auto] sm:items-end"
+    >
       <Field label="Invite by email" name="email" type="email" required />
       <Select
         name="role"
@@ -80,24 +114,30 @@ export function InviteForm({ roles }: { roles: RoleOption[] }) {
           </option>
         ))}
       </Select>
-      <Button disabled={pending}>{pending ? "Sending…" : "Invite"}</Button>
+      <SubmitButton pendingLabel="Sending…">Invite</SubmitButton>
       {msg && (
-        <p className={`text-sm sm:col-span-3 ${msg.ok ? "text-success" : "text-danger"}`}>
+        <p
+          role={msg.ok ? "status" : "alert"}
+          tabIndex={-1}
+          className={`text-sm sm:col-span-3 ${msg.ok ? "text-success" : "text-danger"}`}
+        >
           {msg.text}
         </p>
       )}
-    </form>
+    </ActionForm>
   )
 }
 
 export function MemberActions({
   memberId,
+  name,
   role,
   roleLabel,
   roles,
   canManage,
 }: {
   memberId: string
+  name: string
   role: string
   roleLabel: string
   roles: RoleOption[]
@@ -112,12 +152,22 @@ export function MemberActions({
     <div className="flex items-center gap-2">
       <Select
         aria-label="Change role"
-        defaultValue={role}
+        value={role}
         className="h-8 rounded-md border bg-transparent px-2 text-sm"
         onChange={async (e) => {
+          const next = e.target.value
+          if (
+            !(await confirm({
+              title: `Change ${name}’s role?`,
+              description: `From ${roleLabel} to ${roles.find((r) => r.name === next)?.label}. Their permissions will change immediately.`,
+              confirmLabel: "Change role",
+              tone: "danger",
+            }))
+          )
+            return
           const { error } = await organization.updateMemberRole({
             memberId,
-            role: e.target.value as "member",
+            role: next as "member",
           })
           setError(error?.message ?? null)
           if (!error) toast.success("Role changed")
@@ -136,7 +186,7 @@ export function MemberActions({
         onClick={async () => {
           if (
             !(await confirm({
-              title: "Remove this member?",
+              title: `Remove ${name} from this organization?`,
               tone: "danger",
               confirmLabel: "Remove",
             }))
@@ -154,18 +204,25 @@ export function MemberActions({
   )
 }
 
-export function CancelInvite({ id }: { id: string }) {
+export function CancelInvite({ id, email }: { id: string; email: string }) {
   const router = useRouter()
   return (
-    <Button
+    <ConfirmButton
+      confirmation={{
+        title: `Revoke the invitation for ${email}?`,
+        description: "This invitation will no longer let them join.",
+        confirmLabel: "Revoke invite",
+        cancelLabel: "Keep invite",
+        tone: "danger",
+      }}
       variant="danger"
       className="h-8 px-2"
-      onClick={async () => {
+      onConfirm={async () => {
         await organization.cancelInvitation({ invitationId: id })
         router.refresh()
       }}
     >
       Cancel
-    </Button>
+    </ConfirmButton>
   )
 }

@@ -2,7 +2,9 @@ import "server-only"
 
 import { can, getSession } from "@templates/auth/guards"
 import type { Permissions } from "@templates/auth/permissions"
+import { moduleEnabled } from "@templates/features"
 import type { FilesContext } from "@templates/files"
+import { canAccessAttachment } from "./record-access"
 
 /**
  * Builds the files context from the session for API routes.
@@ -16,7 +18,15 @@ export async function filesContext(
   if (!session || !orgId)
     return { error: Response.json({ error: "Unauthorized" }, { status: 401 }) }
   const [allowed, canDeleteAny] = await Promise.all([can(permission), can({ file: ["delete"] })])
-  if (!allowed) return { error: Response.json({ error: "Forbidden" }, { status: 403 }) }
+  if (!allowed || !(await moduleEnabled(orgId, "files")))
+    return { error: Response.json({ error: "Forbidden" }, { status: 403 }) }
   const { id, name, email } = session.user
-  return { ctx: { orgId, user: { id, name, email }, canDeleteAny } }
+  return {
+    ctx: {
+      orgId,
+      user: { id, name, email },
+      canDeleteAny,
+      canAccessAttachment: (target) => canAccessAttachment(orgId, target),
+    },
+  }
 }

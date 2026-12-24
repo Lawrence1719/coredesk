@@ -1,16 +1,9 @@
 /**
  * Order constants and validation. Safe to import in the browser.
- * Money math comes from the invoicing module, so an order and its invoice always agree.
+ * Money math comes from the shared core, so an order and its invoice always agree.
  */
-import {
-  addDays,
-  CURRENCIES,
-  computeTotals,
-  formatMoney,
-  isDay,
-  lineInputSchema,
-  today,
-} from "@templates/invoicing/definitions"
+import { addDays, CURRENCIES, computeTotals, formatMoney, isDay, today } from "@templates/core"
+import { lineInputSchema } from "@templates/invoicing/definitions"
 import { z } from "zod"
 
 export { addDays, CURRENCIES, computeTotals, formatMoney, today }
@@ -112,6 +105,7 @@ export const noteSchema = z
   .pipe(z.string().min(1, "Write a note").max(2000, "Keep it under 2000 characters"))
 
 export const orderFilterSchema = z.object({
+  sort: z.string().max(40).optional().catch(undefined),
   status: z.enum(ORDER_STATUSES).optional().catch(undefined),
   /** Confirmed orders whose requested date is today or earlier. */
   due: z.enum(["1"]).optional().catch(undefined),

@@ -1,6 +1,8 @@
 "use server"
 
-import { AuthError, requirePermission } from "@templates/auth/guards"
+import "@/lib/retail"
+
+import { AuthError } from "@templates/auth/guards"
 import type { Permissions } from "@templates/auth/permissions"
 import { InvoiceError } from "@templates/invoicing"
 import {
@@ -26,8 +28,8 @@ import {
   useMaterial,
 } from "@templates/jobs"
 import { redirect } from "next/navigation"
-
 import { flushEventsLater } from "@/lib/events"
+import { requireModulePermission } from "@/lib/module-access"
 
 export type JobResult =
   | { ok: true; id?: string }
@@ -46,7 +48,7 @@ async function run(fn: () => Promise<{ id?: string } | undefined | void>): Promi
 }
 
 async function ctxWith(permission: Permissions) {
-  const { user, orgId } = await requirePermission(permission)
+  const { user, orgId } = await requireModulePermission("jobs", permission)
   flushEventsLater(orgId)
   return { orgId, user: { id: user.id, name: user.name, email: user.email } }
 }

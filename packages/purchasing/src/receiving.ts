@@ -10,6 +10,7 @@ import {
   purchaseReturn,
   purchaseReturnLine,
 } from "@templates/db/schema"
+import { scopedAccess } from "@templates/db/scope"
 import { emit } from "@templates/events"
 import { getFeatures } from "@templates/features"
 import { issueMany, receiveMany, sendLowStockAlerts, syncReorderTasks } from "@templates/inventory"
@@ -27,6 +28,7 @@ import {
 } from "./definitions"
 import {
   conflict,
+  forbidden,
   invalid,
   isUuid,
   nextNumber,
@@ -64,19 +66,51 @@ export async function receiveGoods(
   input: ReceiptInput,
 ) {
   const v = parse(receiptInputSchema, input)
-  const f = await getFeatures(ctx.orgId)
   let products: string[] = []
   const result = await db.transaction(async (tx) => {
     // Lock first: a retry with the same key waits here, then finds the first receipt.
     const po = await lockOrder(tx, ctx.orgId, purchaseOrderId)
+    if (!(await scopedAccess(ctx, "inventory.move", v.locationId, tx)).allowed)
+      throw forbidden("This receiving location is outside your assignment.")
     if (v.idempotencyKey) {
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(hashtext(${ctx.orgId}),hashtext(${"goods-receipt:" + v.idempotencyKey}))`,
+      )
       const [dup] = await tx
         .select()
         .from(goodsReceipt)
         .where(
           and(eq(goodsReceipt.orgId, ctx.orgId), eq(goodsReceipt.idempotencyKey, v.idempotencyKey)),
         )
-      if (dup) return { receipt: dup, replay: true as const }
+      if (dup) {
+        const stored = await tx
+          .select()
+          .from(goodsReceiptLine)
+          .where(and(eq(goodsReceiptLine.orgId, ctx.orgId), eq(goodsReceiptLine.receiptId, dup.id)))
+        const actual = v.lines.filter((l) => l.accepted > 0 || l.rejected > 0)
+        const lines = new Map(actual.map((l) => [l.lineId, l]))
+        if (
+          dup.purchaseOrderId !== po.id ||
+          dup.locationId !== v.locationId ||
+          dup.receivedOn !== v.receivedOn ||
+          dup.deliveryNote !== v.deliveryNote ||
+          dup.note !== v.note ||
+          stored.length !== actual.length ||
+          stored.some((row) => {
+            const input = lines.get(row.purchaseOrderLineId)
+            return (
+              !input ||
+              input.accepted !== row.acceptedMilli ||
+              input.rejected !== row.rejectedMilli ||
+              input.rejectReason !== row.rejectReason
+            )
+          })
+        )
+          throw conflict(
+            "This delivery was already submitted with different details. Refresh and check the receipts.",
+          )
+        return { receipt: dup, replay: true as const }
+      }
     }
     if (!RECEIVABLE.includes(po.status))
       throw conflict(
@@ -84,6 +118,7 @@ export async function receiveGoods(
           ? "Approve the order before receiving goods."
           : `This order is ${po.status.replace("_", " ")}.`,
       )
+    const f = await getFeatures(ctx.orgId, tx)
     const loc = await ownLocation(tx, ctx.orgId, v.locationId)
     const lines = await tx
       .select()
@@ -104,6 +139,12 @@ export async function receiveGoods(
       if (seen.has(x.lineId))
         throw invalid({ [`lines.${i}.lineId`]: "Each item once per delivery" })
       seen.add(x.lineId)
+      if (x.accepted + x.rejected === 0) continue
+      if (
+        (x.expectedAcceptedMilli !== undefined && x.expectedAcceptedMilli !== line.acceptedMilli) ||
+        (x.expectedRejectedMilli !== undefined && x.expectedRejectedMilli !== line.rejectedMilli)
+      )
+        throw conflict("Another delivery was recorded. Refresh and check the quantities still due.")
       if (!f.purchasing.receivingQc && x.rejected > 0)
         throw invalid({
           [`lines.${i}.rejected`]: "Quality checks are off: record only what you accept",
@@ -118,8 +159,7 @@ export async function receiveGoods(
               ? `At most ${formatQuantity(limit - line.acceptedMilli, line.unit)} more (${f.purchasing.overReceiptPercent}% over the order)`
               : `Only ${formatQuantity(outstanding(line), line.unit)} still due`,
         })
-      if (x.accepted + x.rejected > 0)
-        incoming.push({ line, accepted: x.accepted, rejected: x.rejected, reason: x.rejectReason })
+      incoming.push({ line, accepted: x.accepted, rejected: x.rejected, reason: x.rejectReason })
     }
     if (!incoming.length) throw invalid({ lines: "Enter what arrived" })
     if (!f.purchasing.partialReceipts) {
@@ -178,6 +218,8 @@ export async function receiveGoods(
         .where(eq(purchaseOrderLine.id, x.line.id))
 
     const stocked = incoming.filter((x) => x.line.productId && x.accepted > 0)
+    if (stocked.length && !f.modules.inventory)
+      throw conflict("Enable Inventory before receiving stock products.")
     if (stocked.length)
       await receiveMany(
         ctx,
@@ -261,10 +303,13 @@ export async function returnToSupplier(
       .from(purchaseOrderLine)
       .where(eq(purchaseOrderLine.purchaseOrderId, po.id))
     const byId = new Map(lines.map((l) => [l.id, l]))
+    const seen = new Set<string>()
     const items: { line: (typeof lines)[number]; rejected: number; fromStock: number }[] = []
     for (const [i, x] of v.lines.entries()) {
       const line = byId.get(x.lineId)
       if (!line) throw invalid({ [`lines.${i}.lineId`]: "That item isn't on this order" })
+      if (seen.has(x.lineId)) throw invalid({ lines: "List each item only once per return." })
+      seen.add(x.lineId)
       const rejectedLeft = line.rejectedMilli - line.returnedRejectedMilli
       const stockLeft = line.acceptedMilli - line.returnedStockMilli
       if (x.rejected > rejectedLeft)
@@ -282,7 +327,13 @@ export async function returnToSupplier(
     const fromStock = items.filter((x) => x.fromStock > 0 && x.line.productId)
     if (fromStock.length && !v.locationId)
       throw invalid({ locationId: "Choose where the stock leaves from" })
-    if (v.locationId) await ownLocation(tx, ctx.orgId, v.locationId)
+    if (v.locationId) {
+      if (!(await scopedAccess(ctx, "inventory.move", v.locationId, tx)).allowed)
+        throw forbidden("This return location is outside your assignment.")
+      await ownLocation(tx, ctx.orgId, v.locationId)
+    }
+    if (fromStock.length && !(await getFeatures(ctx.orgId, tx)).modules.inventory)
+      throw conflict("Enable Inventory before returning stock products.")
 
     const total = items.reduce(
       (n, x) => n + lineTotal(x.rejected + x.fromStock, x.line.unitCostCents),

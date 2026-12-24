@@ -1,11 +1,11 @@
-import { auditFacets, auditFilterSchema, listAuditLog } from "@templates/audit"
+import { auditFacets, auditFilterSchema, listAuditLog, PAGE_SIZE } from "@templates/audit"
 import { requirePermission } from "@templates/auth/guards"
-import { Card, PageHeader } from "@templates/ui/card"
+import { PageHeader } from "@templates/ui/card"
+import { ExportMenu } from "@templates/ui/export-menu"
 import type { Metadata } from "next"
-import Link from "next/link"
 import { redirect } from "next/navigation"
-
 import { AuditFilters } from "@/components/audit-filters"
+import { RecordTable } from "@/components/record-table"
 
 export const metadata: Metadata = { title: "Audit log" }
 
@@ -22,7 +22,7 @@ export default async function AuditLogPage({ searchParams }: PageProps<"/setting
   )
   const parsed = auditFilterSchema.safeParse(raw)
   const filter = parsed.success ? parsed.data : auditFilterSchema.parse({})
-  const [{ rows, total, pages }, facets] = await Promise.all([
+  const [{ rows, total }, facets] = await Promise.all([
     listAuditLog(orgId, filter),
     auditFacets(orgId),
   ])
@@ -43,80 +43,54 @@ export default async function AuditLogPage({ searchParams }: PageProps<"/setting
         title="Audit log"
         description="A permanent record of changes in this organization. Entries can't be edited or deleted."
         actions={
-          <a
+          <ExportMenu
             href={`/settings/audit-log/export${qs({ ...exportFilter, page: undefined })}`}
-            className="inline-flex h-9 items-center rounded-md border px-4 text-sm font-medium hover:bg-accent"
-          >
-            Export CSV
-          </a>
+          />
         }
       />
 
       <AuditFilters actions={facets.actions} actors={facets.actors} />
 
-      <Card className="overflow-hidden p-0">
-        {rows.length === 0 ? (
-          <p className="p-10 text-center text-sm text-muted-foreground">
-            No entries match these filters.
-          </p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="border-b bg-muted text-left text-xs text-muted-foreground">
-                <tr>
-                  <th className="px-4 py-2.5 font-medium">When</th>
-                  <th className="px-4 py-2.5 font-medium">Who</th>
-                  <th className="px-4 py-2.5 font-medium">What</th>
-                  <th className="hidden px-4 py-2.5 font-medium md:table-cell">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {rows.map((r) => (
-                  <tr key={r.id} className="align-top">
-                    <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
-                      <time dateTime={r.createdAt.toISOString()}>{fmt.format(r.createdAt)}</time>
-                    </td>
-                    <td className="px-4 py-3">
-                      <p className="font-medium">{r.actorName ?? "System"}</p>
-                      <p className="text-xs text-muted-foreground">{r.actorEmail}</p>
-                    </td>
-                    <td className="px-4 py-3">{r.summary}</td>
-                    <td className="hidden px-4 py-3 md:table-cell">
-                      <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">
-                        {r.action}
-                      </code>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Card>
-
-      <nav className="flex items-center justify-between text-sm" aria-label="Pagination">
-        <span className="text-muted-foreground">
-          {total} {total === 1 ? "entry" : "entries"} · page {filter.page} of {pages}
-        </span>
-        <div className="flex gap-2">
-          {filter.page > 1 && (
-            <Link
-              className="rounded-md border px-3 py-1.5 hover:bg-accent"
-              href={qs({ page: filter.page - 1 })}
-            >
-              Previous
-            </Link>
-          )}
-          {filter.page < pages && (
-            <Link
-              className="rounded-md border px-3 py-1.5 hover:bg-accent"
-              href={qs({ page: filter.page + 1 })}
-            >
-              Next
-            </Link>
-          )}
-        </div>
-      </nav>
+      <RecordTable
+        extraFilters={["q", "action", "actor", "from", "to"]}
+        scope={orgId}
+        label="Audit log"
+        page={filter.page}
+        pageSize={PAGE_SIZE}
+        total={total}
+        empty="No events in this view."
+        columns={[
+          { key: "when", label: "When", sortable: true },
+          { key: "who", label: "Who", sortable: true, secondary: true },
+          { key: "what", label: "What", sortable: true },
+          { key: "action", label: "Action", sortable: true, secondary: true },
+        ]}
+        rows={rows.map((r) => {
+          return {
+            id: r.id,
+            label: r.summary,
+            cells: {
+              when: (
+                <div className="whitespace-nowrap text-muted-foreground">
+                  <time dateTime={r.createdAt.toISOString()}>{fmt.format(r.createdAt)}</time>
+                </div>
+              ),
+              who: (
+                <>
+                  <p className="font-medium">{r.actorName ?? "System"}</p>
+                  <p className="text-xs text-muted-foreground">{r.actorEmail}</p>
+                </>
+              ),
+              what: r.summary,
+              action: (
+                <>
+                  <code className="rounded bg-muted font-mono text-xs">{r.action}</code>
+                </>
+              ),
+            },
+          }
+        })}
+      />
     </div>
   )
 }

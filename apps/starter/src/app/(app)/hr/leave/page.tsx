@@ -2,21 +2,27 @@ import { can, requirePermission } from "@templates/auth/guards"
 import { getHrSettings, listLeave, whoIsOff } from "@templates/hr"
 import { addDays, formatDays, LEAVE_STATUS_LABELS, today } from "@templates/hr/definitions"
 import { Card, PageHeader } from "@templates/ui/card"
+import { EmptyState } from "@templates/ui/states"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { redirect } from "next/navigation"
+import { BusinessStatus } from "@/components/business-status"
 
 import { CancelLeaveButton, DecisionForm } from "@/components/hr"
 import { formatRange } from "@/components/hr-format"
 
 export const metadata: Metadata = { title: "Leave" }
 
-const stamp = new Intl.DateTimeFormat("en", { dateStyle: "medium" })
+function leaveLabel(type: string, paid: boolean) {
+  const basis = paid ? "paid" : "unpaid"
+  return type.trim().toLowerCase() === basis ? type : `${type} (${basis})`
+}
 
 export default async function LeavePage() {
   const ctx = await requirePermission({ hr: ["approve"] }).catch(() => redirect("/hr"))
   const settings = await getHrSettings(ctx)
   const t = today(settings.timeZone)
+  const stamp = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: settings.timeZone })
   const [pending, upcoming, recent, canManage] = await Promise.all([
     listLeave(ctx, { status: "pending" }),
     whoIsOff(ctx, t, addDays(t, 30)),
@@ -37,11 +43,15 @@ export default async function LeavePage() {
           Waiting for you · {pending.length}
         </h2>
         {pending.length === 0 ? (
-          <Card className="p-8 text-center text-sm text-muted-foreground">Nothing to decide.</Card>
+          <EmptyState className="rounded-xl border" title="No leave requests to review." />
         ) : (
           <ul className="grid gap-3">
             {pending.map((r) => (
-              <li key={r.id} className="grid gap-3 rounded-xl border p-4">
+              <li
+                key={r.id}
+                id={"leave-" + r.id}
+                className="grid scroll-mt-20 gap-3 rounded-xl border p-4 target:ring-2 target:ring-blue-500"
+              >
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <p>
                     <Link
@@ -50,8 +60,7 @@ export default async function LeavePage() {
                     >
                       {r.employeeName}
                     </Link>{" "}
-                    · {r.typeName}
-                    {!r.paid && " (unpaid)"} · {formatDays(r.halfDays)}
+                    · {leaveLabel(r.typeName, r.paid)} · {formatDays(r.halfDays)}
                   </p>
                   <p className="text-sm text-muted-foreground">asked {stamp.format(r.createdAt)}</p>
                 </div>
@@ -64,7 +73,10 @@ export default async function LeavePage() {
                     Your own request: someone else decides it.
                   </p>
                 ) : (
-                  <DecisionForm id={r.id} />
+                  <DecisionForm
+                    id={r.id}
+                    summary={`${r.employeeName} · ${leaveLabel(r.typeName, r.paid)} · ${formatRange(r.startDay, r.endDay)} · ${formatDays(r.halfDays)}`}
+                  />
                 )}
               </li>
             ))}
@@ -78,7 +90,7 @@ export default async function LeavePage() {
         </h2>
         <Card className="overflow-hidden p-0">
           {upcoming.length === 0 ? (
-            <p className="p-8 text-center text-sm text-muted-foreground">Everyone's in.</p>
+            <EmptyState title="Everyone's in." />
           ) : (
             <ul className="divide-y text-sm">
               {upcoming.map((o) => (
@@ -103,7 +115,7 @@ export default async function LeavePage() {
         </h2>
         <Card className="overflow-hidden p-0">
           {decided.length === 0 ? (
-            <p className="p-8 text-center text-sm text-muted-foreground">Nothing yet.</p>
+            <EmptyState title="Nothing yet." />
           ) : (
             <ul className="divide-y text-sm">
               {decided.map((r) => (
@@ -116,7 +128,9 @@ export default async function LeavePage() {
                     {formatRange(r.startDay, r.endDay, r.halfDay)}
                   </span>
                   <span className="flex items-center gap-2 text-muted-foreground">
-                    {LEAVE_STATUS_LABELS[r.status]}
+                    <BusinessStatus status={r.status}>
+                      {LEAVE_STATUS_LABELS[r.status]}
+                    </BusinessStatus>
                     {r.decidedByName && ` by ${r.decidedByName}`}
                     {canManage && r.status === "approved" && <CancelLeaveButton id={r.id} />}
                   </span>

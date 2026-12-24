@@ -1,13 +1,15 @@
 import "server-only"
 
 import { randomUUID } from "node:crypto"
-
+import { ReviewPending, retailReview } from "@templates/approvals"
 import { audit } from "@templates/audit"
-import { db } from "@templates/db"
+import { integrationEnabled } from "@templates/core/modules"
+import { db, type RecordExtension, tableOrder, writeRecord } from "@templates/db"
 import { customer, location, product, stockLevel, stockMovement, user } from "@templates/db/schema"
+import { type ScopedOrg, scopedAccess, siteFilter } from "@templates/db/scope"
 import { emit } from "@templates/events"
+import { getFeatures } from "@templates/features"
 import { membersWithRole, notify } from "@templates/notifications"
-import { announceTask, closeSourceTasks, raiseTask } from "@templates/tasks"
 import { and, asc, count, desc, eq, gte, ilike, inArray, lt, or, type SQL, sql } from "drizzle-orm"
 import { z } from "zod"
 
@@ -30,6 +32,7 @@ import {
   productInputSchema,
   type ReceiveInput,
   receiveInputSchema,
+  stockValue,
   type TransferInput,
   transferInputSchema,
 } from "./definitions"
@@ -67,7 +70,7 @@ const pgCode = (e: unknown): string | undefined => {
 
 // ---------- Lookups (scoped to ctx.orgId) ----------
 
-async function ownProduct(ctx: Pick<InventoryContext, "orgId">, id: string) {
+async function ownProduct(ctx: ScopedOrg, id: string) {
   if (!isUuid(id)) throw notFound()
   const [row] = await db
     .select()
@@ -77,12 +80,18 @@ async function ownProduct(ctx: Pick<InventoryContext, "orgId">, id: string) {
   return row
 }
 
-async function ownLocation(ctx: Pick<InventoryContext, "orgId">, id: string, field = "locationId") {
+async function ownLocation(ctx: ScopedOrg, id: string, field = "locationId") {
   const [row] = isUuid(id)
     ? await db
         .select()
         .from(location)
-        .where(and(eq(location.id, id), eq(location.orgId, ctx.orgId)))
+        .where(
+          and(
+            eq(location.id, id),
+            eq(location.orgId, ctx.orgId),
+            siteFilter(ctx, "inventory.read", location.id),
+          ),
+        )
     : []
   if (!row) throw invalid({ [field]: "Choose a location from the list" })
   return row
@@ -91,19 +100,39 @@ async function ownLocation(ctx: Pick<InventoryContext, "orgId">, id: string, fie
 // ---------- Products ----------
 
 /** Total on hand per product, across all locations. */
-const onHand = db
-  .select({
-    productId: stockLevel.productId,
-    qty: sql<number>`sum(${stockLevel.quantityMilli})`.as("qty"),
-  })
-  .from(stockLevel)
-  .groupBy(stockLevel.productId)
-  .as("on_hand")
-const onHandQty = sql<number>`coalesce(${onHand.qty}, 0)::bigint`.mapWith(Number)
+function levelsFor(ctx: ScopedOrg) {
+  const onHand = db
+    .select({
+      productId: stockLevel.productId,
+      qty: sql<number>`sum(${stockLevel.quantityMilli})`.as("qty"),
+    })
+    .from(stockLevel)
+    .where(
+      and(
+        eq(stockLevel.orgId, ctx.orgId),
+        siteFilter(ctx, "inventory.read", stockLevel.locationId),
+      ),
+    )
+    .groupBy(stockLevel.productId)
+    .as("on_hand")
+  const onHandQty = sql<number>`coalesce(${onHand.qty}, 0)::bigint`.mapWith(Number)
+  return { onHand, onHandQty }
+}
 
-export async function listProducts(ctx: Pick<InventoryContext, "orgId">, f: ProductFilter = {}) {
+export function listProducts(ctx: ScopedOrg, f: ProductFilter = {}) {
+  return productRows(ctx, f, PAGE_SIZE)
+}
+
+/** Same filters and site-scoped quantities as the list, without its page window. */
+export function exportProducts(ctx: ScopedOrg, f: ProductFilter = {}, ids?: string[]) {
+  return productRows(ctx, { ...f, page: 1 }, 10_000, ids)
+}
+
+async function productRows(ctx: ScopedOrg, f: ProductFilter, limit: number, ids?: string[]) {
+  const { onHand, onHandQty } = levelsFor(ctx)
   const filter = productFilterSchema.parse(f)
   const where: SQL[] = [eq(product.orgId, ctx.orgId), eq(product.status, filter.status)]
+  if (ids) where.push(inArray(product.id, ids))
   if (filter.category) where.push(eq(product.category, filter.category))
   if (filter.q) {
     const term = likeTerm(filter.q)
@@ -123,6 +152,9 @@ export async function listProducts(ctx: Pick<InventoryContext, "orgId">, f: Prod
     .select({
       id: product.id,
       sku: product.sku,
+      barcode: product.barcode,
+      description: product.description,
+      replenishment: product.replenishment,
       name: product.name,
       category: product.category,
       unit: product.unit,
@@ -139,19 +171,31 @@ export async function listProducts(ctx: Pick<InventoryContext, "orgId">, f: Prod
     .where(and(...where))
   const [rows, [total]] = await Promise.all([
     base
-      .orderBy(asc(product.name), asc(product.id))
-      .limit(PAGE_SIZE)
-      .offset((filter.page - 1) * PAGE_SIZE),
+      .orderBy(
+        ...tableOrder(
+          filter.sort,
+          {
+            name: product.name,
+            category: product.category,
+            quantity: onHandQty,
+            price: product.priceCents,
+          },
+          asc(product.name),
+          asc(product.id),
+        ),
+      )
+      .limit(limit)
+      .offset((filter.page - 1) * limit),
     db
       .select({ n: count() })
       .from(product)
       .leftJoin(onHand, eq(onHand.productId, product.id))
       .where(and(...where)),
   ])
-  return { rows, total: total?.n ?? 0, page: filter.page, pageSize: PAGE_SIZE, filter }
+  return { rows, total: total?.n ?? 0, page: filter.page, pageSize: limit, filter }
 }
 
-export async function productCategories(ctx: Pick<InventoryContext, "orgId">) {
+export async function productCategories(ctx: ScopedOrg) {
   const rows = await db
     .selectDistinct({ category: product.category })
     .from(product)
@@ -161,7 +205,7 @@ export async function productCategories(ctx: Pick<InventoryContext, "orgId">) {
   return rows.map((r) => r.category as string)
 }
 
-export async function getProduct(ctx: Pick<InventoryContext, "orgId">, id: string) {
+export async function getProduct(ctx: ScopedOrg, id: string) {
   const p = await ownProduct(ctx, id)
   const author = user
   const [levels, movements] = await Promise.all([
@@ -169,6 +213,11 @@ export async function getProduct(ctx: Pick<InventoryContext, "orgId">, id: strin
       .select({
         locationId: location.id,
         locationName: location.name,
+        movable: sql<boolean>`${siteFilter(ctx, "inventory.move", location.id)}`,
+        movementVersion: sql<number>`(select count(*) from ${stockMovement}
+          where ${stockMovement.orgId} = ${ctx.orgId} and ${stockMovement.productId} = ${p.id}
+          and ${stockMovement.locationId} = ${location.id})`.mapWith(Number),
+        countable: sql<boolean>`${siteFilter(ctx, "inventory.request", location.id)}`,
         locationStatus: location.status,
         quantityMilli: sql<number>`coalesce(${stockLevel.quantityMilli}, 0)::bigint`.mapWith(
           Number,
@@ -182,6 +231,7 @@ export async function getProduct(ctx: Pick<InventoryContext, "orgId">, id: strin
       .where(
         and(
           eq(location.orgId, ctx.orgId),
+          siteFilter(ctx, "inventory.read", location.id),
           or(eq(location.status, "active"), sql`${stockLevel.quantityMilli} > 0`),
         ),
       )
@@ -202,7 +252,13 @@ export async function getProduct(ctx: Pick<InventoryContext, "orgId">, id: strin
       .from(stockMovement)
       .innerJoin(location, eq(location.id, stockMovement.locationId))
       .leftJoin(author, eq(author.id, stockMovement.createdBy))
-      .where(and(eq(stockMovement.productId, p.id), eq(stockMovement.orgId, ctx.orgId)))
+      .where(
+        and(
+          eq(stockMovement.productId, p.id),
+          eq(stockMovement.orgId, ctx.orgId),
+          siteFilter(ctx, "inventory.read", stockMovement.locationId),
+        ),
+      )
       .orderBy(desc(stockMovement.createdAt))
       .limit(100),
   ])
@@ -210,9 +266,16 @@ export async function getProduct(ctx: Pick<InventoryContext, "orgId">, id: strin
   return { product: p, levels, movements, onHandMilli: total }
 }
 
-async function saveProduct(ctx: InventoryContext, id: string | null, input: ProductInput) {
+async function saveProduct(
+  ctx: InventoryContext,
+  id: string | null,
+  input: ProductInput,
+  extend?: RecordExtension,
+) {
   const { cost, price, reorderPoint, reorderQty, ...v } = parse(productInputSchema, input)
   if (v.preferredSupplierId) {
+    if (!(await getFeatures(ctx.orgId)).modules.purchasing)
+      throw invalid({ preferredSupplierId: "Purchasing is unavailable" })
     const [s] = await db
       .select({ isSupplier: customer.isSupplier })
       .from(customer)
@@ -229,19 +292,25 @@ async function saveProduct(ctx: InventoryContext, id: string | null, input: Prod
   try {
     if (id) {
       await ownProduct(ctx, id)
-      const [row] = await db
-        .update(product)
-        .set(values)
-        .where(and(eq(product.id, id), eq(product.orgId, ctx.orgId)))
-        .returning()
-      if (!row) throw notFound()
+      const row = await writeRecord(async (conn) => {
+        const [row] = await conn
+          .update(product)
+          .set(values)
+          .where(and(eq(product.id, id), eq(product.orgId, ctx.orgId)))
+          .returning()
+        if (!row) throw notFound()
+        return row
+      }, extend)
       return row
     }
-    const [row] = await db
-      .insert(product)
-      .values({ ...values, orgId: ctx.orgId })
-      .returning()
-    if (!row) throw new Error("insert failed")
+    const row = await writeRecord(async (conn) => {
+      const [row] = await conn
+        .insert(product)
+        .values({ ...values, orgId: ctx.orgId })
+        .returning()
+      if (!row) throw new Error("insert failed")
+      return row
+    }, extend)
     await audit(ctx, "product.created", `Added product ${row.sku} ${row.name}`, {
       target: { type: "product", id: row.id },
     })
@@ -252,10 +321,17 @@ async function saveProduct(ctx: InventoryContext, id: string | null, input: Prod
   }
 }
 
-export const createProduct = (ctx: InventoryContext, input: ProductInput) =>
-  saveProduct(ctx, null, input)
-export const updateProduct = (ctx: InventoryContext, id: string, input: ProductInput) =>
-  saveProduct(ctx, id, input)
+export const createProduct = (
+  ctx: InventoryContext,
+  input: ProductInput,
+  extend?: RecordExtension,
+) => saveProduct(ctx, null, input, extend)
+export const updateProduct = (
+  ctx: InventoryContext,
+  id: string,
+  input: ProductInput,
+  extend?: RecordExtension,
+) => saveProduct(ctx, id, input, extend)
 
 export async function setProductStatus(
   ctx: InventoryContext,
@@ -276,6 +352,50 @@ export async function setProductStatus(
       target: { type: "product", id },
     },
   )
+}
+
+/** Change exactly the selected page rows or none. Reject stale and out-of-scope selections. */
+export async function changeProductStatuses(
+  ctx: InventoryContext,
+  ids: string[],
+  archived: boolean,
+) {
+  const selection = z.array(z.uuid()).min(1).max(PAGE_SIZE).safeParse(ids)
+  if (!selection.success || typeof archived !== "boolean" || new Set(ids).size !== ids.length)
+    throw new InventoryError("Select up to 25 different products.", 400)
+  const status = archived ? "archived" : "active"
+  const changed = await db.transaction(async (tx) => {
+    const rows = await tx
+      .update(product)
+      .set({ status })
+      .where(
+        and(
+          eq(product.orgId, ctx.orgId),
+          inArray(product.id, ids),
+          eq(product.status, archived ? "active" : "archived"),
+        ),
+      )
+      .returning({ id: product.id, sku: product.sku })
+    if (rows.length !== ids.length)
+      throw new InventoryError(
+        "The selection changed. Refresh the list and select the products again.",
+        409,
+      )
+    return rows
+  })
+  await Promise.all(
+    changed.map((p) =>
+      audit(
+        ctx,
+        `product.${archived ? "archived" : "restored"}`,
+        `${archived ? "Archived" : "Restored"} ${p.sku}`,
+        {
+          target: { type: "product", id: p.id },
+        },
+      ),
+    ),
+  )
+  return changed.length
 }
 
 /** Only products with no stock history can be deleted; archive the rest. */
@@ -302,10 +422,7 @@ export async function deleteProduct(ctx: InventoryContext, id: string) {
 
 // ---------- Locations ----------
 
-export async function listLocations(
-  ctx: Pick<InventoryContext, "orgId">,
-  opts: { includeArchived?: boolean } = {},
-) {
+export async function listLocations(ctx: ScopedOrg, opts: { includeArchived?: boolean } = {}) {
   return db
     .select({
       id: location.id,
@@ -320,6 +437,7 @@ export async function listLocations(
     .where(
       and(
         eq(location.orgId, ctx.orgId),
+        siteFilter(ctx, "inventory.read", location.id),
         opts.includeArchived ? undefined : eq(location.status, "active"),
       ),
     )
@@ -396,6 +514,7 @@ export async function setLocationStatus(
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0]
 
 type Move = {
+  reviewId?: string
   productId: string
   locationId: string
   kind: MovementKind
@@ -440,6 +559,7 @@ async function apply(
     .insert(stockMovement)
     .values({
       orgId: ctx.orgId,
+      id: m.reviewId,
       productId: m.productId,
       locationId: m.locationId,
       kind: m.kind,
@@ -498,39 +618,33 @@ async function alertIfLow(
   await syncReorderTask(ctx, p, after)
 }
 
-/**
- * Tasks: while a product is at or below its reorder point, whoever handles
- * reorders has one open task for it; once stock is back above, it closes.
- */
-async function syncReorderTask(
-  ctx: Pick<InventoryContext, "orgId">,
-  p: {
-    id: string
-    name: string
-    unit: string
-    reorderPointMilli: number
-    reorderQtyMilli?: number
-  },
-  onHand?: number,
-) {
-  const after = onHand ?? (await totalOnHand(p.id))
-  if (p.reorderPointMilli > 0 && after <= p.reorderPointMilli) {
-    const t = await raiseTask({
-      orgId: ctx.orgId,
-      title: `Reorder ${p.name} (${formatQuantity(after, p.unit)} left)`,
-      duty: "reorders",
-      dueOn: new Date(Date.now() + 86_400_000).toISOString().slice(0, 10),
-      source: { type: "product", id: p.id },
-      description: p.reorderQtyMilli
-        ? `Suggested order: ${formatQuantity(p.reorderQtyMilli, p.unit)}. This task closes by itself when stock is back above ${formatQuantity(p.reorderPointMilli, p.unit)}.`
-        : undefined,
-    })
-    await announceTask(ctx.orgId, t)
-  } else await closeSourceTasks(ctx.orgId, { type: "product", id: p.id })
+type ReorderItem = {
+  id: string
+  name: string
+  unit: string
+  reorderPointMilli: number
+  reorderQtyMilli?: number
+}
+type ReorderHandler = (ctx: ScopedOrg, item: ReorderItem, onHand: number) => Promise<void>
+let reorderHandler: ReorderHandler | undefined
+
+/** Installed by a host that also provides Tasks. No handler means no follow-up work. */
+export function connectReorders(handler: ReorderHandler) {
+  reorderHandler = handler
+}
+
+async function syncReorderTask(ctx: ScopedOrg, p: ReorderItem, onHand?: number) {
+  if (
+    !reorderHandler ||
+    !integrationEnabled((await getFeatures(ctx.orgId)).modules, "inventory.reorders")
+  )
+    return
+  await reorderHandler(ctx, p, onHand ?? (await totalOnHand(p.id)))
 }
 
 /** Re-checks reorder tasks after stock came back (a delivery, a refund put back on the shelf). */
-export async function syncReorderTasks(ctx: Pick<InventoryContext, "orgId">, productIds: string[]) {
+export async function syncReorderTasks(ctx: ScopedOrg, productIds: string[]) {
+  if (!reorderHandler) return
   const ids = [...new Set(productIds)].filter(isUuid)
   if (!ids.length) return
   const rows = await db
@@ -540,7 +654,7 @@ export async function syncReorderTasks(ctx: Pick<InventoryContext, "orgId">, pro
   for (const p of rows) await syncReorderTask(ctx, p)
 }
 
-async function activeProduct(ctx: Pick<InventoryContext, "orgId">, productId: string) {
+async function activeProduct(ctx: ScopedOrg, productId: string) {
   const p = await ownProduct(ctx, productId)
   if (p.status !== "active")
     throw new InventoryError("This product is archived. Restore it to move stock.", 409)
@@ -551,9 +665,15 @@ function activeLocation(loc: { status: string }, field = "locationId") {
   if (loc.status !== "active") throw invalid({ [field]: "That location is archived" })
 }
 
+async function requireMove(ctx: InventoryContext, locationId: string) {
+  if (!(await scopedAccess(ctx, "inventory.move", locationId)).allowed)
+    throw new InventoryError("You cannot move stock at this location.", 403)
+}
+
 export async function receiveStock(ctx: InventoryContext, productId: string, input: ReceiveInput) {
   const p = await activeProduct(ctx, productId)
   const v = parse(receiveInputSchema, input)
+  await requireMove(ctx, v.locationId)
   activeLocation(await ownLocation(ctx, v.locationId))
   const movement = await db.transaction(async (tx) => {
     const current = await lockLevel(tx, ctx.orgId, p.id, v.locationId)
@@ -580,6 +700,7 @@ export async function receiveStock(ctx: InventoryContext, productId: string, inp
 export async function issueStock(ctx: InventoryContext, productId: string, input: IssueInput) {
   const p = await ownProduct(ctx, productId)
   const v = parse(issueInputSchema, input)
+  await requireMove(ctx, v.locationId)
   await ownLocation(ctx, v.locationId)
   const before = await totalOnHand(p.id)
   const movement = await db.transaction(async (tx) => {
@@ -616,6 +737,8 @@ export async function transferStock(
     ownLocation(ctx, v.fromLocationId, "fromLocationId"),
     ownLocation(ctx, v.toLocationId, "toLocationId"),
   ])
+  await requireMove(ctx, v.fromLocationId)
+  await requireMove(ctx, v.toLocationId)
   activeLocation(to, "toLocationId")
   const transferId = randomUUID()
   return db.transaction(async (tx) => {
@@ -660,17 +783,68 @@ export async function transferStock(
  * difference to the ledger (even zero, as proof the count happened).
  * Callers check `inventory: ["adjust"]`.
  */
-export async function countStock(ctx: InventoryContext, productId: string, input: CountInput) {
+export async function countStock(
+  ctx: InventoryContext,
+  productId: string,
+  input: CountInput,
+  reviewId?: string,
+) {
   const p = await ownProduct(ctx, productId)
   const v = parse(countInputSchema, input)
-  await ownLocation(ctx, v.locationId)
+  if (
+    !(await scopedAccess(ctx, reviewId ? "inventory.execute" : "inventory.request", v.locationId))
+      .allowed
+  )
+    throw new InventoryError("This count is outside your assignment.", 403)
+  const loc = await ownLocation(ctx, v.locationId)
   const before = await totalOnHand(p.id)
   const movement = await db.transaction(async (tx) => {
     const current = await lockLevel(tx, ctx.orgId, p.id, v.locationId)
+    // Equal balances can hide intervening issues and receipts. The ledger is append-only.
+    const [history] = await tx
+      .select({ version: count() })
+      .from(stockMovement)
+      .where(
+        and(
+          eq(stockMovement.orgId, ctx.orgId),
+          eq(stockMovement.productId, p.id),
+          eq(stockMovement.locationId, v.locationId),
+        ),
+      )
+    if (v.expectedVersion !== undefined && history?.version !== v.expectedVersion)
+      throw new InventoryError(
+        "Stock moved at this location. Reload the product and count again.",
+        409,
+      )
+    if (current !== v.counted || reviewId) {
+      const pending = await retailReview(
+        tx,
+        ctx,
+        {
+          docType: "stock_variance",
+          docId: p.id,
+          link: "/inventory/" + p.id,
+          title: `Count ${p.sku} at ${loc.name}: ${formatQuantity(current, p.unit)} → ${formatQuantity(v.counted, p.unit)}${v.note ? " · " + v.note : ""}`,
+          amountCents: stockValue(Math.abs(v.counted - current), p.costCents),
+          currency: p.currency,
+          retailPayload: {
+            version: history?.version ?? 0,
+            locationId: v.locationId,
+            current,
+            counted: v.counted,
+            cost: p.costCents,
+            note: v.note,
+          },
+        },
+        reviewId,
+      )
+      if (pending) return pending
+    }
     return apply(
       tx,
       ctx,
       {
+        reviewId,
         productId: p.id,
         locationId: v.locationId,
         kind: "count",
@@ -681,6 +855,7 @@ export async function countStock(ctx: InventoryContext, productId: string, input
       p.unit,
     )
   })
+  if (movement instanceof ReviewPending) throw movement
   if (movement && movement.quantityMilli !== 0)
     await audit(
       ctx,
@@ -912,7 +1087,7 @@ export async function sendLowStockAlerts(ctx: InventoryContext, low: LowCandidat
   for (const l of low) await alertIfLow(ctx, l.product, l.before)
 }
 
-async function ownLocationTx(t: Tx, ctx: Pick<InventoryContext, "orgId">, id: string) {
+async function ownLocationTx(t: Tx, ctx: ScopedOrg, id: string) {
   const [row] = isUuid(id)
     ? await t
         .select()
@@ -925,9 +1100,21 @@ async function ownLocationTx(t: Tx, ctx: Pick<InventoryContext, "orgId">, id: st
 
 // ---------- Reports ----------
 
-function movementWhere(ctx: Pick<InventoryContext, "orgId">, f: MovementFilter) {
+function movementWhere(ctx: ScopedOrg, f: MovementFilter) {
   const filter = movementFilterSchema.parse(f)
-  const where: SQL[] = [eq(stockMovement.orgId, ctx.orgId)]
+  const where: SQL[] = [
+    eq(stockMovement.orgId, ctx.orgId),
+    siteFilter(ctx, "inventory.read", stockMovement.locationId),
+  ]
+  if (filter.q) {
+    const term = likeTerm(filter.q)
+    const match = or(
+      ilike(product.name, term),
+      ilike(product.sku, term),
+      ilike(stockMovement.reference, term),
+    )
+    if (match) where.push(match)
+  }
   if (filter.product) where.push(eq(stockMovement.productId, filter.product))
   if (filter.location) where.push(eq(stockMovement.locationId, filter.location))
   if (filter.kind) where.push(eq(stockMovement.kind, filter.kind))
@@ -957,7 +1144,7 @@ const movementColumns = {
   byName: user.name,
 }
 
-export async function listMovements(ctx: Pick<InventoryContext, "orgId">, f: MovementFilter = {}) {
+export async function listMovements(ctx: ScopedOrg, f: MovementFilter = {}) {
   const { where, filter } = movementWhere(ctx, f)
   const [rows, [total]] = await Promise.all([
     db
@@ -967,10 +1154,28 @@ export async function listMovements(ctx: Pick<InventoryContext, "orgId">, f: Mov
       .innerJoin(location, eq(location.id, stockMovement.locationId))
       .leftJoin(user, eq(user.id, stockMovement.createdBy))
       .where(where)
-      .orderBy(desc(stockMovement.createdAt), desc(stockMovement.id))
+      .orderBy(
+        ...tableOrder(
+          filter.sort,
+          {
+            when: stockMovement.createdAt,
+            product: product.name,
+            location: location.name,
+            kind: stockMovement.kind,
+            change: stockMovement.quantityMilli,
+            after: stockMovement.balanceAfterMilli,
+          },
+          desc(stockMovement.createdAt),
+          desc(stockMovement.id),
+        ),
+      )
       .limit(PAGE_SIZE)
       .offset((filter.page - 1) * PAGE_SIZE),
-    db.select({ n: count() }).from(stockMovement).where(where),
+    db
+      .select({ n: count() })
+      .from(stockMovement)
+      .innerJoin(product, eq(product.id, stockMovement.productId))
+      .where(where),
   ])
   return { rows, total: total?.n ?? 0, page: filter.page, pageSize: PAGE_SIZE, filter }
 }
@@ -982,7 +1187,7 @@ const csvCell = (v: string | number | null | undefined) => {
 }
 
 /** The ledger as CSV (formula-safe). Up to 10,000 rows. */
-export async function movementsCsv(ctx: Pick<InventoryContext, "orgId">, f: MovementFilter = {}) {
+export async function movementsCsv(ctx: ScopedOrg, f: MovementFilter = {}) {
   const { where } = movementWhere(ctx, f)
   const rows = await db
     .select(movementColumns)
@@ -1031,7 +1236,8 @@ export async function movementsCsv(ctx: Pick<InventoryContext, "orgId">, f: Move
 }
 
 /** Headline numbers: active products, stock value at cost (per currency), low and out counts. */
-export async function inventorySummary(ctx: Pick<InventoryContext, "orgId">) {
+export async function inventorySummary(ctx: ScopedOrg) {
+  const { onHand } = levelsFor(ctx)
   const [value, counts] = await Promise.all([
     db
       .select({
@@ -1043,7 +1249,13 @@ export async function inventorySummary(ctx: Pick<InventoryContext, "orgId">) {
       })
       .from(stockLevel)
       .innerJoin(product, eq(product.id, stockLevel.productId))
-      .where(and(eq(stockLevel.orgId, ctx.orgId), eq(product.status, "active")))
+      .where(
+        and(
+          eq(stockLevel.orgId, ctx.orgId),
+          eq(product.status, "active"),
+          siteFilter(ctx, "inventory.read", stockLevel.locationId),
+        ),
+      )
       .groupBy(product.currency),
     db
       .select({
@@ -1062,7 +1274,8 @@ export async function inventorySummary(ctx: Pick<InventoryContext, "orgId">) {
 }
 
 /** Active products at or below their reorder point, for a purchase list. */
-export async function reorderList(ctx: Pick<InventoryContext, "orgId">) {
+export async function reorderList(ctx: ScopedOrg) {
+  const { onHand, onHandQty } = levelsFor(ctx)
   return db
     .select({
       id: product.id,

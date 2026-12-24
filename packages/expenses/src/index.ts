@@ -1,7 +1,12 @@
 import "server-only"
 
-import { cancelApproval, type SubmitResult, submitForApproval } from "@templates/approvals"
-import { db } from "@templates/db"
+import {
+  cancelApproval,
+  matchesDecision,
+  type SubmitResult,
+  submitForApproval,
+} from "@templates/approvals"
+import { db, type TableParams, tableWindow } from "@templates/db"
 import { type Expense, expense, hrDepartment, user } from "@templates/db/schema"
 import { emit } from "@templates/events"
 import { recordMoney } from "@templates/ledger"
@@ -124,6 +129,7 @@ export async function settleExpense(
   expenseId: string,
   approved: boolean,
   actorId: string | null,
+  requestId?: string,
 ) {
   return db.transaction(async (tx) => {
     const [e] = await tx
@@ -132,6 +138,20 @@ export async function settleExpense(
       .where(and(eq(expense.id, expenseId), eq(expense.orgId, orgId)))
       .for("update")
     if (!e || e.status !== "submitted") return null
+    if (
+      !(await matchesDecision(
+        tx,
+        orgId,
+        {
+          docType: "expense",
+          docId: e.id,
+          amountCents: e.amountCents,
+          currency: e.currency,
+        },
+        { requestId, approved, actorId },
+      ))
+    )
+      return null
     if (approved) return post(tx, e, actorId)
     const [done] = await tx
       .update(expense)
@@ -167,10 +187,23 @@ export async function cancelExpense(
 
 export async function listExpenses(
   orgId: string,
-  opts: { status?: ExpenseStatus; submittedBy?: string; limit?: number } = {},
+  opts: { table?: TableParams; status?: ExpenseStatus; submittedBy?: string; limit?: number } = {},
 ) {
+  const pagination = tableWindow(
+    opts.table,
+    {
+      date: expense.spentOn,
+      what: expense.description,
+      by: user.name,
+      amount: expense.amountCents,
+      status: expense.status,
+    },
+    [expense.description, expense.category, hrDepartment.name],
+    opts.limit,
+  )
   return db
     .select({
+      ...pagination.count,
       expense,
       submittedByName: user.name,
       departmentName: hrDepartment.name,
@@ -183,13 +216,15 @@ export async function listExpenses(
     )
     .where(
       and(
+        pagination.search,
         eq(expense.orgId, orgId),
         opts.status ? eq(expense.status, opts.status) : undefined,
         opts.submittedBy ? eq(expense.submittedBy, opts.submittedBy) : undefined,
       ),
     )
-    .orderBy(desc(expense.spentOn), desc(expense.createdAt))
-    .limit(Math.min(Math.max(opts.limit ?? 100, 1), 500))
+    .orderBy(...pagination.order(desc(expense.spentOn), desc(expense.createdAt), desc(expense.id)))
+    .limit(pagination.limit)
+    .offset(pagination.offset)
 }
 
 export async function getExpense(orgId: string, id: string) {

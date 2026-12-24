@@ -1,8 +1,9 @@
-import { requirePermission } from "@templates/auth/guards"
+import { can, requirePermission } from "@templates/auth/guards"
 import { getBookingSettings, listResources, listServices, today } from "@templates/bookings"
 import { db } from "@templates/db"
 import { customer } from "@templates/db/schema"
 import { Card, PageHeader } from "@templates/ui/card"
+import { EmptyState } from "@templates/ui/states"
 import { and, asc, eq, ne } from "drizzle-orm"
 import type { Metadata } from "next"
 import Link from "next/link"
@@ -30,17 +31,26 @@ export default async function NewBookingPage() {
       .orderBy(asc(customer.name))
       .limit(2000),
   ])
+  const canSetUp =
+    (services.length === 0 || resources.length === 0) && (await can({ booking: ["manage"] }))
   return (
     <div className="mx-auto grid w-full max-w-3xl gap-6">
       <PageHeader title="New booking" />
       {services.length === 0 || resources.length === 0 ? (
-        <Card className="text-sm">
-          Add a service and someone to book in{" "}
-          <Link href="/bookings/setup" className="underline">
-            setup
-          </Link>{" "}
-          first.
-        </Card>
+        <EmptyState
+          className="rounded-xl border"
+          title="Bookings aren’t ready yet."
+          description="Bookings need a service and someone to book."
+          actions={
+            canSetUp ? (
+              <Link href="/bookings/setup" className="underline underline-offset-4">
+                Set up bookings
+              </Link>
+            ) : (
+              <span className="text-muted-foreground">Ask a booking manager to finish setup.</span>
+            )
+          }
+        />
       ) : (
         <Card>
           <StaffBookingForm

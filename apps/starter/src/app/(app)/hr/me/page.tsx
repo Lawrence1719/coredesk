@@ -8,9 +8,10 @@ import {
   today,
 } from "@templates/hr/definitions"
 import { Card, PageHeader } from "@templates/ui/card"
-import { cn } from "@templates/ui/cn"
+import { EmptyState } from "@templates/ui/states"
 import type { Metadata } from "next"
 import { redirect } from "next/navigation"
+import { BusinessStatus } from "@/components/business-status"
 
 import { CancelLeaveButton, ClockCard, LeaveForm } from "@/components/hr"
 import { entryView, formatRange } from "@/components/hr-format"
@@ -28,9 +29,11 @@ export default async function MyHrPage() {
     return (
       <div className="mx-auto grid w-full max-w-2xl gap-6">
         <PageHeader title="My time & leave" />
-        <Card className="p-8 text-center text-sm text-muted-foreground">
-          Your account isn't linked to an employee record yet. Ask HR to link it, then you can clock
-          in and ask for leave here.
+        <Card className="p-0">
+          <EmptyState
+            title="Your account isn’t linked to an employee record yet."
+            description="Ask HR to link it so you can clock in and request leave."
+          />
         </Card>
       </div>
     )
@@ -58,7 +61,7 @@ export default async function MyHrPage() {
           <Card className="grid content-start gap-3 p-5">
             <h2 className="font-semibold">This week</h2>
             {clock.entries.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No time yet this week.</p>
+              <EmptyState compact className="p-0" title="No time yet this week." />
             ) : (
               <ul className="divide-y text-sm">
                 {clock.entries.map((e) => {
@@ -117,7 +120,7 @@ export default async function MyHrPage() {
         </h2>
         <Card className="overflow-hidden p-0">
           {requests.length === 0 ? (
-            <p className="p-8 text-center text-sm text-muted-foreground">No leave yet.</p>
+            <EmptyState title="No leave yet." />
           ) : (
             <ul className="divide-y text-sm">
               {requests.map((r) => (
@@ -135,17 +138,9 @@ export default async function MyHrPage() {
                     )}
                   </span>
                   <span className="flex items-center gap-2">
-                    <span
-                      className={cn(
-                        "text-xs",
-                        r.status === "approved" && "text-success",
-                        r.status === "pending" && "text-warning",
-                        (r.status === "rejected" || r.status === "cancelled") &&
-                          "text-muted-foreground",
-                      )}
-                    >
+                    <BusinessStatus status={r.status}>
                       {LEAVE_STATUS_LABELS[r.status]}
-                    </span>
+                    </BusinessStatus>
                     {(r.status === "pending" || (r.status === "approved" && r.startDay > t)) && (
                       <CancelLeaveButton id={r.id} />
                     )}

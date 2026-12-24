@@ -13,9 +13,18 @@ import {
 } from "@templates/memberships/definitions"
 import { Button } from "@templates/ui/button"
 import { cn } from "@templates/ui/cn"
-import { confirm } from "@templates/ui/confirm"
-import { ErrorText } from "@templates/ui/form"
-import { toast } from "@templates/ui/toast"
+import { ConfirmButton, confirm, confirmForm } from "@templates/ui/confirm"
+import {
+  ActionForm,
+  CancelButton,
+  Choice,
+  control,
+  ErrorText,
+  FormActions,
+  Input,
+  SubmitButton,
+} from "@templates/ui/form"
+import { EmptyState } from "@templates/ui/states"
 import { CheckCircle2, ScanLine, XCircle } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -37,37 +46,11 @@ import {
   startMembershipAction,
   voidCheckInAction,
 } from "@/app/actions/memberships"
-import { Choice, control, Input } from "@/components/fields"
+import { BusinessStatus } from "@/components/business-status"
+import { EditorCancel } from "./editor-cancel"
+import { useModuleAction } from "./use-module-action"
 
 type CheckInResult = Awaited<ReturnType<typeof checkInAction>>
-
-function useAction() {
-  const router = useRouter()
-  const [pending, start] = useTransition()
-  const [result, setResult] = useState<MembershipResult | null>(null)
-  const submit = (
-    fn: () => Promise<MembershipResult>,
-    onOk?: (r: MembershipResult & { ok: true }) => void,
-  ) =>
-    start(async () => {
-      let r: Awaited<ReturnType<typeof fn>>
-      try {
-        r = await fn()
-      } catch (e) {
-        // A crash or a dropped connection: say so instead of breaking the page.
-        toast.error(e)
-        return
-      }
-      setResult(r)
-      if (r.ok) {
-        onOk?.(r)
-        router.refresh()
-      }
-    })
-  const errors = result && !result.ok ? (result.fieldErrors ?? {}) : {}
-  const formError = result && !result.ok && !result.fieldErrors ? result.error : null
-  return { pending, submit, errors, formError, result, reset: () => setResult(null) }
-}
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "")
 const longDay = (d: string) =>
@@ -76,19 +59,7 @@ const longDay = (d: string) =>
   )
 
 export function StateBadge({ state }: { state: MembershipState }) {
-  return (
-    <span
-      className={cn(
-        "inline-flex rounded-full px-2 py-0.5 text-xs font-medium",
-        state === "active" && "bg-success/15 text-success",
-        state === "expiring" && "bg-warning/15 text-warning",
-        (state === "expired" || state === "cancelled") && "bg-muted text-muted-foreground",
-        (state === "paused" || state === "upcoming") && "bg-accent text-foreground",
-      )}
-    >
-      {STATE_LABELS[state]}
-    </span>
-  )
+  return <BusinessStatus status={state}>{STATE_LABELS[state]}</BusinessStatus>
 }
 
 // ---------- Check-in desk ----------
@@ -129,7 +100,8 @@ export function CheckInDesk() {
 
   return (
     <div className="grid gap-4">
-      <form
+      <ActionForm
+        pending={pending}
         className="relative"
         onSubmit={(e) => {
           e.preventDefault()
@@ -150,7 +122,7 @@ export function CheckInDesk() {
           autoComplete="off"
           className={cn(control, "h-14 pl-11 text-lg")}
         />
-      </form>
+      </ActionForm>
 
       {matches.length > 0 && (
         <ul className="grid divide-y rounded-xl border text-sm">
@@ -209,17 +181,23 @@ export function CheckInDesk() {
 }
 
 export function VoidCheckInButton({ id }: { id: string }) {
-  const { pending, submit, formError } = useAction()
+  const { pending, submit, formError } = useModuleAction<MembershipResult>()
   return (
     <span className="inline-grid justify-items-end">
-      <Button
+      <ConfirmButton
+        confirmation={{
+          title: "Void this check-in?",
+          description: "This visit will no longer count toward the membership.",
+          tone: "danger",
+          confirmLabel: "Void check-in",
+        }}
         variant="quiet"
         size="sm"
         disabled={pending}
-        onClick={() => submit(() => voidCheckInAction(id))}
+        onConfirm={() => submit(() => voidCheckInAction(id))}
       >
         Undo
-      </Button>
+      </ConfirmButton>
       <ErrorText>{formError}</ErrorText>
     </span>
   )
@@ -247,17 +225,36 @@ export function StartMembershipForm({
   defaultCustomer?: string
 }) {
   const router = useRouter()
-  const { pending, submit, errors, formError } = useAction()
+  const { pending, submit, errors, formError } = useModuleAction<MembershipResult>()
   const [planId, setPlanId] = useState(plans[0]?.id ?? "")
   const plan = plans.find((p) => p.id === planId)
-  if (plans.length === 0) return <p className="text-sm text-muted-foreground">Add a plan first.</p>
+  if (plans.length === 0)
+    return (
+      <EmptyState
+        className="rounded-xl border"
+        title="No membership plans yet."
+        description="A plan is required before starting a membership."
+      />
+    )
   return (
-    <form
+    <ActionForm
+      pending={pending}
+      errors={errors}
       noValidate
       className="grid gap-4"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault()
         const f = new FormData(e.currentTarget)
+        if (
+          !(await confirmForm(e.currentTarget, {
+            title: "Start this membership?",
+            description: plan
+              ? `${plan.name} · ${formatMoney(plan.priceCents, plan.currency)} · Starts ${str(f, "startDay")}`
+              : undefined,
+            confirmLabel: "Start membership",
+          }))
+        )
+          return
         submit(
           () =>
             startMembershipAction({
@@ -271,12 +268,7 @@ export function StartMembershipForm({
         )
       }}
     >
-      <Choice
-        label="Customer"
-        name="customerId"
-        defaultValue={defaultCustomer ?? ""}
-        error={errors.customerId}
-      >
+      <Choice label="Customer" name="customerId" defaultValue={defaultCustomer ?? ""}>
         <option value="" disabled>
           Choose…
         </option>
@@ -328,14 +320,8 @@ export function StartMembershipForm({
         <ErrorText>{errors.planId}</ErrorText>
       </fieldset>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Input
-          label="Starts"
-          name="startDay"
-          type="date"
-          defaultValue={defaultDay}
-          error={errors.startDay}
-        />
-        <Choice label="Paid" name="paidVia" defaultValue="cash" error={errors.paidVia}>
+        <Input label="Starts" name="startDay" type="date" defaultValue={defaultDay} />
+        <Choice label="Paid" name="paidVia" defaultValue="cash">
           {PAID_VIA.map((p) => (
             <option key={p} value={p}>
               {PAID_VIA_LABELS[p]}
@@ -348,12 +334,13 @@ export function StartMembershipForm({
         invoice when it ends
       </label>
       <ErrorText>{formError}</ErrorText>
-      <Button disabled={pending}>
-        {pending
-          ? "Saving…"
-          : `Start membership${plan ? ` · ${formatMoney(plan.priceCents, plan.currency)}` : ""}`}
-      </Button>
-    </form>
+      <FormActions>
+        <SubmitButton>
+          {`Start membership${plan ? ` · ${formatMoney(plan.priceCents, plan.currency)}` : ""}`}
+        </SubmitButton>
+        <EditorCancel href="/memberships" />
+      </FormActions>
+    </ActionForm>
   )
 }
 
@@ -376,7 +363,7 @@ export function MembershipActions({
   canManage: boolean
   price: string
 }) {
-  const a = useAction()
+  const a = useModuleAction<MembershipResult>()
   const [renewing, setRenewing] = useState(false)
   const [cancelling, setCancelling] = useState(false)
   const emailed = a.result?.ok ? a.result.emailed : undefined
@@ -388,33 +375,51 @@ export function MembershipActions({
           <Button onClick={() => setRenewing((v) => !v)}>Renew · {price}</Button>
         )}
         {status === "active" ? (
-          <Button
+          <ConfirmButton
+            confirmation={{
+              title: "Pause this membership?",
+              description: "The member cannot check in while paused.",
+              confirmLabel: "Pause membership",
+            }}
             variant="ghost"
             disabled={a.pending}
-            onClick={() => a.submit(() => pauseMembershipAction(id))}
+            onConfirm={() => a.submit(() => pauseMembershipAction(id))}
           >
             Pause
-          </Button>
+          </ConfirmButton>
         ) : (
-          <Button disabled={a.pending} onClick={() => a.submit(() => resumeMembershipAction(id))}>
+          <ConfirmButton
+            confirmation={{ title: "Resume this membership?", confirmLabel: "Resume membership" }}
+            disabled={a.pending}
+            onConfirm={() => a.submit(() => resumeMembershipAction(id))}
+          >
             Resume
-          </Button>
+          </ConfirmButton>
         )}
-        <Button
+        <ConfirmButton
+          confirmation={{
+            title: autoRenew ? "Turn off automatic renewal?" : "Turn on automatic renewal?",
+            confirmLabel: autoRenew ? "Turn off renewal" : "Turn on renewal",
+          }}
           variant="ghost"
           disabled={a.pending}
-          onClick={() => a.submit(() => setAutoRenewAction(id, !autoRenew))}
+          onConfirm={() => a.submit(() => setAutoRenewAction(id, !autoRenew))}
         >
           Auto-renew: {autoRenew ? "on" : "off"}
-        </Button>
+        </ConfirmButton>
         {hasEmail && (
-          <Button
+          <ConfirmButton
+            confirmation={{
+              title: "Email the membership card?",
+              description: "The card will be sent to the member’s email address.",
+              confirmLabel: "Send card",
+            }}
             variant="ghost"
             disabled={a.pending}
-            onClick={() => a.submit(() => emailCardAction(id))}
+            onConfirm={() => a.submit(() => emailCardAction(id))}
           >
             Email card link
-          </Button>
+          </ConfirmButton>
         )}
         <Button
           variant="ghost"
@@ -457,14 +462,24 @@ function RenewForm({
   periodEnd: string
   onDone: () => void
 }) {
-  const { pending, submit, errors, formError } = useAction()
+  const { pending, submit, errors, formError } = useModuleAction<MembershipResult>()
   return (
-    <form
+    <ActionForm
+      pending={pending}
+      errors={errors}
       noValidate
       className="flex flex-wrap items-end gap-3 rounded-xl border p-4"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault()
         const f = new FormData(e.currentTarget)
+        if (
+          !(await confirmForm(e.currentTarget, {
+            title: "Renew this membership?",
+            description: `Current period ends ${periodEnd}. Check the payment before renewing.`,
+            confirmLabel: "Renew membership",
+          }))
+        )
+          return
         submit(
           () =>
             renewMembershipAction(id, {
@@ -475,36 +490,42 @@ function RenewForm({
         )
       }}
     >
-      <Choice
-        label="Paid"
-        name="paidVia"
-        defaultValue="cash"
-        error={errors.paidVia}
-        className="min-w-48"
-      >
+      <Choice label="Paid" name="paidVia" defaultValue="cash" className="min-w-48">
         {PAID_VIA.map((p) => (
           <option key={p} value={p}>
             {PAID_VIA_LABELS[p]}
           </option>
         ))}
       </Choice>
-      <Button disabled={pending}>{pending ? "Renewing…" : "Confirm renewal"}</Button>
+      <SubmitButton pendingLabel="Renewing…">Confirm renewal</SubmitButton>
       <div className="w-full">
         <ErrorText>{formError ?? errors.expectedPeriodEnd}</ErrorText>
       </div>
-    </form>
+    </ActionForm>
   )
 }
 
 function CancelForm({ id, onDone }: { id: string; onDone: () => void }) {
-  const { pending, submit, errors, formError } = useAction()
+  const { pending, submit, errors, formError } = useModuleAction<MembershipResult>()
   return (
-    <form
+    <ActionForm
+      pending={pending}
+      errors={errors}
       noValidate
       className="flex flex-wrap items-end gap-3 rounded-xl border border-danger/40 p-4"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault()
         const f = new FormData(e.currentTarget)
+        if (
+          !(await confirmForm(e.currentTarget, {
+            title: "Cancel this membership?",
+            description: str(f, "reason"),
+            cancelLabel: "Keep membership",
+            confirmLabel: "Cancel membership",
+            tone: "danger",
+          }))
+        )
+          return
         submit(() => cancelMembershipAction(id, str(f, "reason")), onDone)
       }}
     >
@@ -513,15 +534,14 @@ function CancelForm({ id, onDone }: { id: string; onDone: () => void }) {
         name="reason"
         maxLength={300}
         className="min-w-64 flex-1"
-        error={errors.reason}
       />
-      <Button variant="danger" disabled={pending}>
-        {pending ? "Cancelling…" : "Cancel for good"}
-      </Button>
+      <SubmitButton pendingLabel="Cancelling…" variant="danger">
+        Cancel for good
+      </SubmitButton>
       <div className="w-full">
         <ErrorText>{formError}</ErrorText>
       </div>
-    </form>
+    </ActionForm>
   )
 }
 
@@ -569,9 +589,11 @@ type PlanRow = {
 }
 
 export function PlanForm({ plan, onDone }: { plan?: PlanRow; onDone?: () => void }) {
-  const { pending, submit, errors, formError } = useAction()
+  const { pending, submit, errors, formError } = useModuleAction<MembershipResult>()
   return (
-    <form
+    <ActionForm
+      pending={pending}
+      errors={errors}
       noValidate
       className="grid gap-3 sm:grid-cols-2"
       onSubmit={(e) => {
@@ -597,27 +619,15 @@ export function PlanForm({ plan, onDone }: { plan?: PlanRow; onDone?: () => void
         )
       }}
     >
-      <Input
-        label="Plan name"
-        name="name"
-        defaultValue={plan?.name}
-        maxLength={80}
-        error={errors.name}
-      />
+      <Input label="Plan name" name="name" defaultValue={plan?.name} maxLength={80} />
       <div className="grid grid-cols-[1fr_6rem] gap-2">
         <Input
           label="Price"
           name="price"
           inputMode="decimal"
           defaultValue={plan ? (plan.priceCents / 100).toFixed(2) : ""}
-          error={errors.price}
         />
-        <Choice
-          label="Currency"
-          name="currency"
-          defaultValue={plan?.currency ?? "USD"}
-          error={errors.currency}
-        >
+        <Choice label="Currency" name="currency" defaultValue={plan?.currency ?? "USD"}>
           {CURRENCIES.map((c) => (
             <option key={c}>{c}</option>
           ))}
@@ -629,14 +639,8 @@ export function PlanForm({ plan, onDone }: { plan?: PlanRow; onDone?: () => void
           name="periodCount"
           inputMode="numeric"
           defaultValue={String(plan?.periodCount ?? 1)}
-          error={errors.periodCount}
         />
-        <Choice
-          label="Period"
-          name="periodUnit"
-          defaultValue={plan?.periodUnit ?? "month"}
-          error={errors.periodUnit}
-        >
+        <Choice label="Period" name="periodUnit" defaultValue={plan?.periodUnit ?? "month"}>
           {PERIOD_UNITS.map((u) => (
             <option key={u} value={u}>
               {u}(s)
@@ -650,7 +654,6 @@ export function PlanForm({ plan, onDone }: { plan?: PlanRow; onDone?: () => void
         inputMode="numeric"
         placeholder="Blank = unlimited"
         defaultValue={plan?.visitLimit ? String(plan.visitLimit) : ""}
-        error={errors.visitLimit}
       />
       <Input
         label="Till discount (%)"
@@ -659,7 +662,6 @@ export function PlanForm({ plan, onDone }: { plan?: PlanRow; onDone?: () => void
         placeholder="Blank = none"
         hint="Members get this off at the point of sale"
         defaultValue={plan?.tillDiscountBp ? String(plan.tillDiscountBp / 100) : ""}
-        error={errors.tillDiscount}
       />
       <Input
         label="Description"
@@ -667,31 +669,26 @@ export function PlanForm({ plan, onDone }: { plan?: PlanRow; onDone?: () => void
         maxLength={500}
         defaultValue={plan?.description ?? ""}
         className="sm:col-span-2"
-        error={errors.description}
       />
-      <div className="flex items-center gap-3 sm:col-span-2">
-        <Button variant={plan ? "primary" : "ghost"} disabled={pending}>
-          {pending ? "Saving…" : plan ? "Save plan" : "Add plan"}
-        </Button>
-        {plan && onDone && (
-          <Button type="button" variant="quiet" onClick={onDone}>
-            Cancel
-          </Button>
-        )}
+      <FormActions className="sm:col-span-2">
+        <SubmitButton variant={plan ? "primary" : "ghost"}>
+          {plan ? "Save plan" : "Add plan"}
+        </SubmitButton>
+        {plan && onDone && <CancelButton onClick={onDone} />}
         {plan && (
           <span className="text-xs text-muted-foreground">
             Price changes apply from each member's next renewal.
           </span>
         )}
         <ErrorText>{formError}</ErrorText>
-      </div>
-    </form>
+      </FormActions>
+    </ActionForm>
   )
 }
 
 export function PlanRowItem({ plan }: { plan: PlanRow }) {
   const [editing, setEditing] = useState(false)
-  const { pending, submit, formError } = useAction()
+  const { pending, submit, formError } = useModuleAction<MembershipResult>()
   if (editing)
     return (
       <li className="py-4">
@@ -714,14 +711,19 @@ export function PlanRowItem({ plan }: { plan: PlanRow }) {
         <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
           Edit
         </Button>
-        <Button
+        <ConfirmButton
+          confirmation={{
+            title: `${plan.status === "active" ? "Archive" : "Restore"} ${plan.name}?`,
+            confirmLabel: plan.status === "active" ? "Archive" : "Restore",
+            tone: plan.status === "active" ? "danger" : "default",
+          }}
           variant="ghost"
           size="sm"
           disabled={pending}
-          onClick={() => submit(() => setPlanStatusAction(plan.id, plan.status === "active"))}
+          onConfirm={() => submit(() => setPlanStatusAction(plan.id, plan.status === "active"))}
         >
           {plan.status === "active" ? "Archive" : "Restore"}
-        </Button>
+        </ConfirmButton>
       </span>
       <ErrorText>{formError}</ErrorText>
     </li>
@@ -733,14 +735,23 @@ export function MembershipSettingsForm({
 }: {
   initial: { timeZone: string; checkInCooldownMinutes: number; reminderDays: number }
 }) {
-  const { pending, submit, errors, formError, result } = useAction()
+  const { pending, submit, errors, formError, result } = useModuleAction<MembershipResult>()
   return (
-    <form
+    <ActionForm
+      pending={pending}
+      errors={errors}
       noValidate
       className="grid gap-4 sm:grid-cols-3"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault()
         const f = new FormData(e.currentTarget)
+        if (
+          !(await confirmForm(e.currentTarget, {
+            title: "Update membership settings?",
+            confirmLabel: "Save settings",
+          }))
+        )
+          return
         submit(() =>
           saveMembershipSettingsAction({
             timeZone: str(f, "timeZone"),
@@ -750,12 +761,7 @@ export function MembershipSettingsForm({
         )
       }}
     >
-      <Input
-        label="Time zone"
-        name="timeZone"
-        defaultValue={initial.timeZone}
-        error={errors.timeZone}
-      />
+      <Input label="Time zone" name="timeZone" defaultValue={initial.timeZone} />
       <Input
         label="Ignore repeat scans for (minutes)"
         name="cooldown"
@@ -769,13 +775,12 @@ export function MembershipSettingsForm({
         inputMode="numeric"
         defaultValue={String(initial.reminderDays)}
         hint="0 turns reminders off"
-        error={errors.reminderDays}
       />
-      <div className="flex items-center gap-3 sm:col-span-3">
-        <Button disabled={pending}>{pending ? "Saving…" : "Save settings"}</Button>
+      <FormActions className="sm:col-span-3">
+        <SubmitButton>Save settings</SubmitButton>
         {result?.ok && <span className="text-sm text-success">Saved</span>}
         <ErrorText>{formError}</ErrorText>
-      </div>
-    </form>
+      </FormActions>
+    </ActionForm>
   )
 }

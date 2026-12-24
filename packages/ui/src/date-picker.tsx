@@ -1,10 +1,21 @@
 "use client"
 
 import { CalendarDays, ChevronLeft, ChevronRight, X } from "lucide-react"
-import { type KeyboardEvent, useCallback, useId, useMemo, useRef, useState } from "react"
+import {
+  type KeyboardEvent,
+  useCallback,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react"
 
+import { addDays, addMonths, calendarBounds, iso, parse } from "./calendar"
+import { useCalendarDay } from "./calendar-context"
 import { cn } from "./cn"
 import { Floating, useFormReset } from "./floating"
+import { Select } from "./select"
 
 /**
  * A date picker that looks the same in every browser. A drop-in for
@@ -29,6 +40,8 @@ export type DatePickerProps = {
   /** Earliest and latest days that can be picked ("YYYY-MM-DD"). */
   min?: string
   max?: string
+  /** Override the browser day when a business supplies its own local date. */
+  today?: string
   placeholder?: string
   disabled?: boolean
   /** Show a clear button (default true). */
@@ -43,22 +56,6 @@ export type DatePickerProps = {
   "aria-label"?: string
 }
 
-const pad = (n: number) => String(n).padStart(2, "0")
-const iso = (d: Date) => `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`
-const parse = (s: string | undefined) =>
-  s && /^\d{4}-\d{2}-\d{2}$/.test(s) ? new Date(`${s}T00:00:00Z`) : null
-const addDays = (d: Date, n: number) => new Date(d.getTime() + n * 86_400_000)
-const addMonths = (d: Date, n: number) => {
-  const x = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + n, 1))
-  const last = new Date(Date.UTC(x.getUTCFullYear(), x.getUTCMonth() + 1, 0)).getUTCDate()
-  x.setUTCDate(Math.min(d.getUTCDate(), last))
-  return x
-}
-const todayIso = () => {
-  const n = new Date()
-  return `${n.getFullYear()}-${pad(n.getMonth() + 1)}-${pad(n.getDate())}`
-}
-
 export function DatePicker({
   name = "",
   value,
@@ -66,6 +63,7 @@ export function DatePicker({
   onChange,
   min,
   max,
+  today: businessDay,
   placeholder = "Pick a date",
   disabled,
   clearable = true,
@@ -77,17 +75,26 @@ export function DatePicker({
   "aria-describedby": describedBy,
   "aria-label": ariaLabel,
 }: DatePickerProps) {
+  const contextDay = useCalendarDay()
+  const today = businessDay ?? contextDay
+  const todayDate = parse(today) ?? new Date()
+  const bounds = calendarBounds(min, max)
+  const { allowed, clamp } = bounds
   const [own, setOwn] = useState(defaultValue ?? "")
   const current = value !== undefined ? value : own
   const [open, setOpen] = useState(false)
-  const [focus, setFocus] = useState<Date>(() => parse(current) ?? parse(todayIso()) ?? new Date())
+  const [cursor, setCursor] = useState<Date>(() => parse(current) ?? todayDate)
+  const focus = clamp(cursor)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
   const gridId = useId()
 
   useFormReset(
     triggerRef,
-    useCallback(() => setOwn(defaultValue ?? ""), [defaultValue]),
+    useCallback(() => {
+      setOwn(defaultValue ?? "")
+      setOpen(false)
+    }, [defaultValue]),
   )
 
   const fmtDay = useMemo(
@@ -118,19 +125,43 @@ export function DatePicker({
   }, [locale, weekStartsOn])
 
   const selected = parse(current)
-  const allowed = (d: Date) => (!min || iso(d) >= min) && (!max || iso(d) <= max)
+  const year = focus.getUTCFullYear()
+  const month = focus.getUTCMonth()
+  // A rolling list keeps birthday jumps quick without rendering thousands
+  // of options. Navigation is limited only by the field's min and max.
+  const startYear = Math.max(bounds.first.getUTCFullYear(), year - 110)
+  const endYear = Math.min(bounds.last.getUTCFullYear(), year + 20)
+  const monthNames = useMemo(() => {
+    const fmt = new Intl.DateTimeFormat(locale, { month: "short", timeZone: "UTC" })
+    return Array.from({ length: 12 }, (_, i) => fmt.format(new Date(Date.UTC(2024, i, 1))))
+  }, [locale])
+  const monthAvailable = (i: number) =>
+    (year > bounds.first.getUTCFullYear() || i >= bounds.first.getUTCMonth()) &&
+    (year < bounds.last.getUTCFullYear() || i <= bounds.last.getUTCMonth())
 
   const set = (v: string) => {
     if (value === undefined) setOwn(v)
     if (v !== current) onChange?.({ target: { value: v, name }, currentTarget: { value: v, name } })
   }
+  // Month jumps can replace the focused DOM node. Restore it during the
+  // commit so the next keystroke cannot fall through to the page.
+  const focusKey = iso(focus)
+  useLayoutEffect(() => {
+    if (!open) return
+    const focusButton = () =>
+      panelRef.current?.querySelector<HTMLButtonElement>("[data-focus=true]")?.focus()
+    if (panelRef.current) {
+      focusButton()
+      return
+    }
+    // The floating portal mounts after its container is resolved.
+    const frame = requestAnimationFrame(focusButton)
+    return () => cancelAnimationFrame(frame)
+  }, [open, focusKey])
   const show = () => {
-    if (disabled) return
-    setFocus(selected ?? parse(todayIso()) ?? new Date())
+    if (disabled || bounds.first > bounds.last) return
+    setCursor(clamp(selected ?? todayDate))
     setOpen(true)
-    requestAnimationFrame(() =>
-      panelRef.current?.querySelector<HTMLElement>("[data-focus=true]")?.focus(),
-    )
   }
   const close = useCallback((refocus = true) => {
     setOpen(false)
@@ -142,20 +173,16 @@ export function DatePicker({
     close()
   }
   const go = (d: Date) => {
-    setFocus(d)
-    requestAnimationFrame(() =>
-      panelRef.current?.querySelector<HTMLElement>("[data-focus=true]")?.focus(),
-    )
+    setCursor(clamp(d))
   }
 
   // The visible month, as weeks.
-  const first = new Date(Date.UTC(focus.getUTCFullYear(), focus.getUTCMonth(), 1))
+  const first = addDays(focus, 1 - focus.getUTCDate())
   const lead = (first.getUTCDay() - weekStartsOn + 7) % 7
   const start = addDays(first, -lead)
-  const weeks = Array.from({ length: 6 }, (_, w) =>
+  const weeks = Array.from({ length: open ? 6 : 0 }, (_, w) =>
     Array.from({ length: 7 }, (_, d) => addDays(start, w * 7 + d)),
   )
-  const today = todayIso()
 
   const onGridKey = (e: KeyboardEvent) => {
     const moves: Record<string, () => Date> = {
@@ -175,9 +202,6 @@ export function DatePicker({
     } else if (e.key === "Enter" || e.key === " ") {
       e.preventDefault()
       pick(focus)
-    } else if (e.key === "Escape") {
-      e.preventDefault()
-      close()
     }
   }
 
@@ -187,9 +211,11 @@ export function DatePicker({
         ref={triggerRef}
         id={id}
         type="button"
-        disabled={disabled}
+        disabled={disabled || bounds.first > bounds.last}
+        data-picker=""
         aria-haspopup="dialog"
         aria-expanded={open}
+        aria-controls={open ? gridId + "-dialog" : undefined}
         // A button can't be aria-invalid; the error text is linked through aria-describedby.
         data-invalid={invalid === true || invalid === "true" ? "" : undefined}
         aria-describedby={describedBy}
@@ -198,7 +224,8 @@ export function DatePicker({
         }
         onClick={() => (open ? close() : show())}
         onKeyDown={(e) => {
-          if (e.key === "ArrowDown" || e.key === "Enter" || e.key === " ") {
+          if (e.key === "Escape" && open) close()
+          else if (e.key === "ArrowDown" || e.key === "Enter" || e.key === " ") {
             e.preventDefault()
             show()
           }
@@ -216,14 +243,17 @@ export function DatePicker({
       {clearable && current && !disabled && (
         <button
           type="button"
-          onClick={() => set("")}
+          onClick={() => {
+            set("")
+            close()
+          }}
           aria-label="Clear the date"
           className="absolute top-1/2 right-1.5 -translate-y-1/2 rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
         >
           <X className="size-3.5" />
         </button>
       )}
-      {name && <input type="hidden" name={name} value={current} />}
+      {name && <input type="hidden" name={name} value={current} disabled={disabled} />}
       <Floating
         anchor={triggerRef}
         panelRef={panelRef}
@@ -231,30 +261,58 @@ export function DatePicker({
         onClose={() => close(false)}
         matchWidth={false}
         role="dialog"
+        id={gridId + "-dialog"}
         label="Choose a date"
-        className="w-72 p-3"
+        className="w-76 p-3"
       >
-        <div className="mb-2 flex items-center justify-between">
-          <button
-            type="button"
-            onClick={() => go(addMonths(focus, -1))}
-            aria-label="Previous month"
-            className="rounded p-1.5 hover:bg-accent"
-          >
-            <ChevronLeft className="size-4" />
-          </button>
-          <p className="text-sm font-medium" aria-live="polite">
-            {fmtMonth.format(first)}
-          </p>
-          <button
-            type="button"
-            onClick={() => go(addMonths(focus, 1))}
-            aria-label="Next month"
-            className="rounded p-1.5 hover:bg-accent"
-          >
-            <ChevronRight className="size-4" />
-          </button>
-        </div>
+        {open && (
+          <div className="mb-3 flex items-center justify-between gap-1">
+            <button
+              type="button"
+              onClick={() => go(addMonths(focus, -1))}
+              disabled={first <= bounds.first}
+              aria-label="Previous month"
+              className="rounded-md p-2 hover:bg-accent disabled:opacity-30"
+            >
+              <ChevronLeft className="size-4" />
+            </button>
+            <Select
+              value={month}
+              aria-label="Month"
+              searchable={false}
+              className="h-8 flex-1 gap-1 px-2 font-medium"
+              onChange={(e) => go(addMonths(focus, Number(e.target.value) - month))}
+            >
+              {monthNames.map((name, i) => (
+                <option key={name} value={i} disabled={!monthAvailable(i)}>
+                  {name}
+                </option>
+              ))}
+            </Select>
+            <Select
+              value={year}
+              aria-label="Year"
+              className="h-8 flex-1 gap-1 px-2 font-medium tabular-nums"
+              onChange={(e) => go(addMonths(focus, (Number(e.target.value) - year) * 12))}
+            >
+              {Array.from({ length: endYear - startYear + 1 }, (_, i) => (
+                <option key={startYear + i}>{startYear + i}</option>
+              ))}
+            </Select>
+            <button
+              type="button"
+              onClick={() => go(addMonths(focus, 1))}
+              disabled={addMonths(first, 1) > bounds.last}
+              aria-label="Next month"
+              className="rounded-md p-2 hover:bg-accent disabled:opacity-30"
+            >
+              <ChevronRight className="size-4" />
+            </button>
+            <span aria-live="polite" className="sr-only">
+              {fmtMonth.format(first)}
+            </span>
+          </div>
+        )}
         <table
           id={gridId}
           role="grid"
@@ -278,7 +336,7 @@ export function DatePicker({
                   const key = iso(d)
                   const inMonth = d.getUTCMonth() === first.getUTCMonth()
                   const isSel = key === current
-                  const isFocus = key === iso(focus)
+                  const isFocus = key === focusKey
                   const ok = allowed(d)
                   return (
                     <td key={key} role="gridcell" aria-selected={isSel} className="p-0.5">
@@ -291,7 +349,7 @@ export function DatePicker({
                         aria-label={fmtLong.format(d)}
                         onClick={() => pick(d)}
                         className={cn(
-                          "grid size-8 w-full place-items-center rounded-md tabular-nums outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-30",
+                          "grid h-8 w-full pointer-coarse:h-9 place-items-center rounded-md tabular-nums outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-30",
                           !inMonth && "text-muted-foreground/60",
                           key === today && !isSel && "font-semibold underline underline-offset-4",
                           isSel && "bg-primary text-primary-foreground hover:bg-primary",
@@ -309,8 +367,8 @@ export function DatePicker({
         <div className="mt-2 flex justify-between border-t pt-2 text-sm">
           <button
             type="button"
-            disabled={!allowed(parse(today) as Date)}
-            onClick={() => pick(parse(today) as Date)}
+            disabled={!allowed(todayDate)}
+            onClick={() => pick(todayDate)}
             className="rounded px-2 py-1 font-medium hover:bg-accent disabled:opacity-40"
           >
             Today

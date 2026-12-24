@@ -1,7 +1,7 @@
 import "server-only"
 
 import { audit } from "@templates/audit"
-import { db } from "@templates/db"
+import { db, type TableParams, tableWindow } from "@templates/db"
 import {
   customer,
   invoice,
@@ -637,16 +637,28 @@ export async function removeCost(ctx: JobsContext, costId: string) {
 
 export async function listJobs(
   orgId: string,
-  opts: { status?: JobStatus | JobStatus[]; customerId?: string; limit?: number } = {},
+  opts: {
+    table?: TableParams
+    status?: JobStatus | JobStatus[]
+    customerId?: string
+    limit?: number
+  } = {},
 ) {
+  const pagination = tableWindow(
+    opts.table,
+    { number: job.number, customer: customer.name, status: job.status },
+    [job.number, job.title, customer.name, user.name],
+    opts.limit,
+  )
   const statuses = opts.status ? (Array.isArray(opts.status) ? opts.status : [opts.status]) : null
   const rows = await db
-    .select({ j: job, customerName: customer.name, assigneeName: user.name })
+    .select({ ...pagination.count, j: job, customerName: customer.name, assigneeName: user.name })
     .from(job)
     .innerJoin(customer, eq(customer.id, job.customerId))
     .leftJoin(user, eq(user.id, job.assignedTo))
     .where(
       and(
+        pagination.search,
         eq(job.orgId, orgId),
         statuses ? inArray(job.status, statuses) : undefined,
         opts.customerId && isUuid(opts.customerId)
@@ -654,9 +666,11 @@ export async function listJobs(
           : undefined,
       ),
     )
-    .orderBy(desc(job.createdAt))
-    .limit(Math.min(Math.max(opts.limit ?? 100, 1), 500))
+    .orderBy(...pagination.order(desc(job.createdAt), desc(job.id)))
+    .limit(pagination.limit)
+    .offset(pagination.offset)
   return rows.map((r) => ({
+    ...(opts.table ? { matching: r.matching } : {}),
     ...r.j,
     customerName: r.customerName,
     assigneeName: r.assigneeName,

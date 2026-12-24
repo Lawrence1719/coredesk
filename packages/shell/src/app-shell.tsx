@@ -1,7 +1,8 @@
 "use client"
 
-import { organization, signOut } from "@templates/auth/client"
+import { organization } from "@templates/auth/client"
 import { Button } from "@templates/ui/button"
+import { confirm } from "@templates/ui/confirm"
 import {
   Dropdown,
   DropdownContent,
@@ -11,18 +12,29 @@ import {
   DropdownTrigger,
 } from "@templates/ui/dropdown"
 import { Sheet, SheetContent, SheetTrigger } from "@templates/ui/sheet"
-import { Check, ChevronsUpDown, LogOut, Menu, Plus, Search, Settings, User } from "lucide-react"
+import {
+  Check,
+  ChevronsUpDown,
+  LogOut,
+  Menu,
+  PanelLeft,
+  Plus,
+  Search,
+  Settings,
+  User,
+} from "lucide-react"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
-import { useState } from "react"
-
+import { usePathname, useRouter } from "next/navigation"
+import { useEffect, useState } from "react"
 import { CommandPalette, useOpenPalette } from "./command-palette"
-import { NavLinks } from "./nav"
+import { currentPage, NavLinks } from "./nav"
+import { useSignOut } from "./sign-out"
 import { ThemeToggle } from "./theme"
-import type { NavGroup, ShellOrg, ShellUser } from "./types"
+import type { NavGroup, RecordSearch, ShellOrg, ShellUser } from "./types"
 
 type Props = {
   nav: NavGroup[]
+  recordSearch?: RecordSearch
   /** From `allowedHrefs()` on the server. Items not listed are hidden. */
   allowed: string[]
   user: ShellUser
@@ -39,6 +51,7 @@ type Props = {
  */
 export function AppShell({
   nav: allNav,
+  recordSearch,
   allowed,
   user,
   orgs,
@@ -46,17 +59,25 @@ export function AppShell({
   topbarActions,
   children,
 }: Props) {
+  const [folded, setFolded] = useState(false)
   const nav = allNav
     .map((g) => ({ ...g, items: g.items.filter((i) => allowed.includes(i.href)) }))
     .filter((g) => g.items.length > 0)
   return (
-    <CommandPalette groups={nav}>
+    <CommandPalette groups={nav} recordSearch={recordSearch}>
       <div className="flex min-h-dvh">
-        <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r bg-sidebar lg:flex">
-          <SidebarBody nav={nav} orgs={orgs} activeOrgId={activeOrgId} />
-        </aside>
+        <WorkspaceNav
+          key={JSON.stringify([activeOrgId, user.email, allowed])}
+          nav={nav}
+          orgs={orgs}
+          activeOrgId={activeOrgId}
+          user={user}
+          folded={folded}
+        />
         <div className="flex min-w-0 flex-1 flex-col">
           <Topbar
+            folded={folded}
+            toggle={() => setFolded((v) => !v)}
             nav={nav}
             user={user}
             orgs={orgs}
@@ -112,6 +133,14 @@ function OrgSwitcher({ orgs, activeOrgId }: { orgs: ShellOrg[]; activeOrgId: str
             key={o.id}
             onSelect={async () => {
               if (o.id === activeOrgId) return
+              if (
+                !(await confirm({
+                  title: `Switch to ${o.name}?`,
+                  description: "Your active organization will change across open tabs.",
+                  confirmLabel: "Switch organization",
+                }))
+              )
+                return
               await organization.setActive({ organizationId: o.id })
               router.refresh()
             }}
@@ -130,17 +159,34 @@ function OrgSwitcher({ orgs, activeOrgId }: { orgs: ShellOrg[]; activeOrgId: str
 }
 
 function Topbar({
+  folded,
+  toggle,
   nav,
   user,
   orgs,
   activeOrgId,
   actions,
-}: Omit<Props, "children" | "allowed" | "topbarActions"> & { actions?: React.ReactNode }) {
+}: Omit<Props, "children" | "allowed" | "topbarActions"> & {
+  actions?: React.ReactNode
+  folded: boolean
+  toggle: () => void
+}) {
   const openPalette = useOpenPalette()
   const [menuOpen, setMenuOpen] = useState(false)
 
   return (
-    <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background/80 px-4 backdrop-blur sm:px-6">
+    <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background/80 px-2 backdrop-blur min-[375px]:px-4 sm:px-6">
+      <Button
+        variant="quiet"
+        size="icon"
+        className="hidden lg:inline-flex"
+        aria-expanded={!folded}
+        aria-controls="workspace-pages"
+        aria-label={folded ? "Show sidebar" : "Hide sidebar"}
+        onClick={toggle}
+      >
+        <PanelLeft />
+      </Button>
       <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
         <SheetTrigger asChild>
           <Button variant="quiet" size="icon" className="lg:hidden" aria-label="Open menu">
@@ -160,14 +206,15 @@ function Topbar({
       <button
         type="button"
         onClick={openPalette}
-        className="flex h-9 w-full max-w-xs items-center gap-2 rounded-md border px-3 text-sm text-muted-foreground hover:bg-accent"
+        aria-label="Search Desk"
+        className="flex h-9 w-full min-w-0 max-w-xs items-center justify-center gap-2 rounded-md border px-3 text-sm text-muted-foreground hover:bg-accent"
       >
-        <Search className="size-4" />
-        <span className="flex-1 text-left">Search…</span>
+        <Search className="size-4 shrink-0" />
+        <span className="hidden flex-1 text-left min-[375px]:block">Search…</span>
         <kbd className="hidden rounded border px-1.5 font-mono text-xs sm:inline">⌘K</kbd>
       </button>
 
-      <div className="ml-auto flex items-center gap-1">
+      <div className="ml-auto flex shrink-0 items-center gap-1">
         {actions}
         <ThemeToggle />
         <UserMenu user={user} />
@@ -177,7 +224,7 @@ function Topbar({
 }
 
 function UserMenu({ user }: { user: ShellUser }) {
-  const router = useRouter()
+  const signOut = useSignOut()
   const initials = user.name
     .split(" ")
     .map((p) => p[0])
@@ -212,16 +259,81 @@ function UserMenu({ user }: { user: ShellUser }) {
           </Link>
         </DropdownItem>
         <DropdownSeparator />
-        <DropdownItem
-          onSelect={async () => {
-            await signOut()
-            router.replace("/sign-in")
-            router.refresh()
-          }}
-        >
+        <DropdownItem onSelect={signOut}>
           <LogOut /> Sign out
         </DropdownItem>
       </DropdownContent>
     </Dropdown>
+  )
+}
+
+function WorkspaceNav({
+  nav,
+  orgs,
+  activeOrgId,
+  user,
+  folded,
+}: Pick<Props, "nav" | "orgs" | "activeOrgId" | "user"> & { folded: boolean }) {
+  const current = currentPage(nav, usePathname())
+  const group = nav.find((g) => current && g.items.includes(current)) ?? nav[0]
+  const [recent, setRecent] = useState<Record<string, string>>({})
+  const section = group?.label
+  const href = current?.href
+  useEffect(() => {
+    if (section && href)
+      setRecent((prev) => (prev[section] === href ? prev : { ...prev, [section]: href }))
+  }, [section, href])
+  if (!group) return null
+  const links = group.rail ? [{ items: group.items }] : nav
+  return (
+    <aside className="sticky top-0 hidden h-dvh shrink-0 border-r lg:flex">
+      {group.rail && (
+        <nav
+          aria-label="Main workspaces"
+          className="flex w-[84px] flex-col gap-1 overflow-y-auto bg-[#152441] px-2 py-3 text-[#dae5fa] [scrollbar-width:thin]"
+        >
+          {nav.map((g) => {
+            const target = g.items.find((i) => i.href === recent[g.label ?? ""]) ?? g.items[0]
+            if (!target) return null
+            const Icon = g.icon ?? target.icon
+            return (
+              <div
+                key={g.label ?? target.href}
+                className={g.rail === "Inbox" ? "mb-1 border-b border-white/20 pb-2" : undefined}
+              >
+                <Link
+                  title={g.label}
+                  href={target.href}
+                  aria-current={g === group ? "true" : undefined}
+                  className="flex min-h-14 flex-col items-center justify-center gap-1 rounded-lg text-[11px] font-medium leading-tight transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white aria-current:bg-[#3466dc] aria-current:text-white"
+                >
+                  <Icon aria-hidden className="size-5" />
+                  {g.rail ?? g.label}
+                </Link>
+              </div>
+            )
+          })}
+        </nav>
+      )}
+      <div
+        id="workspace-pages"
+        hidden={folded}
+        className={folded ? "hidden" : "flex w-56 flex-col bg-[#f6f8fc] dark:bg-sidebar"}
+      >
+        <div className="border-b p-3">
+          <OrgSwitcher orgs={orgs} activeOrgId={activeOrgId} />
+        </div>
+        {group.rail && (
+          <h2 className="px-5 pt-6 text-lg font-semibold tracking-tight">{group.label}</h2>
+        )}
+        <div className="flex-1 overflow-y-auto">
+          <NavLinks groups={links} />
+        </div>
+        <div className="border-t px-5 py-4 text-sm">
+          <p className="truncate font-medium">{user.name}</p>
+          <p className="truncate text-xs text-muted-foreground">{user.email}</p>
+        </div>
+      </div>
+    </aside>
   )
 }

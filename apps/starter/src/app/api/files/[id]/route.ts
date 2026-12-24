@@ -2,19 +2,21 @@ import { deleteFile, downloadResponse, FileError } from "@templates/files"
 
 import { filesContext } from "@/lib/files-context"
 
+type FileRouteContext = { params: Promise<{ id: string }> }
+
 const fail = (e: unknown) => {
   if (e instanceof FileError) return Response.json({ error: e.message }, { status: e.status })
   throw e
 }
 
-export async function GET(request: Request, { params }: RouteContext<"/api/files/[id]">) {
+export async function GET(request: Request, { params }: FileRouteContext) {
   const { ctx, error } = await filesContext({ file: ["read"] })
   if (error) return error
   const inline = new URL(request.url).searchParams.get("inline") === "1"
   return downloadResponse(ctx, (await params).id, { inline }).catch(fail)
 }
 
-export async function DELETE(_request: Request, { params }: RouteContext<"/api/files/[id]">) {
+export async function DELETE(_request: Request, { params }: FileRouteContext) {
   // Members may delete their own files, so only `read` is required here;
   // deleteFile() enforces own-file vs any-file.
   const { ctx, error } = await filesContext({ file: ["read"] })

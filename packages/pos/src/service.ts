@@ -1,8 +1,12 @@
 import "server-only"
 
+import { ReviewPending, retailReview } from "@templates/approvals"
 import { audit } from "@templates/audit"
-import { db } from "@templates/db"
+import { catalogItemsById, listCatalogItems } from "@templates/catalog"
+import { integrationEnabled } from "@templates/core/modules"
+import { db, tableOrder } from "@templates/db"
 import {
+  catalogItem,
   customer,
   location,
   membership,
@@ -23,14 +27,9 @@ import {
   stockLevel,
   user,
 } from "@templates/db/schema"
+import { type ScopedOrg, scopedAccess, siteFilter } from "@templates/db/scope"
 import { emit } from "@templates/events"
-import {
-  InventoryError,
-  issueMany,
-  restockMany,
-  sendLowStockAlerts,
-  syncReorderTasks,
-} from "@templates/inventory"
+import { getFeatures } from "@templates/features"
 import { recordMoney } from "@templates/ledger"
 import { membersWithRole, notify } from "@templates/notifications"
 import {
@@ -93,7 +92,32 @@ export class PosError extends Error {
 export const PAGE_SIZE = 25
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0]
-type Org = Pick<PosContext, "orgId">
+type Org = ScopedOrg
+async function requireTill(ctx: PosContext, id: string, opener?: string | null) {
+  const scope = await scopedAccess(ctx, "pos.sell", id)
+  if (!scope.allowed || (scope.scoped && opener !== undefined && opener !== ctx.user.id))
+    throw new PosError("This register or shift is outside your assignment.", 403)
+}
+
+type StockRequest = {
+  locationId: string
+  reference: string
+  note?: string
+  items: { productId: string; quantityMilli: number }[]
+}
+
+type StockConnector = {
+  issue(ctx: PosContext, input: StockRequest, tx: Tx): Promise<() => Promise<void>>
+  stockErrors(error: unknown): Record<string, string> | undefined
+  restock(ctx: PosContext, input: StockRequest, tx: Tx): Promise<unknown>
+  afterReturn(ctx: Org, productIds: string[]): Promise<void>
+}
+
+let stock: StockConnector | undefined
+/** The host opts into stock handling once, never from checkout input. */
+export function connectStock(connector: StockConnector) {
+  stock = connector
+}
 
 const isUuid = (s: string) => z.uuid().safeParse(s).success
 const notFound = () => new PosError("Not found", 404)
@@ -118,7 +142,13 @@ const sumCents = (col: AnyColumn) => sql<number>`coalesce(sum(${col}), 0)::bigin
 // ---------- Settings ----------
 
 export async function getPosSettings(ctx: Org) {
-  await db.insert(posSettings).values({ orgId: ctx.orgId }).onConflictDoNothing()
+  const [existing] = await db.select().from(posSettings).where(eq(posSettings.orgId, ctx.orgId))
+  if (existing) return existing
+  const { business } = await getFeatures(ctx.orgId)
+  await db
+    .insert(posSettings)
+    .values({ orgId: ctx.orgId, currency: business.currency, timeZone: business.timeZone })
+    .onConflictDoNothing()
   const [s] = await db.select().from(posSettings).where(eq(posSettings.orgId, ctx.orgId))
   if (!s) throw new Error("pos settings missing")
   return s
@@ -126,6 +156,11 @@ export async function getPosSettings(ctx: Org) {
 
 export async function updatePosSettings(ctx: PosContext, input: SettingsInput) {
   const v = parse(settingsInputSchema, input)
+  if (
+    v.requireClockIn &&
+    !integrationEnabled((await getFeatures(ctx.orgId)).modules, "pos.clockIn")
+  )
+    throw invalid({ requireClockIn: "Enable Staff before requiring clock-in." })
   await getPosSettings(ctx)
   const [row] = await db
     .update(posSettings)
@@ -159,7 +194,13 @@ async function ownRegister(ctx: Org, id: string, t: Tx | typeof db = db) {
   const [r] = await t
     .select()
     .from(posRegister)
-    .where(and(eq(posRegister.id, id), eq(posRegister.orgId, ctx.orgId)))
+    .where(
+      and(
+        eq(posRegister.id, id),
+        eq(posRegister.orgId, ctx.orgId),
+        siteFilter(ctx, "pos.read", posRegister.id),
+      ),
+    )
   if (!r) throw notFound()
   return r
 }
@@ -175,7 +216,11 @@ async function checkLocation(ctx: Org, locationId: string) {
 
 export async function saveRegister(ctx: PosContext, id: string | null, input: RegisterInput) {
   const v = parse(registerInputSchema, input)
-  await checkLocation(ctx, v.locationId)
+  if (v.locationId) {
+    if (!stock || !integrationEnabled((await getFeatures(ctx.orgId)).modules, "pos.stock"))
+      throw invalid({ locationId: "Inventory is unavailable" })
+    await checkLocation(ctx, v.locationId)
+  }
   try {
     if (id) {
       const before = await ownRegister(ctx, id)
@@ -215,7 +260,7 @@ export async function setRegisterStatus(
   if (r.status === status) return
   if (status === "archived" && (await openShiftFor(ctx, id)))
     throw conflict("Close the open shift before archiving this register.")
-  if (status === "active") await checkLocation(ctx, r.locationId)
+  if (status === "active" && r.locationId) await checkLocation(ctx, r.locationId)
   await db
     .update(posRegister)
     .set({ status })
@@ -230,35 +275,56 @@ export async function setRegisterStatus(
 
 const opener = alias(user, "opener")
 
+async function locationLabel(ctx: Org, id: string | null) {
+  if (!id || !stock || !integrationEnabled((await getFeatures(ctx.orgId)).modules, "pos.stock"))
+    return null
+  const [loc] = await db
+    .select({ id: location.id, name: location.name })
+    .from(location)
+    .where(and(eq(location.orgId, ctx.orgId), eq(location.id, id)))
+  return loc ?? null
+}
+
 /** Every register with its location and open shift, if any. */
 export async function listRegisters(ctx: Org, opts: { includeArchived?: boolean } = {}) {
-  const where = [eq(posRegister.orgId, ctx.orgId)]
+  const where = [eq(posRegister.orgId, ctx.orgId), siteFilter(ctx, "pos.read", posRegister.id)]
   if (!opts.includeArchived) where.push(eq(posRegister.status, "active"))
-  return db
+  const registers = await db
     .select({
       id: posRegister.id,
       name: posRegister.name,
       status: posRegister.status,
       locationId: posRegister.locationId,
-      locationName: location.name,
       shiftId: posShift.id,
       shiftOpenedAt: posShift.openedAt,
       shiftOpenedBy: opener.name,
+      canOperate: sql<boolean>`${siteFilter(ctx, "pos.sell", posRegister.id)} and ${ctx.user ? sql`(not retail_scoped(${ctx.orgId},${ctx.user.id}) or ${posShift.id} is null or ${posShift.openedBy}=${ctx.user.id})` : sql`true`}`,
     })
     .from(posRegister)
-    .innerJoin(location, eq(location.id, posRegister.locationId))
     .leftJoin(posShift, and(eq(posShift.registerId, posRegister.id), eq(posShift.status, "open")))
     .leftJoin(opener, eq(opener.id, posShift.openedBy))
     .where(and(...where))
     .orderBy(asc(posRegister.status), asc(posRegister.name))
+  const ids = registers.flatMap((r) => (r.locationId ? [r.locationId] : []))
+  const locations =
+    ids.length && stock && integrationEnabled((await getFeatures(ctx.orgId)).modules, "pos.stock")
+      ? await db
+          .select({ id: location.id, name: location.name })
+          .from(location)
+          .where(and(eq(location.orgId, ctx.orgId), inArray(location.id, ids)))
+      : []
+  const names = new Map(locations.map((l) => [l.id, l.name]))
+  return registers.map((r) => ({
+    ...r,
+    locationName: r.locationId
+      ? (names.get(r.locationId) ?? "Stock location unavailable")
+      : "No stock tracking",
+  }))
 }
 
 export async function getRegister(ctx: Org, id: string) {
   const r = await ownRegister(ctx, id)
-  const [loc] = await db
-    .select({ id: location.id, name: location.name })
-    .from(location)
-    .where(eq(location.id, r.locationId))
+  const loc = await locationLabel(ctx, r.locationId)
   const shift = await openShiftFor(ctx, id)
   const openedByName = shift?.openedBy
     ? ((await db.select({ name: user.name }).from(user).where(eq(user.id, shift.openedBy)))[0]
@@ -288,7 +354,13 @@ async function ownShift(ctx: Org, id: string) {
   const [s] = await db
     .select()
     .from(posShift)
-    .where(and(eq(posShift.id, id), eq(posShift.orgId, ctx.orgId)))
+    .where(
+      and(
+        eq(posShift.id, id),
+        eq(posShift.orgId, ctx.orgId),
+        siteFilter(ctx, "pos.read", posShift.registerId),
+      ),
+    )
   if (!s) throw notFound()
   return s
 }
@@ -341,6 +413,7 @@ async function drawerBreakdown(
 export async function openShift(ctx: PosContext, registerId: string, input: OpenShiftInput) {
   const r = await ownRegister(ctx, registerId)
   if (r.status !== "active") throw conflict("This register is archived.")
+  await requireTill(ctx, registerId)
   const v = parse(openShiftSchema, input)
   try {
     const [s] = await db
@@ -371,7 +444,8 @@ export async function recordCashMovement(
   shiftId: string,
   input: CashMovementInput,
 ) {
-  await ownShift(ctx, shiftId)
+  const shift = await ownShift(ctx, shiftId)
+  await requireTill(ctx, shift.registerId, shift.openedBy)
   const v = parse(cashMovementSchema, input)
   const settings = await getPosSettings(ctx)
   return db.transaction(async (tx) => {
@@ -408,7 +482,8 @@ export async function recordCashMovement(
 
 /** Counts the drawer and closes the shift. Owners and admins hear about any difference. */
 export async function closeShift(ctx: PosContext, shiftId: string, input: CloseShiftInput) {
-  await ownShift(ctx, shiftId)
+  const shift = await ownShift(ctx, shiftId)
+  await requireTill(ctx, shift.registerId, shift.openedBy)
   const v = parse(closeShiftSchema, input)
   const settings = await getPosSettings(ctx)
   const closed = await db.transaction(async (tx) => {
@@ -470,10 +545,19 @@ export async function closeShift(ctx: PosContext, shiftId: string, input: CloseS
 
 const closer = alias(user, "closer")
 
-export async function listShifts(ctx: Org, f: { register?: string; page?: number } = {}) {
+export async function listShifts(
+  ctx: Org,
+  f: { register?: string; page?: number; sort?: string; q?: string; status?: string } = {},
+) {
   const page = Math.max(1, Math.min(10_000, Math.trunc(Number(f.page) || 1)))
-  const where = [eq(posShift.orgId, ctx.orgId)]
+  const where = [eq(posShift.orgId, ctx.orgId), siteFilter(ctx, "pos.read", posShift.registerId)]
   if (f.register && isUuid(f.register)) where.push(eq(posShift.registerId, f.register))
+  if (f.status === "open" || f.status === "closed") where.push(eq(posShift.status, f.status))
+  if (f.q?.trim()) {
+    const term = likeTerm(f.q.trim().slice(0, 100))
+    const match = or(ilike(posRegister.name, term), ilike(opener.name, term))
+    if (match) where.push(match)
+  }
   const [rows, [total]] = await Promise.all([
     db
       .select({
@@ -501,12 +585,26 @@ export async function listShifts(ctx: Org, f: { register?: string; page?: number
       .leftJoin(opener, eq(opener.id, posShift.openedBy))
       .leftJoin(closer, eq(closer.id, posShift.closedBy))
       .where(and(...where))
-      .orderBy(desc(posShift.openedAt))
+      .orderBy(
+        ...tableOrder(
+          f.sort,
+          {
+            opened: posShift.openedAt,
+            register: posRegister.name,
+            cashier: opener.name,
+            drawer: posShift.varianceCents,
+          },
+          desc(posShift.openedAt),
+          desc(posShift.id),
+        ),
+      )
       .limit(PAGE_SIZE)
       .offset((page - 1) * PAGE_SIZE),
     db
       .select({ n: count() })
       .from(posShift)
+      .innerJoin(posRegister, eq(posRegister.id, posShift.registerId))
+      .leftJoin(opener, eq(opener.id, posShift.openedBy))
       .where(and(...where)),
   ])
   return { rows, total: total?.n ?? 0, page, pageSize: PAGE_SIZE }
@@ -516,12 +614,11 @@ export async function listShifts(ctx: Org, f: { register?: string; page?: number
 export async function shiftReport(ctx: Org, shiftId: string) {
   const s = await ownShift(ctx, shiftId)
   const [reg, people, totals, byTender, refunds, movements, drawer, settings] = await Promise.all([
-    db
-      .select({ id: posRegister.id, name: posRegister.name, locationName: location.name })
-      .from(posRegister)
-      .innerJoin(location, eq(location.id, posRegister.locationId))
-      .where(eq(posRegister.id, s.registerId))
-      .then((r) => r[0] ?? null),
+    ownRegister(ctx, s.registerId).then(async (r) => ({
+      id: r.id,
+      name: r.name,
+      locationName: (await locationLabel(ctx, r.locationId))?.name ?? "No stock tracking",
+    })),
     db
       .select({ id: user.id, name: user.name })
       .from(user)
@@ -622,11 +719,13 @@ export type CheckoutOptions = {
  */
 export async function checkout(ctx: PosContext, input: CheckoutInput, opts: CheckoutOptions = {}) {
   const v = parse(checkoutSchema, input)
-  const [settings, register] = await Promise.all([
+  const [settings, register, { modules }] = await Promise.all([
     getPosSettings(ctx),
     ownRegister(ctx, v.registerId),
+    getFeatures(ctx.orgId),
   ])
 
+  await requireTill(ctx, v.registerId)
   // A retry of a sale that already went through: hand back the original.
   const replay = await saleByKey(ctx, v.clientKey)
   if (replay) {
@@ -641,11 +740,17 @@ export async function checkout(ctx: PosContext, input: CheckoutInput, opts: Chec
   if (register.status !== "active") throw conflict("This register is archived.")
 
   // Staff & HR: when the till requires it, the cashier must be on the clock.
+  if (settings.requireClockIn && !integrationEnabled(modules, "pos.clockIn"))
+    throw conflict(
+      "Clock-in is required but Staff is disabled. Ask an administrator to review POS settings.",
+    )
   if (settings.requireClockIn && !(await isClockedIn(ctx)))
     throw conflict("Clock in under Staff before using the till.")
 
   const errors: Record<string, string> = {}
   let memberDiscountBp = 0
+  if (v.customerId && !integrationEnabled(modules, "pos.customers"))
+    throw conflict("Customers are disabled for this business.")
   if (v.customerId) {
     const [c] = await db
       .select({ id: customer.id })
@@ -653,9 +758,18 @@ export async function checkout(ctx: PosContext, input: CheckoutInput, opts: Chec
       .where(and(eq(customer.id, v.customerId), eq(customer.orgId, ctx.orgId)))
     if (!c) errors.customerId = "Choose a customer from the list"
     // Memberships: club members get their plan's discount automatically.
-    else memberDiscountBp = await memberDiscount(ctx, v.customerId, today(settings.timeZone))
+    else if (integrationEnabled(modules, "pos.memberDiscounts"))
+      memberDiscountBp = await memberDiscount(ctx, v.customerId, today(settings.timeZone))
   }
   const ids = [...new Set(v.lines.map((l) => l.productId).filter((x): x is string => !!x))]
+  if (ids.length && !integrationEnabled(modules, "pos.stock"))
+    throw conflict("Inventory is disabled. This sale cannot issue stock.")
+  if (ids.length && (!stock || !register.locationId))
+    throw conflict("Tracked items require Inventory and a stock location.")
+  const catalogIds = v.lines.flatMap((l) => (l.catalogItemId ? [l.catalogItemId] : []))
+  const untracked = new Map(
+    (await catalogItemsById(ctx, catalogIds)).map((item) => [item.id, item]),
+  )
   const products = new Map(
     (ids.length
       ? await db
@@ -675,15 +789,22 @@ export async function checkout(ctx: PosContext, input: CheckoutInput, opts: Chec
   const priced = v.lines.map((l, i) => {
     if (l.discount > settings.maxDiscountBp && !opts.canOverrideDiscount)
       errors[`lines.${i}.discount`] = `Up to ${settings.maxDiscountBp / 100}% without a manager`
-    if (l.productId) {
-      const p = products.get(l.productId)
-      if (!p) errors[`lines.${i}.productId`] = "Choose a product from the list"
-      else if (p.status !== "active") errors[`lines.${i}.productId`] = `${p.name} is archived`
+    if (l.productId || l.catalogItemId) {
+      const p = l.productId ? products.get(l.productId) : untracked.get(l.catalogItemId ?? "")
+      const field = l.productId ? "productId" : "catalogItemId"
+      if (!p) errors[`lines.${i}.${field}`] = "Choose a product from the list"
+      else if (p.status === "tracked")
+        errors[`lines.${i}.${field}`] =
+          "Stock tracking has started. Refresh the till and choose the stock product."
+      else if (p.status !== "active") errors[`lines.${i}.${field}`] = `${p.name} is archived`
+      else if (l.expectedPriceCents !== undefined && p.priceCents !== l.expectedPriceCents)
+        throw conflict(`${p.name}: price changed. Refresh the till and review the new price.`)
       else if (p.currency !== settings.currency)
-        errors[`lines.${i}.productId`] =
+        errors[`lines.${i}.${field}`] =
           `${p.name} is priced in ${p.currency}, not ${settings.currency}`
       return {
         productId: l.productId,
+        catalogItemId: l.catalogItemId,
         description: p?.name ?? "",
         quantityMilli: l.quantity,
         unitPriceCents: p?.priceCents ?? 0,
@@ -693,6 +814,7 @@ export async function checkout(ctx: PosContext, input: CheckoutInput, opts: Chec
     }
     return {
       productId: null,
+      catalogItemId: null,
       description: l.description ?? "",
       quantityMilli: l.quantity,
       unitPriceCents: parseMoney(String(l.unitPrice ?? "")) ?? 0,
@@ -702,6 +824,13 @@ export async function checkout(ctx: PosContext, input: CheckoutInput, opts: Chec
   if (Object.keys(errors).length) throw invalid(errors)
 
   const cart = computeCart(priced, settings)
+  if (
+    (v.expectedTotalCents !== undefined && v.expectedTotalCents !== cart.totalCents) ||
+    (v.expectedCurrency !== undefined && v.expectedCurrency !== settings.currency)
+  )
+    throw conflict(
+      "The total changed. Refresh the till and review the amount before taking payment.",
+    )
   const settled = settlePayments(
     cart.totalCents,
     v.payments.map((p) => ({ tender: p.tender, tenderedCents: p.amount, reference: p.reference })),
@@ -714,7 +843,7 @@ export async function checkout(ctx: PosContext, input: CheckoutInput, opts: Chec
           : settled.error,
     })
 
-  let low: Awaited<ReturnType<typeof issueMany>>["low"] = []
+  let afterIssue: (() => Promise<void>) | undefined
   const result = await db.transaction(async (tx) => {
     // The shift lock puts this register's sales in a line and keeps the close from slipping in between.
     const shift = await lockShift(
@@ -723,6 +852,7 @@ export async function checkout(ctx: PosContext, input: CheckoutInput, opts: Chec
       and(eq(posShift.registerId, v.registerId), eq(posShift.status, "open")) as SQL,
     )
     if (!shift) throw conflict("Open a shift on this register first.")
+    await requireTill(ctx, v.registerId, shift.openedBy)
     const again = await saleByKey(ctx, v.clientKey, tx)
     if (again) return { sale: again, replay: true as const }
 
@@ -750,11 +880,12 @@ export async function checkout(ctx: PosContext, input: CheckoutInput, opts: Chec
     const stocked = cart.lines.filter((l) => l.productId)
     if (stocked.length) {
       try {
-        const r = await issueMany(
+        if (!stock || !register.locationId)
+          throw conflict("Tracked items require Inventory and a stock location.")
+        afterIssue = await stock.issue(
           ctx,
           {
             locationId: register.locationId,
-            reason: "sold",
             reference: number,
             items: stocked.map((l) => ({
               productId: l.productId as string,
@@ -763,11 +894,11 @@ export async function checkout(ctx: PosContext, input: CheckoutInput, opts: Chec
           },
           tx,
         )
-        low = r.low
       } catch (e) {
-        if (e instanceof InventoryError && e.fieldErrors) {
+        const errors = stock?.stockErrors(e)
+        if (errors) {
           const mapped: Record<string, string> = {}
-          for (const [k, msg] of Object.entries(e.fieldErrors)) {
+          for (const [k, msg] of Object.entries(errors)) {
             if (!k.startsWith("product:")) {
               mapped[k] = msg
               continue
@@ -783,12 +914,46 @@ export async function checkout(ctx: PosContext, input: CheckoutInput, opts: Chec
       }
     }
 
+    // Recheck the quote under lock before committing. Lock products after the
+    // balances, in the same order as deliveries that also update product cost.
+    for (const [table, quoted] of [
+      [product, products],
+      [catalogItem, untracked],
+    ] as const) {
+      if (!quoted.size) continue
+      const current = await tx
+        .select({
+          id: table.id,
+          status: table.status,
+          name: table.name,
+          priceCents: table.priceCents,
+          currency: table.currency,
+        })
+        .from(table)
+        .where(and(eq(table.orgId, ctx.orgId), inArray(table.id, [...quoted.keys()])))
+        .orderBy(asc(table.id))
+        .for("share")
+      if (
+        current.length !== quoted.size ||
+        current.some((row) => {
+          const original = quoted.get(row.id)
+          return (
+            row.status !== "active" ||
+            row.priceCents !== original?.priceCents ||
+            row.name !== original.name ||
+            row.currency !== original.currency
+          )
+        })
+      )
+        throw conflict("An item changed during checkout. Refresh the till and review the sale.")
+    }
     await tx.insert(posSaleLine).values(
       cart.lines.map((l, position) => ({
         orgId: ctx.orgId,
         saleId: sale.id,
         position,
         productId: l.productId,
+        catalogItemId: l.catalogItemId,
         description: l.description,
         quantityMilli: l.quantityMilli,
         unitPriceCents: l.unitPriceCents,
@@ -837,7 +1002,7 @@ export async function checkout(ctx: PosContext, input: CheckoutInput, opts: Chec
     })
     return { sale, replay: false as const }
   })
-  if (!result.replay) await sendLowStockAlerts(ctx, low)
+  if (!result.replay) await afterIssue?.()
   return {
     ...result,
     changeCents: result.replay ? await changeGiven(result.sale.id) : settled.changeCents,
@@ -898,7 +1063,12 @@ async function saleByKey(ctx: Org, key: string, t: Tx | typeof db = db) {
  * shift. Never more than was sold; cash refunds can't take more than the
  * drawer holds. Restocking puts the items back at that register's location.
  */
-export async function refundSale(ctx: PosContext, saleId: string, input: RefundInput) {
+export async function refundSale(
+  ctx: PosContext,
+  saleId: string,
+  input: RefundInput,
+  reviewId?: string,
+) {
   const pre = await ownSale(ctx, saleId)
   const v = parse(refundInputSchema, input)
   const register = await ownRegister(ctx, v.registerId)
@@ -914,7 +1084,13 @@ export async function refundSale(ctx: PosContext, saleId: string, input: RefundI
     const [sale] = await tx
       .select()
       .from(posSale)
-      .where(and(eq(posSale.id, saleId), eq(posSale.orgId, ctx.orgId)))
+      .where(
+        and(
+          eq(posSale.id, saleId),
+          eq(posSale.orgId, ctx.orgId),
+          siteFilter(ctx, "pos.read", posSale.registerId),
+        ),
+      )
       .for("update")
     if (!sale) throw notFound()
     const lines = await tx
@@ -954,16 +1130,58 @@ export async function refundSale(ctx: PosContext, saleId: string, input: RefundI
         })
     }
 
+    const restocked = v.restock && items.some((i) => i.line.productId)
+    if (
+      restocked &&
+      (!stock ||
+        !register.locationId ||
+        !integrationEnabled((await getFeatures(ctx.orgId, tx)).modules, "pos.stock"))
+    )
+      throw conflict(
+        "Inventory is disabled or there is no stock location. This refund cannot return stock.",
+      )
+    const pending = await retailReview(
+      tx,
+      ctx,
+      {
+        docType: "pos_refund",
+        docId: saleId,
+        link: "/pos/sales/" + saleId,
+        title: `Refund ${sale.number} · ${register.name} · ${v.tender}${restocked ? " + restock" : ""} · ${v.reason}`,
+        amountCents: amount,
+        currency: sale.currency,
+        retailPayload: {
+          shiftId: shift.id,
+          saleRegisterId: sale.registerId,
+          registerId: register.id,
+          locationId: register.locationId,
+          tender: v.tender,
+          reason: v.reason,
+          restocked,
+          refunded: sale.refundedCents,
+          lines: items.map((i) => ({
+            lineId: i.line.id,
+            quantity: i.quantityMilli,
+            refunded: i.line.refundedQtyMilli,
+            amount: i.amountCents,
+            description: i.line.description,
+          })),
+        },
+      },
+      reviewId,
+    )
+    if (pending) return pending
     const [row] = await tx
       .insert(posRefund)
       .values({
+        id: reviewId,
         orgId: ctx.orgId,
         saleId,
         shiftId: shift.id,
         tender: v.tender,
         amountCents: amount,
         reason: v.reason,
-        restocked: v.restock && items.some((i) => i.line.productId),
+        restocked,
         createdBy: ctx.user.id,
       })
       .returning()
@@ -1011,8 +1229,16 @@ export async function refundSale(ctx: PosContext, saleId: string, input: RefundI
     })
 
     const back = items.filter((i) => i.line.productId)
-    if (v.restock && back.length)
-      await restockMany(
+    if (
+      v.restock &&
+      back.length &&
+      !integrationEnabled((await getFeatures(ctx.orgId, tx)).modules, "pos.stock")
+    )
+      throw conflict("Inventory is disabled. This refund cannot return stock.")
+    if (v.restock && back.length) {
+      if (!stock || !register.locationId)
+        throw conflict("Restocking requires Inventory and a stock location.")
+      await stock.restock(
         ctx,
         {
           locationId: register.locationId,
@@ -1025,14 +1251,16 @@ export async function refundSale(ctx: PosContext, saleId: string, input: RefundI
         },
         tx,
       )
+    }
     return row
   })
+  if (refund instanceof ReviewPending) throw refund
   if (refund.restocked) {
     const lines = await db
       .select({ productId: posSaleLine.productId })
       .from(posSaleLine)
       .where(eq(posSaleLine.saleId, saleId))
-    await syncReorderTasks(
+    await stock?.afterReturn(
       ctx,
       lines.map((l) => l.productId).filter((x): x is string => !!x),
     )
@@ -1056,7 +1284,13 @@ async function ownSale(ctx: Org, id: string) {
   const [s] = await db
     .select()
     .from(posSale)
-    .where(and(eq(posSale.id, id), eq(posSale.orgId, ctx.orgId)))
+    .where(
+      and(
+        eq(posSale.id, id),
+        eq(posSale.orgId, ctx.orgId),
+        siteFilter(ctx, "pos.read", posSale.registerId),
+      ),
+    )
   if (!s) throw notFound()
   return s
 }
@@ -1064,15 +1298,17 @@ async function ownSale(ctx: Org, id: string) {
 /** A sale with everything a receipt or refund screen needs. */
 export async function getSale(ctx: Org, id: string) {
   const s = await ownSale(ctx, id)
+  const { modules } = await getFeatures(ctx.orgId)
   const [lines, payments, refunds, refundLines, reg, cashier, cust, settings, org] =
     await Promise.all([
       db
         .select({
           id: posSaleLine.id,
           productId: posSaleLine.productId,
+          catalogItemId: posSaleLine.catalogItemId,
           description: posSaleLine.description,
-          sku: product.sku,
-          unit: product.unit,
+          sku: catalogItem.sku,
+          unit: catalogItem.unit,
           quantityMilli: posSaleLine.quantityMilli,
           unitPriceCents: posSaleLine.unitPriceCents,
           discountBp: posSaleLine.discountBp,
@@ -1084,7 +1320,7 @@ export async function getSale(ctx: Org, id: string) {
           refundedCents: posSaleLine.refundedCents,
         })
         .from(posSaleLine)
-        .leftJoin(product, eq(product.id, posSaleLine.productId))
+        .leftJoin(catalogItem, eq(catalogItem.id, posSaleLine.catalogItemId))
         .where(and(eq(posSaleLine.saleId, s.id), eq(posSaleLine.orgId, ctx.orgId)))
         .orderBy(asc(posSaleLine.position)),
       db
@@ -1127,7 +1363,7 @@ export async function getSale(ctx: Org, id: string) {
             .where(eq(user.id, s.cashierId))
             .then((r) => r[0]?.name ?? null)
         : null,
-      s.customerId
+      s.customerId && integrationEnabled(modules, "pos.customers")
         ? db
             .select({ id: customer.id, name: customer.name })
             .from(customer)
@@ -1141,10 +1377,22 @@ export async function getSale(ctx: Org, id: string) {
         .where(eq(organization.id, ctx.orgId))
         .then((r) => r[0]?.name ?? ""),
     ])
+  const productIds = lines.flatMap((line) => (line.productId ? [line.productId] : []))
+  const stockItems =
+    productIds.length && stock && integrationEnabled(modules, "pos.stock")
+      ? await db
+          .select({ id: product.id, sku: product.sku, unit: product.unit })
+          .from(product)
+          .where(and(eq(product.orgId, ctx.orgId), inArray(product.id, productIds)))
+      : []
+  const details = new Map(stockItems.map((item) => [item.id, item]))
   return {
     sale: s,
     orgName: org,
-    lines,
+    lines: lines.map((line) => {
+      const item = line.productId ? details.get(line.productId) : null
+      return item ? { ...line, sku: item.sku, unit: item.unit } : line
+    }),
     payments,
     refunds: refunds.map((r) => ({ ...r, lines: refundLines.filter((l) => l.refundId === r.id) })),
     register: reg,
@@ -1164,17 +1412,31 @@ function dayRange(day: string, timeZone: string) {
 }
 
 export async function listSales(ctx: Org, f: SaleFilter = {}) {
+  const useCustomers = integrationEnabled((await getFeatures(ctx.orgId)).modules, "pos.customers")
   const filter = saleFilterSchema.parse(f)
-  const settings = await getPosSettings(ctx)
-  const where: SQL[] = [eq(posSale.orgId, ctx.orgId)]
+  const where: SQL[] = [
+    eq(posSale.orgId, ctx.orgId),
+    siteFilter(ctx, "pos.read", posSale.registerId),
+  ]
   if (filter.register) where.push(eq(posSale.registerId, filter.register))
   if (filter.day) {
-    const r = dayRange(filter.day, settings.timeZone)
+    const r = dayRange(filter.day, (await reportingSettings(ctx)).timeZone)
     where.push(sql`${posSale.createdAt} >= ${r.start}`, sql`${posSale.createdAt} < ${r.end}`)
   }
   if (filter.q) {
     const t = likeTerm(filter.q)
-    const s = or(ilike(posSale.number, t), ilike(customer.name, t))
+    const s = or(
+      ilike(posSale.number, t),
+      useCustomers
+        ? inArray(
+            posSale.customerId,
+            db
+              .select({ id: customer.id })
+              .from(customer)
+              .where(and(eq(customer.orgId, ctx.orgId), ilike(customer.name, t))),
+          )
+        : undefined,
+    )
     if (s) where.push(s)
   }
   const cond = and(...where)
@@ -1189,7 +1451,7 @@ export async function listSales(ctx: Org, f: SaleFilter = {}) {
         currency: posSale.currency,
         registerName: posRegister.name,
         cashierName: user.name,
-        customerName: customer.name,
+        customerId: posSale.customerId,
         items:
           sql<number>`(select coalesce(sum(${posSaleLine.quantityMilli}), 0) from ${posSaleLine} where ${posSaleLine.saleId} = ${posSale.id})`.mapWith(
             Number,
@@ -1199,26 +1461,62 @@ export async function listSales(ctx: Org, f: SaleFilter = {}) {
       .from(posSale)
       .innerJoin(posRegister, eq(posRegister.id, posSale.registerId))
       .leftJoin(user, eq(user.id, posSale.cashierId))
-      .leftJoin(customer, eq(customer.id, posSale.customerId))
       .where(cond)
-      .orderBy(desc(posSale.createdAt))
+      .orderBy(
+        ...tableOrder(
+          filter.sort,
+          {
+            number: posSale.number,
+            when: posSale.createdAt,
+            register: posRegister.name,
+            total: posSale.totalCents,
+          },
+          desc(posSale.createdAt),
+          desc(posSale.id),
+        ),
+      )
       .limit(PAGE_SIZE)
       .offset((filter.page - 1) * PAGE_SIZE),
-    db
-      .select({ n: count() })
-      .from(posSale)
-      .leftJoin(customer, eq(customer.id, posSale.customerId))
-      .where(cond),
+    db.select({ n: count() }).from(posSale).where(cond),
   ])
-  return { rows, total: total?.n ?? 0, page: filter.page, pageSize: PAGE_SIZE, filter }
+  const customerIds = rows.flatMap((r) => (r.customerId ? [r.customerId] : []))
+  const names =
+    useCustomers && customerIds.length
+      ? await db
+          .select({ id: customer.id, name: customer.name })
+          .from(customer)
+          .where(and(eq(customer.orgId, ctx.orgId), inArray(customer.id, customerIds)))
+      : []
+  const byId = new Map(names.map((c) => [c.id, c.name]))
+  return {
+    customersEnabled: useCustomers,
+    rows: rows.map(({ customerId, ...row }) => ({
+      ...row,
+      customerName: customerId ? (byId.get(customerId) ?? null) : null,
+    })),
+    total: total?.n ?? 0,
+    page: filter.page,
+    pageSize: PAGE_SIZE,
+    filter,
+  }
+}
+
+// Viewing reports must not initialize a till or freeze a new business's defaults.
+async function reportingSettings(ctx: Org) {
+  const [settings] = await db
+    .select({ currency: posSettings.currency, timeZone: posSettings.timeZone })
+    .from(posSettings)
+    .where(eq(posSettings.orgId, ctx.orgId))
+  return settings ?? (await getFeatures(ctx.orgId)).business
 }
 
 /** One day's takings in the business's time zone: totals, tenders, busiest hours, best sellers. */
 export async function salesSummary(ctx: Org, day?: string) {
-  const settings = await getPosSettings(ctx)
+  const settings = await reportingSettings(ctx)
   const d = day ?? today(settings.timeZone)
   const r = dayRange(d, settings.timeZone)
   const inDay = and(
+    siteFilter(ctx, "pos.read", posSale.registerId),
     eq(posSale.orgId, ctx.orgId),
     sql`${posSale.createdAt} >= ${r.start}`,
     sql`${posSale.createdAt} < ${r.end}`,
@@ -1246,6 +1544,7 @@ export async function salesSummary(ctx: Org, day?: string) {
       .where(
         and(
           eq(posRefund.orgId, ctx.orgId),
+          sql`exists(select from pos_shift sh where sh.id=${posRefund.shiftId} and ${siteFilter(ctx, "pos.read", sql`sh.register_id`)})`,
           sql`${posRefund.createdAt} >= ${r.start}`,
           sql`${posRefund.createdAt} < ${r.end}`,
         ),
@@ -1267,6 +1566,7 @@ export async function salesSummary(ctx: Org, day?: string) {
       .select({
         description: posSaleLine.description,
         productId: posSaleLine.productId,
+        catalogItemId: posSaleLine.catalogItemId,
         quantityMilli:
           sql<number>`sum(${posSaleLine.quantityMilli} - ${posSaleLine.refundedQtyMilli})::bigint`.mapWith(
             Number,
@@ -1279,8 +1579,8 @@ export async function salesSummary(ctx: Org, day?: string) {
       .from(posSaleLine)
       .innerJoin(posSale, eq(posSale.id, posSaleLine.saleId))
       .where(inDay)
-      .groupBy(posSaleLine.productId, posSaleLine.description)
-      .orderBy(desc(sql`4`))
+      .groupBy(posSaleLine.productId, posSaleLine.catalogItemId, posSaleLine.description)
+      .orderBy(({ cents }) => desc(cents))
       .limit(5),
   ])
   const sales = totals?.sales ?? 0
@@ -1308,70 +1608,97 @@ export async function salesSummary(ctx: Org, day?: string) {
 /** What the till needs: active products with on-hand at the register's location, and customers. */
 export async function tillCatalog(ctx: Org, registerId: string) {
   const r = await ownRegister(ctx, registerId)
-  const settings = await getPosSettings(ctx)
-  const [products, customers] = await Promise.all([
-    db
-      .select({
-        id: product.id,
-        sku: product.sku,
-        barcode: product.barcode,
-        name: product.name,
-        category: product.category,
-        unit: product.unit,
-        priceCents: product.priceCents,
-        onHandMilli: sql<number>`coalesce(${stockLevel.quantityMilli}, 0)`.mapWith(Number),
-      })
-      .from(product)
-      .leftJoin(
-        stockLevel,
-        and(eq(stockLevel.productId, product.id), eq(stockLevel.locationId, r.locationId)),
-      )
-      .where(
-        and(
-          eq(product.orgId, ctx.orgId),
-          eq(product.status, "active"),
-          eq(product.currency, settings.currency),
-        ),
-      )
-      .orderBy(asc(product.name))
-      .limit(5000),
-    db
-      .select({ id: customer.id, name: customer.name })
-      .from(customer)
-      .where(and(eq(customer.orgId, ctx.orgId), sql`${customer.status} <> 'inactive'`))
-      .orderBy(asc(customer.name))
-      .limit(2000),
+  const [settings, { modules }] = await Promise.all([getPosSettings(ctx), getFeatures(ctx.orgId)])
+  const [products, customers, untracked] = await Promise.all([
+    !r.locationId || !stock || !integrationEnabled(modules, "pos.stock")
+      ? []
+      : db
+          .select({
+            id: product.id,
+            sku: product.sku,
+            barcode: product.barcode,
+            name: product.name,
+            category: product.category,
+            unit: product.unit,
+            priceCents: product.priceCents,
+            onHandMilli: sql<number>`coalesce(${stockLevel.quantityMilli}, 0)`.mapWith(Number),
+          })
+          .from(product)
+          .leftJoin(
+            stockLevel,
+            and(eq(stockLevel.productId, product.id), eq(stockLevel.locationId, r.locationId)),
+          )
+          .where(
+            and(
+              eq(product.orgId, ctx.orgId),
+              eq(product.status, "active"),
+              eq(product.currency, settings.currency),
+            ),
+          )
+          .orderBy(asc(product.name))
+          .limit(5000),
+    !integrationEnabled(modules, "pos.customers")
+      ? []
+      : db
+          .select({ id: customer.id, name: customer.name })
+          .from(customer)
+          .where(and(eq(customer.orgId, ctx.orgId), sql`${customer.status} <> 'inactive'`))
+          .orderBy(asc(customer.name))
+          .limit(2000),
+    listCatalogItems(ctx, settings.currency),
   ])
   // Memberships: who gets a discount today, so the till can show it before charging.
   const day = today(settings.timeZone)
-  const discounts = await db
-    .select({ customerId: membership.customerId, bp: membershipPlan.tillDiscountBp })
-    .from(membership)
-    .innerJoin(membershipPlan, eq(membershipPlan.id, membership.planId))
-    .where(
-      and(
-        eq(membership.orgId, ctx.orgId),
-        eq(membership.status, "active"),
-        sql`${membership.periodStart} <= ${day}`,
-        sql`${membership.periodEnd} >= ${day}`,
-        sql`${membershipPlan.tillDiscountBp} > 0`,
-      ),
-    )
+  const discounts = !integrationEnabled(modules, "pos.memberDiscounts")
+    ? []
+    : await db
+        .select({ customerId: membership.customerId, bp: membershipPlan.tillDiscountBp })
+        .from(membership)
+        .innerJoin(membershipPlan, eq(membershipPlan.id, membership.planId))
+        .where(
+          and(
+            eq(membership.orgId, ctx.orgId),
+            eq(membership.status, "active"),
+            sql`${membership.periodStart} <= ${day}`,
+            sql`${membership.periodEnd} >= ${day}`,
+            sql`${membershipPlan.tillDiscountBp} > 0`,
+          ),
+        )
   const bpFor = new Map<string, number>()
   for (const d of discounts) bpFor.set(d.customerId, Math.max(bpFor.get(d.customerId) ?? 0, d.bp))
   return {
-    products,
+    customersEnabled: integrationEnabled(modules, "pos.customers"),
+    products: [
+      ...products.map((p) => ({ ...p, kind: "stock" as const })),
+      ...untracked.map(({ id, name, sku, unit, priceCents, category, barcode, kind }) => ({
+        id,
+        name,
+        sku,
+        unit,
+        priceCents,
+        category,
+        barcode,
+        kind,
+        onHandMilli: null,
+      })),
+    ],
     customers: customers.map((c) => ({ ...c, memberDiscountBp: bpFor.get(c.id) ?? 0 })),
     settings,
   }
 }
 
 /** Active registers for pickers, e.g. which till gives a refund. */
-export async function registerOptions(ctx: Org) {
+export async function registerOptions(ctx: Org, right = "pos.read") {
   return db
     .select({ id: posRegister.id, name: posRegister.name })
     .from(posRegister)
-    .where(and(eq(posRegister.orgId, ctx.orgId), eq(posRegister.status, "active")))
+    .where(
+      and(
+        eq(posRegister.orgId, ctx.orgId),
+        eq(posRegister.status, "active"),
+        siteFilter(ctx, right, posRegister.id),
+      ),
+    )
     .orderBy(asc(posRegister.name))
 }
 

@@ -2,6 +2,7 @@ import "server-only"
 
 import { db } from "@templates/db"
 import { booking, bookingService, posSale, salesOrder } from "@templates/db/schema"
+import { siteFilter } from "@templates/db/scope"
 import { customerMoney } from "@templates/ledger"
 import { customerMemberships } from "@templates/memberships"
 import { and, desc, eq } from "drizzle-orm"
@@ -12,10 +13,11 @@ import { and, desc, eq } from "drizzle-orm"
  * orders. Each part is included only when the viewer may see that module.
  */
 export async function customer360(
-  orgId: string,
+  ctx: { orgId: string; user: { id: string } },
   customerId: string,
   can: { money: boolean; memberships: boolean; bookings: boolean; pos: boolean; orders: boolean },
 ) {
+  const { orgId } = ctx
   const [money, memberships, bookings, sales, orders] = await Promise.all([
     can.money ? customerMoney(orgId, customerId) : null,
     can.memberships ? customerMemberships({ orgId }, customerId) : [],
@@ -43,7 +45,13 @@ export async function customer360(
             currency: posSale.currency,
           })
           .from(posSale)
-          .where(and(eq(posSale.orgId, orgId), eq(posSale.customerId, customerId)))
+          .where(
+            and(
+              eq(posSale.orgId, orgId),
+              eq(posSale.customerId, customerId),
+              siteFilter(ctx, "pos.read", posSale.registerId),
+            ),
+          )
           .orderBy(desc(posSale.createdAt))
           .limit(5)
       : [],

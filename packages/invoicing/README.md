@@ -7,7 +7,7 @@ Quotes, invoices, payments and a link customers can open, print or save as PDF. 
 - **Quotes and invoices** with line items: description, quantity (decimals allowed), price (negative for discounts) and a tax rate per line; live totals while editing
 - **Numbering** like `INV-0001` and `QUO-0001`, assigned when a document is sent so drafts never use up a number; prefixes and the next number are configurable (forward only)
 - **Send by email** with a link, or finalize and share the link yourself; the customer's page at `/i/<link>` needs no account and prints cleanly
-- **Payments**: record full or partial payments by cash, transfer, card or check; overpaying is refused; remove a payment to refund it
+- **Payments**: record full or partial payments by cash, transfer, card or check; overpaying is refused; remove a payment to correct the ledger (this does not initiate a bank refund)
 - **States worked out from the money**: Open, Partly paid, Overdue, Paid, Void for invoices; Sent, Accepted, Declined, Expired for quotes
 - **Quote → invoice** in one click (once per quote), duplicate any document, void instead of delete
 - **Reminders** for unpaid invoices, and `overdueInvoices()` for a daily reminder job
@@ -53,6 +53,10 @@ await recordPayment(ctx, invoice.id, {
 })
 ```
 
+For retries, pass one UUID as `paymentId` per intended payment and reuse it only with the same details. The invoice lock and payment primary key prevent double posting. A correction leaves a ledger entry, so a retry cannot recreate a removed payment. Pass `expectedBalanceCents` to reject stale partial payments. The starter form supplies both.
+
+For a draft created from [Orders](../orders), the customer, currency and lines come from the order. Dates, notes and terms remain editable. Finalizing checks the displayed draft version. A document with recorded payments cannot be voided.
+
 ## Connections
 
 - Payments post to the **money ledger**; removing one posts a correcting entry.
@@ -67,4 +71,4 @@ await recordPayment(ctx, invoice.id, {
 
 ## Setup
 
-`pnpm --filter @templates/db db:migrate` creates `invoice_settings`, `invoice`, `invoice_line` and `payment`, plus the locking triggers. It needs the CRM, Auth, Audit log and Notifications modules. Emails go out through the Notifications module (Resend, or the dev outbox when no key is set).
+`pnpm --filter @templates/db db:migrate` creates `invoice_settings`, `invoice`, `invoice_line` and `payment`, plus the locking triggers. The starter uses Auth, Audit log, Notifications and the shared customer schema. The Invoicing package imports Tasks for collection follow-ups, but not CRM for calculations; those come from [shared core](../core). Emails go out through the Notifications module (Resend, or the dev outbox when no key is set).

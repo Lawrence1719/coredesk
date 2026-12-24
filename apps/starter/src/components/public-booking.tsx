@@ -9,12 +9,14 @@ import {
 } from "@templates/bookings/definitions"
 import { Button } from "@templates/ui/button"
 import { cn } from "@templates/ui/cn"
-import { prompt } from "@templates/ui/confirm"
-import { ErrorText } from "@templates/ui/form"
+import { confirmForm, prompt } from "@templates/ui/confirm"
+import { DatePicker } from "@templates/ui/date-picker"
+import { ActionForm, ErrorText, FormActions, Input, SubmitButton } from "@templates/ui/form"
 import { useRouter } from "next/navigation"
-import { useEffect, useState, useTransition } from "react"
+import { useCallback, useState, useTransition } from "react"
 import { bookOnlineAction, cancelByTokenAction } from "@/app/actions/bookings"
-import { Input } from "@/components/fields"
+import { readBookingTimes } from "@/lib/booking-times"
+import { useBookingTimes } from "./booking-times"
 
 type Service = {
   id: string
@@ -47,33 +49,32 @@ export function PublicBooking({
   const people = resources.filter((r) => !svc?.resourceIds.length || svc.resourceIds.includes(r.id))
   const [resourceId, setResourceId] = useState("any")
   const [day, setDay] = useState(first)
-  const [slots, setSlots] = useState<string[] | null>(null)
-  const [startsAt, setStartsAt] = useState("")
-  const [loading, setLoading] = useState(false)
   const [pending, start] = useTransition()
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState<string | null>(null)
   const [done, setDone] = useState<string | null>(null)
 
-  useEffect(() => {
-    setStartsAt("")
-    if (!serviceId || !day) return
-    const q = new URLSearchParams({ service: serviceId, resource: resourceId, day })
-    setLoading(true)
-    fetch(`/book/${slug}/slots?${q}`)
-      .then((r) => (r.ok ? r.json() : { slots: [] }))
-      .then((d: { slots: string[] }) => setSlots(d.slots))
-      .catch(() => setSlots([]))
-      .finally(() => setLoading(false))
-  }, [slug, serviceId, resourceId, day])
+  const loadTimes = useCallback(
+    async (signal: AbortSignal) => {
+      const q = new URLSearchParams({ service: serviceId, resource: resourceId, day })
+      const response = await fetch(`/book/${slug}/slots?${q}`, { signal })
+      return readBookingTimes(response)
+    },
+    [slug, serviceId, resourceId, day],
+  )
+  const { slots, feedback, startsAt, setStartsAt, removeSelected } = useBookingTimes(
+    serviceId && day ? loadTimes : null,
+  )
 
   if (done) return <p className="rounded-xl border p-6 text-sm">{done}</p>
 
   return (
-    <form
+    <ActionForm
+      pending={pending}
+      errors={errors}
       noValidate
       className="grid gap-6"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault()
         const f = new FormData(e.currentTarget)
         const data = {
@@ -85,6 +86,14 @@ export function PublicBooking({
           customerPhone: String(f.get("customerPhone") ?? ""),
           notes: String(f.get("notes") ?? ""),
         }
+        if (
+          !(await confirmForm(e.currentTarget, {
+            title: "Submit your booking?",
+            description: "Check your contact details and selected time before booking.",
+            confirmLabel: "Submit booking",
+          }))
+        )
+          return
         start(async () => {
           setErrors({})
           setFormError(null)
@@ -94,8 +103,7 @@ export function PublicBooking({
             setFormError(r.fieldErrors ? null : r.error)
             if (r.fieldErrors?.startsAt) {
               // Someone took it: drop that time from the list.
-              setSlots((s) => s?.filter((x) => x !== startsAt) ?? null)
-              setStartsAt("")
+              removeSelected()
             }
             return
           }
@@ -117,7 +125,10 @@ export function PublicBooking({
                   type="radio"
                   name="service"
                   checked={serviceId === s.id}
-                  onChange={() => setServiceId(s.id)}
+                  onChange={() => {
+                    setServiceId(s.id)
+                    setResourceId("any")
+                  }}
                 />
                 <span className="font-medium">{s.name}</span>
               </span>
@@ -170,14 +181,15 @@ export function PublicBooking({
           >
             ←
           </Button>
-          <input
-            type="date"
+          <DatePicker
+            today={first}
+            clearable={false}
             aria-label="Day"
             value={day}
             min={first}
             max={addDays(first, maxDaysAhead)}
             onChange={(e) => e.target.value && setDay(e.target.value)}
-            className="h-8 rounded-md border bg-transparent px-2 text-sm"
+            className="w-40 [&>button]:h-8 [&>button]:px-2"
           />
           <Button
             type="button"
@@ -191,11 +203,7 @@ export function PublicBooking({
           </Button>
           <span className="text-sm text-muted-foreground">{formatDayLabel(day)}</span>
         </div>
-        {loading ? (
-          <p className="text-sm text-muted-foreground">Finding times…</p>
-        ) : slots && slots.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No times free that day. Try another.</p>
-        ) : (
+        {feedback ?? (
           <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-5">
             {slots?.map((s) => (
               <button
@@ -224,50 +232,25 @@ export function PublicBooking({
       {startsAt && (
         <fieldset className="grid gap-3 sm:grid-cols-2">
           <legend className="mb-1 text-sm font-medium">Your details</legend>
-          <Input
-            label="Name"
-            name="customerName"
-            autoComplete="name"
-            required
-            maxLength={120}
-            error={errors.customerName}
-          />
-          <Input
-            label="Email"
-            name="customerEmail"
-            type="email"
-            autoComplete="email"
-            required
-            error={errors.customerEmail}
-          />
-          <Input
-            label="Phone"
-            name="customerPhone"
-            type="tel"
-            autoComplete="tel"
-            error={errors.customerPhone}
-          />
-          <Input
-            label="Anything we should know?"
-            name="notes"
-            maxLength={1000}
-            error={errors.notes}
-          />
+          <Input label="Name" name="customerName" autoComplete="name" required maxLength={120} />
+          <Input label="Email" name="customerEmail" type="email" autoComplete="email" required />
+          <Input label="Phone" name="customerPhone" type="tel" autoComplete="tel" />
+          <Input label="Anything we should know?" name="notes" maxLength={1000} />
           {/* Hidden from people, filled in by bots. */}
           <div aria-hidden className="absolute -left-[9999px]">
             <label>
               Website <input name="website" tabIndex={-1} autoComplete="off" />
             </label>
           </div>
-          <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
-            <Button disabled={pending}>
-              {pending ? "Booking…" : `Book ${formatTime(new Date(startsAt), timeZone)}`}
-            </Button>
+          <FormActions className="sm:col-span-2">
+            <SubmitButton pendingLabel="Booking…">
+              {`Book ${formatTime(new Date(startsAt), timeZone)}`}
+            </SubmitButton>
             <ErrorText>{formError}</ErrorText>
-          </div>
+          </FormActions>
         </fieldset>
       )}
-    </form>
+    </ActionForm>
   )
 }
 

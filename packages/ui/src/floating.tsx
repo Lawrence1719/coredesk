@@ -9,6 +9,8 @@ import {
   useState,
 } from "react"
 import { createPortal } from "react-dom"
+import { cn } from "./cn"
+import { dropdownPanel } from "./dropdown-styles"
 
 /**
  * A panel pinned to a trigger (a dropdown list, a calendar), rendered in a
@@ -47,41 +49,52 @@ export function Floating({
 
   useLayoutEffect(() => {
     if (!open) return
-    const a = anchor.current
-    setContainer(a?.closest("[role=dialog],[role=alertdialog]") ?? document.body)
+    setContainer(anchor.current?.closest("[role=dialog],[role=alertdialog]") ?? document.body)
+  }, [open, anchor])
+
+  useLayoutEffect(() => {
+    if (!open || !container) return
     const place = () => {
       const el = anchor.current
       const panel = panelRef.current
       if (!el) return
       const r = el.getBoundingClientRect()
-      const h = panel?.offsetHeight ?? 0
-      const w = Math.max(matchWidth ? r.width : 0, minWidth)
+      const h = panel?.scrollHeight ?? 0
+      const limit = window.innerWidth - 16
+      const w = Math.min(limit, Math.max(matchWidth ? r.width : 0, minWidth))
       const below = window.innerHeight - r.bottom
-      const up = below < h + 8 && r.top > below
-      const left = Math.min(
-        Math.max(8, r.left),
-        window.innerWidth - Math.max(w, panel?.offsetWidth ?? 0) - 8,
-      )
+      // Right-align wider panels when starting at the trigger would
+      // spill past the enclosing dialog. Stay inside the viewport either way.
+      const width = Math.max(w, panel?.offsetWidth ?? 0)
+      const edge =
+        container === document.body ? window.innerWidth : container.getBoundingClientRect().right
+      const start = r.left + width > edge - 8 && r.right - width >= 8 ? r.right - width : r.left
+      const up = below < h + 16 && r.top > below
+      const left = Math.max(8, Math.min(start, window.innerWidth - width - 8))
+      const available = Math.max(0, (up ? r.top : below) - 12)
       setStyle({
         position: "fixed",
         left,
-        top: up ? Math.max(8, r.top - h - 4) : r.bottom + 4,
+        top: up ? undefined : r.bottom + 4,
+        bottom: up ? window.innerHeight - r.top + 4 : undefined,
+        maxHeight: available,
         minWidth: w,
-        maxWidth: "calc(100vw - 16px)",
+        maxWidth: limit,
         zIndex: 95,
       })
     }
     place()
-    // Measure again once the panel has rendered its content.
-    const raf = requestAnimationFrame(place)
+    const observer = new ResizeObserver(place)
+    if (panelRef.current) observer.observe(panelRef.current)
+    if (anchor.current) observer.observe(anchor.current)
     window.addEventListener("resize", place)
     window.addEventListener("scroll", place, true)
     return () => {
-      cancelAnimationFrame(raf)
+      observer.disconnect()
       window.removeEventListener("resize", place)
       window.removeEventListener("scroll", place, true)
     }
-  }, [open, anchor, panelRef, minWidth, matchWidth])
+  }, [open, container, anchor, panelRef, minWidth, matchWidth])
 
   useEffect(() => {
     if (!open) return
@@ -97,12 +110,21 @@ export function Floating({
   if (!open || !container) return null
   return createPortal(
     <div
+      data-floating=""
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          e.preventDefault()
+          e.stopPropagation()
+          onClose()
+          anchor.current?.focus()
+        }
+      }}
       ref={panelRef}
       id={id}
       role={role}
       aria-label={label}
       style={style}
-      className={`rounded-md border bg-background shadow-lg motion-safe:animate-pop-in ${className ?? ""}`}
+      className={cn(dropdownPanel, "overflow-y-auto overscroll-contain", className)}
     >
       {children}
     </div>,

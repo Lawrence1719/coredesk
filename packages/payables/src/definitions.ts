@@ -1,8 +1,15 @@
-import { CURRENCIES, formatMoney, parseMoney } from "@templates/crm/definitions"
-import { formatQuantity, parseQuantity } from "@templates/inventory/definitions"
+import {
+  addDays,
+  CURRENCIES,
+  formatMoney,
+  formatStockQuantity as formatQuantity,
+  lineAmount,
+  parseMoney,
+  parseStockQuantity as parseQuantity,
+} from "@templates/core"
 import { z } from "zod"
 
-export { CURRENCIES, formatMoney, formatQuantity }
+export { addDays, CURRENCIES, formatMoney, formatQuantity }
 
 /** Keep in step with the database (packages/db/src/schema/payables.ts). */
 export const BILL_STATUSES = [
@@ -115,6 +122,7 @@ export const billInputSchema = z.object({
 export type BillInput = z.input<typeof billInputSchema>
 
 export const paymentInputSchema = z.object({
+  expectedDueCents: z.int().nonnegative().optional(),
   amount: money({ positive: true }),
   paidOn: day,
   method: z.enum(PAYMENT_METHODS),
@@ -149,17 +157,10 @@ export type CreditInput = z.input<typeof creditInputSchema>
 
 // ---------- Math ----------
 
-export const lineTotal = (quantityMilli: number, unitCostCents: number) =>
-  Math.round((quantityMilli * unitCostCents) / 1000)
+export const lineTotal = lineAmount
 
 export const due = (b: { totalCents: number; paidCents: number; creditedCents: number }) =>
   Math.max(0, b.totalCents - b.paidCents - b.creditedCents)
-
-export function addDays(dayIso: string, n: number) {
-  const d = new Date(`${dayIso}T00:00:00Z`)
-  d.setUTCDate(d.getUTCDate() + n)
-  return d.toISOString().slice(0, 10)
-}
 
 /** Where a bill's balance sits by how late it is. */
 export function agingBucket(dueDate: string, today: string) {

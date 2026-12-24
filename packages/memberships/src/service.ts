@@ -1,9 +1,9 @@
 import "server-only"
 
 import { randomInt } from "node:crypto"
-
 import { audit } from "@templates/audit"
-import { db } from "@templates/db"
+import { integrationEnabled } from "@templates/core/modules"
+import { db, tableOrder } from "@templates/db"
 import {
   customer,
   type Membership,
@@ -18,6 +18,7 @@ import {
   user,
 } from "@templates/db/schema"
 import { emit } from "@templates/events"
+import { getFeatures, moduleEnabled } from "@templates/features"
 import {
   createDraft as createInvoiceDraft,
   deleteDraft as deleteInvoiceDraft,
@@ -934,7 +935,20 @@ export async function listMemberships(ctx: Org, f: MembershipFilter = {}) {
       .innerJoin(customer, eq(customer.id, membership.customerId))
       .innerJoin(membershipPlan, eq(membershipPlan.id, membership.planId))
       .where(cond)
-      .orderBy(asc(membership.periodEnd), asc(customer.name))
+      .orderBy(
+        ...tableOrder(
+          filter.sort,
+          {
+            member: customer.name,
+            plan: membershipPlan.name,
+            until: membership.periodEnd,
+            visit: sql`(select max(${membershipCheckIn.checkedInAt}) from ${membershipCheckIn} where ${membershipCheckIn.membershipId}=${membership.id} and ${membershipCheckIn.voidedAt} is null)`,
+          },
+          asc(membership.periodEnd),
+          asc(customer.name),
+          desc(membership.id),
+        ),
+      )
       .limit(PAGE_SIZE)
       .offset((filter.page - 1) * PAGE_SIZE),
     db
@@ -1042,7 +1056,7 @@ export async function getMemberCard(token: string) {
     .innerJoin(membershipPlan, eq(membershipPlan.id, membership.planId))
     .innerJoin(organization, eq(organization.id, membership.orgId))
     .where(eq(membership.cardToken, code))
-  if (!row) return null
+  if (!row || !(await moduleEnabled(row.m.orgId, "memberships"))) return null
   const settings = await getMembershipSettings({ orgId: row.m.orgId })
   const t = today(settings.timeZone)
   let visitsLeft: number | null = null
@@ -1102,21 +1116,25 @@ export async function runMembershipJobs(opts: { orgId?: string } = {}) {
     )
   const out = { renewed: 0, reminded: 0, failed: 0 }
   for (const { orgId } of orgs) {
+    const { modules } = await getFeatures(orgId)
+    if (!modules.memberships) continue
     const ctx = await ownerContext(orgId)
     if (!ctx) continue
     const settings = await getMembershipSettings(ctx)
     const t = today(settings.timeZone)
-    const due = await db
-      .select({ id: membership.id, periodEnd: membership.periodEnd })
-      .from(membership)
-      .where(
-        and(
-          eq(membership.orgId, orgId),
-          eq(membership.status, "active"),
-          eq(membership.autoRenew, true),
-          lt(membership.periodEnd, t),
-        ),
-      )
+    const due = !integrationEnabled(modules, "memberships.renewalInvoices")
+      ? []
+      : await db
+          .select({ id: membership.id, periodEnd: membership.periodEnd })
+          .from(membership)
+          .where(
+            and(
+              eq(membership.orgId, orgId),
+              eq(membership.status, "active"),
+              eq(membership.autoRenew, true),
+              lt(membership.periodEnd, t),
+            ),
+          )
     for (const d of due) {
       try {
         await renewMembership(ctx, d.id, { paidVia: "invoice", expectedPeriodEnd: d.periodEnd })

@@ -1,6 +1,6 @@
 import "server-only"
 
-import { db } from "@templates/db"
+import { db, tableOrder } from "@templates/db"
 import {
   customer,
   deal,
@@ -15,7 +15,9 @@ import {
   stockLevel,
   user,
 } from "@templates/db/schema"
+import { type ScopedOrg, scopedAccess, siteFilter } from "@templates/db/scope"
 import { emit } from "@templates/events"
+import { getFeatures } from "@templates/features"
 import { InventoryError, issueMany, sendLowStockAlerts } from "@templates/inventory"
 import {
   createDraft as createInvoiceDraft,
@@ -110,10 +112,7 @@ function event(
 
 // ---------- Validation against the org's own records ----------
 
-async function checkReferences(
-  ctx: Pick<OrdersContext, "orgId">,
-  v: z.output<typeof orderInputSchema>,
-) {
+async function checkReferences(ctx: OrdersContext, v: z.output<typeof orderInputSchema>) {
   const errors: Record<string, string> = {}
   const [c] = await db
     .select({ id: customer.id })
@@ -127,6 +126,8 @@ async function checkReferences(
       .where(and(eq(location.id, v.locationId), eq(location.orgId, ctx.orgId)))
     if (!l) errors.locationId = "Choose a location from the list"
     else if (l.status !== "active") errors.locationId = "That location is archived"
+    else if (!(await scopedAccess(ctx, "inventory.move", v.locationId)).allowed)
+      errors.locationId = "Choose a shipping location within your assignment."
   }
   const ids = [...new Set(v.lines.map((l) => l.productId).filter((x): x is string => !!x))]
   if (ids.length) {
@@ -217,13 +218,14 @@ export async function createOrder(ctx: OrdersContext, input: OrderInput) {
 
 /** Drafts and confirmed orders can be edited until they're fulfilled. */
 export async function updateOrder(ctx: OrdersContext, id: string, input: OrderInput) {
-  const before = await ownOrder(ctx, id)
-  if (!isEditable(before.status))
-    throw conflict(`This order is ${before.status} and can't be edited.`)
   const v = parse(orderInputSchema, input)
   await checkReferences(ctx, v)
   const totals = totalsFor(v)
   return db.transaction(async (tx) => {
+    const before = await lockOrder(tx, ctx, id)
+    if (!isEditable(before.status))
+      throw conflict(`This order is ${before.status} and can't be edited.`)
+    await assertNoLiveInvoice(tx, before)
     const [row] = await tx
       .update(salesOrder)
       .set({
@@ -295,20 +297,40 @@ export async function duplicateOrder(ctx: OrdersContext, id: string) {
 
 // ---------- Workflow ----------
 
-async function lockOrder(tx: Tx, ctx: Pick<OrdersContext, "orgId">, id: string) {
+async function lockOrder(
+  tx: Tx,
+  ctx: Pick<OrdersContext, "orgId">,
+  id: string,
+  expectedUpdatedAt?: string,
+) {
+  if (!isUuid(id)) throw notFound()
   const [o] = await tx
     .select()
     .from(salesOrder)
     .where(and(eq(salesOrder.id, id), eq(salesOrder.orgId, ctx.orgId)))
     .for("update")
   if (!o) throw notFound()
+  if (expectedUpdatedAt !== undefined && o.updatedAt.toISOString() !== expectedUpdatedAt)
+    throw conflict("This order changed. Refresh and review the latest items and total.")
   return o
 }
 
-export async function confirmOrder(ctx: OrdersContext, id: string) {
+async function assertNoLiveInvoice(tx: Tx, o: SalesOrder) {
+  if (!o.invoiceId) return
+  const [inv] = await tx
+    .select({ status: invoice.status })
+    .from(invoice)
+    .where(and(eq(invoice.orgId, o.orgId), eq(invoice.id, o.invoiceId)))
+  if (inv?.status !== "void")
+    throw conflict(
+      "This order already has an invoice. Discard the draft or void the invoice first.",
+    )
+}
+
+export async function confirmOrder(ctx: OrdersContext, id: string, expectedUpdatedAt?: string) {
   await ownOrder(ctx, id)
   const o = await db.transaction(async (tx) => {
-    const o = await lockOrder(tx, ctx, id)
+    const o = await lockOrder(tx, ctx, id, expectedUpdatedAt)
     if (o.status !== "draft") throw conflict(`This order is already ${o.status}.`)
     const [row] = await tx
       .update(salesOrder)
@@ -349,27 +371,27 @@ export async function confirmOrder(ctx: OrdersContext, id: string) {
 export async function fulfillOrder(
   ctx: OrdersContext,
   id: string,
-  opts: { locationId?: string | null } = {},
+  opts: { locationId?: string | null; expectedUpdatedAt?: string } = {},
 ) {
-  const pre = await ownOrder(ctx, id)
-  const locationId = opts.locationId || pre.locationId
-  const lines = await db
-    .select()
-    .from(salesOrderLine)
-    .where(and(eq(salesOrderLine.orderId, id), eq(salesOrderLine.orgId, ctx.orgId)))
-    .orderBy(asc(salesOrderLine.position))
-  const stocked = lines.filter((l) => l.productId)
-  if (stocked.length && !locationId) throw invalid({ locationId: "Choose where to ship from" })
-
   let low: Awaited<ReturnType<typeof issueMany>>["low"] = []
   const done = await db.transaction(async (tx) => {
-    const o = await lockOrder(tx, ctx, id)
+    const o = await lockOrder(tx, ctx, id, opts.expectedUpdatedAt)
     if (o.status !== "confirmed")
       throw conflict(
         o.status === "draft" ? "Confirm the order first." : `This order is already ${o.status}.`,
       )
+    // Read the shipping list only after taking the same lock as order edits.
+    const lines = await orderLines(tx, o)
+    const stocked = lines.filter((l) => l.productId)
+    const locationId = stocked.length ? opts.locationId || o.locationId : o.locationId
+    if (stocked.length && !locationId) throw invalid({ locationId: "Choose where to ship from" })
     let locName = ""
     if (stocked.length && locationId) {
+      if (!isUuid(locationId)) throw invalid({ locationId: "Choose where to ship from" })
+      if (!(await getFeatures(ctx.orgId, tx)).modules.inventory)
+        throw conflict("Enable Inventory before shipping stock products.")
+      if (!(await scopedAccess(ctx, "inventory.move", locationId, tx)).allowed)
+        throw new OrderError("This shipping location is outside your assignment.", 403)
       try {
         const r = await issueMany(
           ctx,
@@ -439,6 +461,7 @@ export async function cancelOrder(ctx: OrdersContext, id: string, reason: string
           ? "Fulfilled orders can't be cancelled. Record a return instead."
           : "Already cancelled.",
       )
+    await assertNoLiveInvoice(tx, o)
     const [row] = await tx
       .update(salesOrder)
       .set({ status: "cancelled", cancelledAt: new Date(), cancelReason: r.data })
@@ -459,30 +482,44 @@ export async function cancelOrder(ctx: OrdersContext, id: string, reason: string
   return o
 }
 
-/** Makes a draft invoice from a confirmed or fulfilled order, once. */
-export async function invoiceOrder(ctx: OrdersContext, id: string) {
-  const { order: o, lines } = await getOrder(ctx, id)
-  if (o.status !== "confirmed" && o.status !== "fulfilled")
-    throw conflict("Confirm the order before invoicing it.")
-  if (o.invoiceId) throw conflict("This order already has an invoice.")
-  const settings = await getInvoiceSettings(ctx)
-  const issue = today()
-  const inv = await createInvoiceDraft(ctx, "invoice", {
-    customerId: o.customerId,
-    issueDate: issue,
-    dueOn: addDays(issue, settings.defaultDueDays),
-    currency: o.currency as never,
-    notes: `Order ${o.number}`,
-    lines: lines.map((l) => ({
-      description: l.description,
-      quantity: String(l.quantityMilli / 1000),
-      unitPrice: (l.unitPriceCents / 100).toFixed(2),
-      taxRate: String(l.taxRateBp / 100),
-    })),
-  })
-  await db.transaction(async (tx) => {
-    const locked = await lockOrder(tx, ctx, id)
-    if (locked.invoiceId) throw conflict("This order already has an invoice.")
+function orderLines(tx: Tx, o: SalesOrder) {
+  return tx
+    .select()
+    .from(salesOrderLine)
+    .where(and(eq(salesOrderLine.orderId, o.id), eq(salesOrderLine.orgId, o.orgId)))
+    .orderBy(asc(salesOrderLine.position))
+}
+
+/** The invoice, its lines and the link commit together, under the order lock. */
+export async function invoiceOrder(ctx: OrdersContext, id: string, expectedUpdatedAt?: string) {
+  return db.transaction(async (tx) => {
+    const o = await lockOrder(tx, ctx, id, expectedUpdatedAt)
+    if (o.status !== "confirmed" && o.status !== "fulfilled")
+      throw conflict("Confirm the order before invoicing it.")
+    await assertNoLiveInvoice(tx, o)
+    const f = await getFeatures(ctx.orgId, tx)
+    if (!f.modules.invoicing) throw conflict("Enable Invoicing to create an invoice.")
+    const lines = await orderLines(tx, o)
+    const settings = await getInvoiceSettings(ctx, tx)
+    const issue = today(f.business.timeZone)
+    const inv = await createInvoiceDraft(
+      ctx,
+      "invoice",
+      {
+        customerId: o.customerId,
+        issueDate: issue,
+        dueOn: addDays(issue, settings.defaultDueDays),
+        currency: o.currency as OrderInput["currency"],
+        notes: `Order ${o.number}`,
+        lines: lines.map((l) => ({
+          description: l.description,
+          quantity: String(l.quantityMilli / 1000),
+          unitPrice: (l.unitPriceCents / 100).toFixed(2),
+          taxRate: String(l.taxRateBp / 100),
+        })),
+      },
+      tx,
+    )
     await tx.update(salesOrder).set({ invoiceId: inv.id }).where(eq(salesOrder.id, id))
     await event(
       tx,
@@ -491,8 +528,8 @@ export async function invoiceOrder(ctx: OrdersContext, id: string) {
       "invoiced",
       `${ctx.user.name} created a draft invoice (${formatMoney(inv.totalCents, inv.currency)})`,
     )
+    return inv
   })
-  return inv
 }
 
 export async function addOrderNote(ctx: OrdersContext, id: string, body: string) {
@@ -504,7 +541,7 @@ export async function addOrderNote(ctx: OrdersContext, id: string, body: string)
 
 // ---------- Reading ----------
 
-export async function getOrder(ctx: Pick<OrdersContext, "orgId">, id: string) {
+export async function getOrder(ctx: ScopedOrg, id: string) {
   const o = await ownOrder(ctx, id)
   const author = user
   const [cust, lines, events, inv, loc] = await Promise.all([
@@ -535,7 +572,7 @@ export async function getOrder(ctx: Pick<OrdersContext, "orgId">, id: string) {
         available: o.locationId
           ? sql<
               number | null
-            >`(select ${stockLevel.quantityMilli} from ${stockLevel} where ${stockLevel.productId} = ${salesOrderLine.productId} and ${stockLevel.locationId} = ${o.locationId})`.mapWith(
+            >`(select ${stockLevel.quantityMilli} from ${stockLevel} where ${stockLevel.productId} = ${salesOrderLine.productId} and ${stockLevel.locationId} = ${o.locationId} and ${siteFilter(ctx, "inventory.read", stockLevel.locationId)})`.mapWith(
               (v) => (v === null ? 0 : Number(v)),
             )
           : sql<null>`null`,
@@ -561,6 +598,7 @@ export async function getOrder(ctx: Pick<OrdersContext, "orgId">, id: string) {
       ? db
           .select({
             id: invoice.id,
+            currency: invoice.currency,
             number: invoice.number,
             kind: invoice.kind,
             status: invoice.status,
@@ -624,7 +662,23 @@ export async function listOrders(
       .innerJoin(customer, eq(customer.id, salesOrder.customerId))
       .leftJoin(invoice, eq(invoice.id, salesOrder.invoiceId))
       .where(where)
-      .orderBy(desc(salesOrder.orderDate), desc(salesOrder.createdAt))
+      .orderBy(
+        ...tableOrder(
+          filter.sort,
+          {
+            number: salesOrder.number,
+            customer: customer.name,
+            ordered: salesOrder.orderDate,
+            wanted: salesOrder.requestedOn,
+            total: salesOrder.totalCents,
+            status: salesOrder.status,
+            invoice: invoice.number,
+          },
+          desc(salesOrder.orderDate),
+          desc(salesOrder.createdAt),
+          desc(salesOrder.id),
+        ),
+      )
       .limit(PAGE_SIZE)
       .offset((filter.page - 1) * PAGE_SIZE),
     db
@@ -672,7 +726,7 @@ export async function orderSummary(ctx: Pick<OrdersContext, "orgId">, todayStr =
 }
 
 /** Pickers for the order editor: customers, active products with stock, active locations. */
-export async function orderOptions(ctx: Pick<OrdersContext, "orgId">) {
+export async function orderOptions(ctx: ScopedOrg) {
   const [customers, products, locations] = await Promise.all([
     db
       .select({ id: customer.id, name: customer.name, address: customer.address })
@@ -696,7 +750,13 @@ export async function orderOptions(ctx: Pick<OrdersContext, "orgId">) {
     db
       .select({ id: location.id, name: location.name })
       .from(location)
-      .where(and(eq(location.orgId, ctx.orgId), eq(location.status, "active")))
+      .where(
+        and(
+          eq(location.orgId, ctx.orgId),
+          eq(location.status, "active"),
+          siteFilter(ctx, "inventory.move", location.id),
+        ),
+      )
       .orderBy(asc(location.name)),
   ])
   return { customers, products, locations }

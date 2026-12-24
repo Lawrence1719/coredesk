@@ -1,8 +1,13 @@
 import "server-only"
 
-import { approvalFor, cancelApproval, submitForApproval } from "@templates/approvals"
+import {
+  approvalFor,
+  cancelApproval,
+  matchesDecision,
+  submitForApproval,
+} from "@templates/approvals"
 import { audit } from "@templates/audit"
-import { db } from "@templates/db"
+import { db, type TableParams, tableWindow } from "@templates/db"
 import {
   customer,
   goodsReceipt,
@@ -16,6 +21,7 @@ import {
   purchaseRequisitionLine,
   purchaseReturn,
   purchaseReturnLine,
+  supplierBill,
   supplierQuote,
   supplierQuoteLine,
   user,
@@ -438,10 +444,25 @@ export async function settleOrder(
   id: string,
   approved: boolean,
   actorId: string | null,
+  requestId?: string,
 ) {
   return db.transaction(async (tx) => {
     const po = await lockOrder(tx, orgId, id).catch(() => null)
     if (!po || po.status !== "pending_approval") return null
+    if (
+      !(await matchesDecision(
+        tx,
+        orgId,
+        {
+          docType: "purchase_order",
+          docId: po.id,
+          amountCents: po.totalCents,
+          currency: po.currency,
+        },
+        { requestId, approved, actorId },
+      ))
+    )
+      return null
     if (approved) return approveOrder(tx, po, actorId)
     const [row] = await tx
       .update(purchaseOrder)
@@ -504,6 +525,20 @@ export async function cancelOrder(ctx: PurchasingContext, id: string, reason: st
       )
       .limit(1)
     if (arrived) throw conflict("Goods have arrived for this order. Close it instead.")
+    // Bill creation holds a shared lock on the same order. An invoice may
+    // arrive before the shipment, including an already-paid two-way bill.
+    const [bill] = await tx
+      .select({ id: supplierBill.id })
+      .from(supplierBill)
+      .where(
+        and(
+          eq(supplierBill.orgId, ctx.orgId),
+          eq(supplierBill.purchaseOrderId, id),
+          sql`${supplierBill.status}<>'void'`,
+        ),
+      )
+      .limit(1)
+    if (bill) throw conflict("Resolve the linked supplier bills before cancelling this order.")
     await tx
       .update(purchaseOrder)
       .set({ status: "cancelled", cancelReason: why, closedAt: new Date() })
@@ -554,18 +589,32 @@ export async function deleteOrder(ctx: PurchasingContext, id: string) {
 export async function listOrders(
   orgId: string,
   opts: {
+    table?: TableParams
     status?: PurchaseOrderStatus | PurchaseOrderStatus[]
     supplierId?: string
     limit?: number
   } = {},
 ) {
+  const pagination = tableWindow(
+    opts.table,
+    {
+      number: purchaseOrder.number,
+      supplier: customer.name,
+      expected: purchaseOrder.expectedOn,
+      total: purchaseOrder.totalCents,
+      status: purchaseOrder.status,
+    },
+    [purchaseOrder.number, customer.name],
+    opts.limit,
+  )
   const statuses = opts.status ? (Array.isArray(opts.status) ? opts.status : [opts.status]) : null
   return db
-    .select({ po: purchaseOrder, supplierName: customer.name })
+    .select({ ...pagination.count, po: purchaseOrder, supplierName: customer.name })
     .from(purchaseOrder)
     .innerJoin(customer, eq(customer.id, purchaseOrder.supplierId))
     .where(
       and(
+        pagination.search,
         eq(purchaseOrder.orgId, orgId),
         statuses ? inArray(purchaseOrder.status, statuses) : undefined,
         opts.supplierId && isUuid(opts.supplierId)
@@ -573,8 +622,9 @@ export async function listOrders(
           : undefined,
       ),
     )
-    .orderBy(desc(purchaseOrder.createdAt))
-    .limit(Math.min(Math.max(opts.limit ?? 100, 1), 500))
+    .orderBy(...pagination.order(desc(purchaseOrder.createdAt), desc(purchaseOrder.id)))
+    .limit(pagination.limit)
+    .offset(pagination.offset)
 }
 
 /** An order with its lines, deliveries, returns and approval trail. */

@@ -2,7 +2,16 @@
 
 import * as D from "@radix-ui/react-dialog"
 import { TriangleAlert } from "lucide-react"
-import { type ReactNode, useEffect, useId, useRef, useState, useSyncExternalStore } from "react"
+import {
+  type ComponentProps,
+  type ReactNode,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react"
 
 import { Button } from "./button"
 import { cn } from "./cn"
@@ -48,6 +57,21 @@ type Request =
 let queue: Request[] = []
 let nextId = 1
 let hosts = 0
+let returnFocus: HTMLElement | null = null
+function enqueue(request: Request) {
+  if (!queue.length) {
+    const active = document.activeElement
+    // A menu item disappears as soon as it is selected. Return to its trigger.
+    const triggerId = active?.closest('[role="menu"]')?.getAttribute("aria-labelledby")
+    returnFocus = triggerId
+      ? document.getElementById(triggerId)
+      : active instanceof HTMLElement
+        ? active
+        : null
+  }
+  queue = [...queue, request]
+  emit()
+}
 const listeners = new Set<() => void>()
 const emit = () => {
   for (const l of listeners) l()
@@ -76,9 +100,49 @@ export function confirm(o: ConfirmOptions | string): Promise<boolean> {
   // Without a provider mounted, fall back to the browser's dialog rather than hang.
   if (!hosts) return Promise.resolve(window.confirm(plain(opts)))
   return new Promise((resolve) => {
-    queue = [...queue, { id: nextId++, kind: "confirm", opts, resolve }]
-    emit()
+    enqueue({ id: nextId++, kind: "confirm", opts, resolve })
   })
+}
+
+// A rapid second activation must not enqueue a second copy of the same decision.
+const awaitingDecision = new WeakSet<HTMLElement>()
+
+async function decideOnce(
+  source: HTMLElement,
+  options: ConfirmOptions,
+  action?: () => void | Promise<void>,
+) {
+  if (!source.isConnected || awaitingDecision.has(source)) return false
+  awaitingDecision.add(source)
+  try {
+    if (!(await confirm(options)) || !source.isConnected || source.matches(":disabled"))
+      return false
+    if (action) await action()
+    return true
+  } finally {
+    awaitingDecision.delete(source)
+  }
+}
+
+/** Call after preventDefault and validation, before mutating or resetting the form. */
+export function confirmForm(form: HTMLFormElement, options: ConfirmOptions) {
+  return decideOnce(form, options)
+}
+
+type ConfirmButtonProps = Omit<ComponentProps<typeof Button>, "type" | "onClick"> & {
+  confirmation: ConfirmOptions
+  onConfirm: () => void | Promise<void>
+}
+
+/** A non-submit action. Keep the caller's existing pending state and error handling. */
+export function ConfirmButton({ confirmation, onConfirm, ...props }: ConfirmButtonProps) {
+  return (
+    <Button
+      {...props}
+      type="button"
+      onClick={(event) => decideOnce(event.currentTarget, confirmation, onConfirm)}
+    />
+  )
 }
 
 /** Asks for a short answer (a reason, a name). Resolves null when they back out. */
@@ -86,8 +150,7 @@ export function prompt(o: PromptOptions | string): Promise<string | null> {
   const opts = asOpts(o)
   if (!hosts) return Promise.resolve(window.prompt(plain(opts), opts.defaultValue))
   return new Promise((resolve) => {
-    queue = [...queue, { id: nextId++, kind: "prompt", opts, resolve }]
-    emit()
+    enqueue({ id: nextId++, kind: "prompt", opts, resolve })
   })
 }
 
@@ -97,7 +160,14 @@ export function DialogsProvider({ children }: { children?: ReactNode }) {
   useEffect(() => {
     hosts++
     return () => {
-      hosts--
+      if (--hosts === 0) {
+        for (const request of queue) {
+          if (request.kind === "confirm") request.resolve(false)
+          else request.resolve(null)
+        }
+        queue = []
+        returnFocus = null
+      }
     }
   }, [])
   const current = list[0]
@@ -134,6 +204,19 @@ function DialogView({
   const empty = required && !value.trim()
   const danger = o.tone === "danger"
 
+  // Radix registers the top layer in a passive effect. An immediate Escape
+  // must not reach the payment / editor dialog underneath during that gap.
+  useLayoutEffect(() => {
+    const dismiss = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.isComposing) return
+      event.preventDefault()
+      event.stopPropagation()
+      onDone(null)
+    }
+    window.addEventListener("keydown", dismiss, true)
+    return () => window.removeEventListener("keydown", dismiss, true)
+  }, [onDone])
+
   const submit = () => {
     if (p) {
       setTouched(true)
@@ -150,6 +233,14 @@ function DialogView({
           role="alertdialog"
           // Without a description there's nothing extra to read out.
           {...(o.description ? {} : { "aria-describedby": undefined })}
+          onCloseAutoFocus={(e) => {
+            // Imperative dialogs have no Radix Trigger to restore focus to.
+            e.preventDefault()
+            if (!queue.length) {
+              if (returnFocus?.isConnected) returnFocus.focus({ preventScroll: true })
+              returnFocus = null
+            }
+          }}
           onOpenAutoFocus={(e) => {
             // Prompts focus their input (autoFocus). Confirms focus the safe
             // choice for dangerous actions, otherwise the confirm button.
@@ -157,14 +248,14 @@ function DialogView({
             e.preventDefault()
             ;(danger ? cancelRef : confirmRef).current?.focus()
           }}
-          className="fixed top-1/2 left-1/2 z-[91] w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-xl border bg-background p-5 shadow-2xl outline-none motion-safe:animate-pop-in"
+          className="fixed top-1/2 left-1/2 z-[91] w-[calc(100vw-2rem)] max-w-md max-h-[90dvh] overflow-y-auto [overflow-wrap:anywhere] -translate-x-1/2 -translate-y-1/2 rounded-xl border bg-background p-5 shadow-2xl outline-none motion-safe:animate-pop-in"
         >
           <form
             onSubmit={(e) => {
               e.preventDefault()
               submit()
             }}
-            className="grid gap-4"
+            className="grid grid-cols-1 gap-4"
           >
             <div className="flex gap-3">
               {danger && (
@@ -175,11 +266,11 @@ function DialogView({
                   <TriangleAlert className="size-4" />
                 </span>
               )}
-              <div className="grid gap-1.5">
+              <div className="grid min-w-0 gap-1.5">
                 <D.Title className="text-base font-semibold">{o.title}</D.Title>
                 {o.description && (
-                  <D.Description className="text-sm text-muted-foreground">
-                    {o.description}
+                  <D.Description asChild>
+                    <div className="text-sm text-muted-foreground">{o.description}</div>
                   </D.Description>
                 )}
               </div>
@@ -227,11 +318,12 @@ function DialogView({
                 )}
               </div>
             )}
-            <div className="flex flex-wrap justify-end gap-2">
+            <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:justify-end">
               <Button
                 type="button"
                 variant="ghost"
                 onClick={() => onDone(p ? null : false)}
+                className="min-h-9 h-auto max-w-full py-2"
                 ref={cancelRef}
               >
                 {o.cancelLabel ?? "Cancel"}
@@ -239,7 +331,10 @@ function DialogView({
               <Button
                 ref={confirmRef}
                 type="submit"
-                className={cn(danger && "bg-danger text-white hover:opacity-90")}
+                className={cn(
+                  "min-h-9 h-auto max-w-full py-2",
+                  danger && "bg-danger text-primary-foreground hover:opacity-90",
+                )}
               >
                 {o.confirmLabel ?? (danger ? "Yes, continue" : "Continue")}
               </Button>

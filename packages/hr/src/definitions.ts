@@ -1,10 +1,18 @@
 /**
  * HR constants, day math and validation. Safe to import in the browser.
  */
-import { addDays, CURRENCIES, formatMoney, isDay, today } from "@templates/invoicing/definitions"
+import {
+  addDays,
+  CURRENCIES,
+  daysBetween,
+  formatMoney,
+  isDay,
+  isValidTimeZone,
+  today,
+} from "@templates/core"
 import { z } from "zod"
 
-export { addDays, CURRENCIES, formatMoney, isDay, today }
+export { addDays, CURRENCIES, daysBetween, formatMoney, isDay, isValidTimeZone, today }
 
 export const EMPLOYMENT_TYPES = ["full_time", "part_time", "contract", "intern"] as const
 export type EmploymentType = (typeof EMPLOYMENT_TYPES)[number]
@@ -52,12 +60,6 @@ export function isoWeekday(day: string) {
 
 /** Monday of the week a day falls in. */
 export const weekStart = (day: string) => addDays(day, 1 - isoWeekday(day))
-
-export function daysBetween(a: string, b: string) {
-  return Math.round(
-    (new Date(`${b}T00:00:00Z`).getTime() - new Date(`${a}T00:00:00Z`).getTime()) / 86_400_000,
-  )
-}
 
 /**
  * Working days a leave request takes, in half days: only the org's work days,
@@ -112,15 +114,6 @@ export function formatHours(minutes: number) {
   const h = Math.floor(Math.abs(minutes) / 60)
   const m = Math.abs(minutes) % 60
   return `${minutes < 0 ? "−" : ""}${h}h ${String(m).padStart(2, "0")}m`
-}
-
-export function isValidTimeZone(tz: string) {
-  try {
-    new Intl.DateTimeFormat("en", { timeZone: tz })
-    return tz.length > 0 && tz.length <= 64
-  } catch {
-    return false
-  }
 }
 
 /** "2026-11-11" + "09:30" in a zone → the UTC instant, or null for a time skipped by DST. */

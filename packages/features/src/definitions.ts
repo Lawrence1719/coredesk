@@ -1,5 +1,3 @@
-import { z } from "zod"
-
 /**
  * What a business uses, and how. Every module and option has a default, so a
  * new business works out of the box and a stored document only holds what
@@ -9,71 +7,15 @@ import { z } from "zod"
  * `FEATURE_DEFAULTS`. Nothing to migrate.
  */
 
-export const MODULES = [
-  "crm",
-  "orders",
-  "purchasing",
-  "payables",
-  "production",
-  "jobs",
-  "pos",
-  "invoicing",
-  "bookings",
-  "memberships",
-  "hr",
-  "inventory",
-  "tasks",
-  "projects",
-  "files",
-  "forms",
-  "expenses",
-] as const
-export type ModuleKey = (typeof MODULES)[number]
+import { isValidTimeZone } from "@templates/core"
+import { MODULES, type ModuleKey, planModules } from "@templates/core/modules"
+import { z } from "zod"
 
-export const MODULE_LABELS: Record<ModuleKey, { title: string; description: string }> = {
-  crm: { title: "Customers and deals", description: "Contacts, companies and a sales pipeline." },
-  orders: { title: "Orders", description: "Sales orders, picking and delivery." },
-  payables: {
-    title: "Bills to pay",
-    description: "Supplier bills checked against orders, payments and credits.",
-  },
-  jobs: {
-    title: "Jobs",
-    description: "Custom work to a customer's spec: stages, materials, labour, sign-off, billing.",
-  },
-  production: {
-    title: "Production",
-    description: "Recipes, work orders, material planning and product costs.",
-  },
-  purchasing: {
-    title: "Purchasing",
-    description: "Suppliers, purchase requests, orders, receiving and returns.",
-  },
-  pos: { title: "Point of sale", description: "A till for walk-in sales, shifts and refunds." },
-  invoicing: { title: "Invoices", description: "Quotes, invoices and payments received." },
-  bookings: { title: "Bookings", description: "Appointments for services, staff and rooms." },
-  memberships: { title: "Memberships", description: "Plans, renewals and check-ins." },
-  hr: { title: "Staff", description: "People, departments, time and leave." },
-  inventory: { title: "Inventory", description: "Products, stock levels and reordering." },
-  tasks: { title: "Tasks", description: "To-dos, including ones the system raises." },
-  projects: { title: "Projects", description: "Boards that group tasks." },
-  files: { title: "Files", description: "Shared documents and attachments." },
-  forms: { title: "Forms", description: "Intake forms and surveys." },
-  expenses: { title: "Expenses", description: "Money spent, with optional approval." },
-}
+export { MODULE_LABELS, MODULES, type ModuleKey } from "@templates/core/modules"
 
 const modulesSchema = z.object(
   Object.fromEntries(MODULES.map((m) => [m, z.boolean()])) as Record<ModuleKey, z.ZodBoolean>,
 )
-
-const validTimeZone = (tz: string) => {
-  try {
-    new Intl.DateTimeFormat("en", { timeZone: tz })
-    return true
-  } catch {
-    return false
-  }
-}
 
 export const QUOTE_POLICIES = ["never", "above", "always"] as const
 export const CONSUMPTION_MODES = ["backflush", "manual"] as const
@@ -83,10 +25,28 @@ export type MatchMode = (typeof MATCH_MODES)[number]
 export type QuotePolicy = (typeof QUOTE_POLICIES)[number]
 
 export const featuresSchema = z.object({
+  // Owner acknowledgements only. Live retail readiness comes from actual records.
+  setup: z.object({ reviewed: z.array(z.string()).catch([]) }),
   /** Defaults new modules start from. */
   business: z.object({
     currency: z.string().regex(/^[A-Z]{3}$/, "Use a 3-letter currency code"),
-    timeZone: z.string().min(1).max(64).refine(validTimeZone, "Unknown time zone"),
+    timeZone: z.string().min(1).max(64).refine(isValidTimeZone, "Unknown time zone"),
+  }),
+  documents: z.object({
+    name: z.string().trim().max(120),
+    details: z.string().trim().max(500),
+    footer: z.string().trim().max(300),
+    accent: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+    logo: z
+      .string()
+      .max(24576)
+      .refine((url) => {
+        if (!url) return true
+        if (url.length > 24576 || !/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(url))
+          return false
+        const payload = url.slice(url.indexOf(",") + 1)
+        return payload.length % 4 === 0 && atob(payload).endsWith("\xff\xd9")
+      }),
   }),
   modules: modulesSchema,
   approvals: z.object({
@@ -172,9 +132,33 @@ export const featuresSchema = z.object({
 
 export type Features = z.infer<typeof featuresSchema>
 
+// Existing documents store only overrides. Freeze their original baseline so
+// registering a future optional module does not silently activate it for everyone.
+const legacySelection = [
+  "crm",
+  "orders",
+  "purchasing",
+  "payables",
+  "production",
+  "jobs",
+  "pos",
+  "invoicing",
+  "bookings",
+  "memberships",
+  "hr",
+  "inventory",
+  "tasks",
+  "projects",
+  "files",
+  "forms",
+  "expenses",
+] satisfies ModuleKey[]
+
 export const FEATURE_DEFAULTS: Features = {
+  setup: { reviewed: [] },
   business: { currency: "USD", timeZone: "UTC" },
-  modules: Object.fromEntries(MODULES.map((m) => [m, true])) as Record<ModuleKey, boolean>,
+  documents: { name: "", details: "", footer: "", accent: "#234c82", logo: "" },
+  modules: planModules(legacySelection).modules,
   approvals: { enabled: true, allowSelfApproval: false },
   purchasing: {
     requireRequest: false,
@@ -216,7 +200,7 @@ export const FEATURE_DEFAULTS: Features = {
 
 /** A partial change, e.g. `{ modules: { pos: false } }`. */
 export type FeaturesPatch = {
-  [K in keyof Features]?: Partial<Features[K]>
+  [K in Exclude<keyof Features, "setup">]?: Partial<Features[K]>
 }
 
 function isObject(v: unknown): v is Record<string, unknown> {
@@ -253,8 +237,10 @@ export function mergeFeatures(base: Features, stored: unknown): Features {
 /** Validates a patch: only known keys, right types. Returns null if invalid. */
 export function parsePatch(patch: unknown): FeaturesPatch | null {
   const r = featuresSchema
+    .omit({ setup: true })
     .extend({
       business: featuresSchema.shape.business.partial().strict(),
+      documents: featuresSchema.shape.documents.partial().strict(),
       modules: modulesSchema.partial().strict(),
       approvals: featuresSchema.shape.approvals.partial().strict(),
       purchasing: featuresSchema.shape.purchasing.partial().strict(),

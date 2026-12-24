@@ -6,8 +6,12 @@ import type { NextConfig } from "next"
 if (existsSync("../../.env")) process.loadEnvFile("../../.env")
 
 const nextConfig: NextConfig = {
+  // Load ExcelJS in Node so unzipper's unused S3 adapter isn't bundled.
+  serverExternalPackages: ["exceljs"],
   // Workspace packages ship TypeScript source, so Next compiles them.
   transpilePackages: [
+    "@templates/core",
+    "@templates/catalog",
     "@templates/db",
     "@templates/auth",
     "@templates/ui",

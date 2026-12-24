@@ -42,6 +42,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
     ["billing", "read", "See the plan and billing"],
     ["billing", "update", "Change the plan and billing"],
     ["audit", "read", "See the audit and event logs"],
+    ["audit", "retry", "Retry failed event deliveries"],
     ["approval", "read", "See every approval request"],
     ["approval", "manage", "Set approval rules"],
   ]),
@@ -128,10 +129,12 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
     ["expense", "read", "See everyone's expenses"],
     ["expense", "manage", "Change expense rules"],
   ]),
-  g("tasks", "Tasks and projects", "tasks", [
+  g("tasks", "Tasks", "tasks", [
     ["task", "read", "See tasks"],
     ["task", "write", "Create and work tasks"],
     ["task", "delete", "Delete anyone's tasks"],
+  ]),
+  g("projects", "Projects", "projects", [
     ["project", "read", "See projects"],
     ["project", "manage", "Create and edit projects"],
   ]),

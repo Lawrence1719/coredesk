@@ -38,16 +38,21 @@ export default async function ApprovalRulesPage() {
         <h2 className="font-semibold">Rules</h2>
         <RuleList rules={rules} options={options} />
       </Card>
-      <Card className="grid gap-4 p-5">
-        <div>
-          <h2 className="font-semibold">New rule</h2>
-          <p className="text-sm text-muted-foreground">
-            One step for a simple sign-off; several for levels (say, the department head, then an
-            owner). Nobody approves their own request.
-          </p>
-        </div>
-        <RuleForm options={options} />
-      </Card>
+      {options.docTypes.length > 0 && (
+        <Card className="grid gap-4 p-5">
+          <div>
+            <h2 className="font-semibold">New rule</h2>
+            <p className="text-sm text-muted-foreground">
+              One step for a simple sign-off; several for levels (say, the department head, then an
+              owner).{" "}
+              {features.approvals.allowSelfApproval
+                ? "Self-approval is enabled."
+                : "Nobody approves their own request."}
+            </p>
+          </div>
+          <RuleForm options={options} />
+        </Card>
+      )}
     </div>
   )
 }

@@ -1,9 +1,9 @@
 import { can, requirePermission } from "@templates/auth/guards"
 import { ACTIVITY_LABELS, CrmError, crmMembers, formatMoney, getCustomer } from "@templates/crm"
-import { formatBytes, listFiles, MAX_FILE_BYTES } from "@templates/files"
 import { SOURCE_LABELS } from "@templates/ledger"
 import { Card } from "@templates/ui/card"
 import { cn } from "@templates/ui/cn"
+import { EmptyState } from "@templates/ui/states"
 import {
   Building2,
   CalendarDays,
@@ -30,9 +30,11 @@ import {
   StageSelect,
 } from "@/components/crm"
 import { formatDay, StageBadge, StatusBadge, Tags } from "@/components/crm-badges"
-import { DeleteFileButton, FileDropzone } from "@/components/files"
+import { CustomDetails } from "@/components/custom-fields"
 import { SupplierRoleToggle } from "@/components/purchasing"
+import { RecordDetail } from "@/components/record-detail"
 import { timeAgo } from "@/components/time-ago"
+import { recordFields } from "@/lib/custom-record"
 import { customer360 } from "@/lib/customer-360"
 import { currentFeatures } from "@/lib/features"
 
@@ -83,9 +85,6 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
     canDealRead,
     canDealWrite,
     canDealDelete,
-    canFiles,
-    canUpload,
-    canDeleteFiles,
     canInvoices,
     canInvoiceWrite,
     canMoney,
@@ -100,9 +99,6 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
     can({ deal: ["read"] }),
     can({ deal: ["write"] }),
     can({ deal: ["delete"] }),
-    can({ file: ["read"] }),
-    can({ file: ["upload"] }),
-    can({ file: ["delete"] }),
     can({ invoice: ["read"] }),
     can({ invoice: ["write"] }),
     can({ invoice: ["read"], pos: ["read"] }),
@@ -112,17 +108,15 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
     can({ order: ["read"] }),
     can({ purchase: ["order"] }),
   ])
-  const purchasingOn = (await currentFeatures()).modules.purchasing
-  const attachTo = { type: "customer", id: c.id }
-  const [members, files, across] = await Promise.all([
+  const { modules } = await currentFeatures()
+  const [members, across] = await Promise.all([
     canWrite || canDealWrite ? crmMembers(ctx) : [],
-    canFiles ? listFiles(ctx, { attachedTo: attachTo, limit: 50 }) : [],
-    customer360(ctx.orgId, c.id, {
-      money: canMoney,
-      memberships: canMembers,
-      bookings: canBookings,
-      pos: canPos,
-      orders: canOrders,
+    customer360(ctx, c.id, {
+      money: modules.invoicing && modules.pos && canMoney,
+      memberships: modules.memberships && canMembers,
+      bookings: modules.bookings && canBookings,
+      pos: modules.pos && canPos,
+      orders: modules.orders && canOrders,
     }),
   ])
   const shortDate = new Intl.DateTimeFormat("en", { dateStyle: "medium" })
@@ -141,7 +135,7 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
             <StatusBadge status={c.status} />
           </div>
           <Tags tags={c.tags} />
-          {canBuy && purchasingOn && (
+          {canBuy && modules.purchasing && (
             <SupplierRoleToggle customerId={c.id} isSupplier={c.isSupplier} />
           )}
         </div>
@@ -158,397 +152,381 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
         </div>
       </div>
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
-        {/* Timeline */}
-        <div className="grid gap-4">
-          {canWrite && (
-            <Card className="p-4">
-              <ActivityComposer customerId={c.id} />
-            </Card>
-          )}
-          <Card className="p-0">
-            <h2 className="border-b px-5 py-3 text-sm font-semibold">Timeline</h2>
-            {activity.length === 0 ? (
-              <p className="p-8 text-center text-sm text-muted-foreground">Nothing logged yet.</p>
-            ) : (
-              <ol className="divide-y">
-                {activity.map((a) => {
-                  const Icon = KIND_ICONS[a.kind]
-                  const deletable =
-                    a.kind !== "system" && canWrite && (canDelete || a.createdBy === ctx.user.id)
-                  return (
-                    <li key={a.id} className="flex gap-3 px-5 py-3.5">
-                      <span
-                        className={cn(
-                          "mt-0.5 grid size-7 shrink-0 place-items-center rounded-full border",
-                          a.kind === "system" && "border-transparent bg-muted",
-                        )}
-                      >
-                        <Icon className="size-3.5 text-muted-foreground" aria-hidden />
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-xs text-muted-foreground">
-                          {a.kind !== "system" && (
-                            <span className="font-medium text-foreground">
-                              {ACTIVITY_LABELS[a.kind]}
-                            </span>
-                          )}
-                          {a.kind !== "system" && " · "}
-                          {a.kind !== "system" && `${a.authorName ?? "Former member"} · `}
-                          <time
-                            dateTime={a.occurredAt.toISOString()}
-                            title={when.format(a.occurredAt)}
-                          >
-                            {a.occurredAt > new Date()
-                              ? `planned ${when.format(a.occurredAt)}`
-                              : timeAgo(a.occurredAt)}
-                          </time>
-                        </p>
-                        <p
+      <RecordDetail
+        type="customer"
+        id={id}
+        activity={
+          <div className="grid gap-4">
+            {canWrite && (
+              <Card className="p-4">
+                <ActivityComposer customerId={c.id} />
+              </Card>
+            )}
+            <Card className="p-0">
+              <h2 className="border-b px-5 py-3 text-sm font-semibold">Timeline</h2>
+              {activity.length === 0 ? (
+                <EmptyState title="Nothing logged yet." />
+              ) : (
+                <ol className="divide-y">
+                  {activity.map((a) => {
+                    const Icon = KIND_ICONS[a.kind]
+                    const deletable =
+                      a.kind !== "system" && canWrite && (canDelete || a.createdBy === ctx.user.id)
+                    return (
+                      <li key={a.id} className="flex gap-3 px-5 py-3.5">
+                        <span
                           className={cn(
-                            "mt-0.5 whitespace-pre-wrap break-words text-sm",
-                            a.kind === "system" && "text-muted-foreground",
+                            "mt-0.5 grid size-7 shrink-0 place-items-center rounded-full border",
+                            a.kind === "system" && "border-transparent bg-muted",
                           )}
                         >
-                          {a.body}
-                        </p>
-                      </div>
-                      {deletable && <DeleteActivityButton id={a.id} />}
-                    </li>
-                  )
-                })}
-              </ol>
-            )}
-          </Card>
-        </div>
-
-        {/* Side panel */}
-        <div className="grid gap-4">
-          <Section title="Across the business">
-            <div className="grid gap-4 text-sm">
-              {across.money && (
-                <div className="grid gap-1.5">
-                  <p className="text-xs text-muted-foreground">Spent with you</p>
-                  {across.money.totals.length === 0 ? (
-                    <p className="text-muted-foreground">Nothing yet.</p>
-                  ) : (
-                    across.money.totals.map((t) => (
-                      <div key={t.currency} className="grid gap-1">
-                        <p className="text-lg font-semibold tabular-nums">
-                          {formatMoney(t.total, t.currency)}
-                        </p>
-                        {(Object.keys(t.bySource) as (keyof typeof t.bySource)[])
-                          .filter((k) => t.bySource[k] !== 0)
-                          .map((k) => (
-                            <p
-                              key={k}
-                              className="flex justify-between text-xs text-muted-foreground"
-                            >
-                              <span>{SOURCE_LABELS[k]}</span>
-                              <span className="tabular-nums">
-                                {formatMoney(t.bySource[k], t.currency)}
+                          <Icon className="size-3.5 text-muted-foreground" aria-hidden />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs text-muted-foreground">
+                            {a.kind !== "system" && (
+                              <span className="font-medium text-foreground">
+                                {ACTIVITY_LABELS[a.kind]}
                               </span>
-                            </p>
-                          ))}
-                      </div>
-                    ))
-                  )}
-                </div>
+                            )}
+                            {a.kind !== "system" && " · "}
+                            {a.kind !== "system" && `${a.authorName ?? "Former member"} · `}
+                            <time
+                              dateTime={a.occurredAt.toISOString()}
+                              title={when.format(a.occurredAt)}
+                            >
+                              {a.occurredAt > new Date()
+                                ? `planned ${when.format(a.occurredAt)}`
+                                : timeAgo(a.occurredAt)}
+                            </time>
+                          </p>
+                          <p
+                            className={cn(
+                              "mt-0.5 whitespace-pre-wrap break-words text-sm",
+                              a.kind === "system" && "text-muted-foreground",
+                            )}
+                          >
+                            {a.body}
+                          </p>
+                        </div>
+                        {deletable && <DeleteActivityButton id={a.id} />}
+                      </li>
+                    )
+                  })}
+                </ol>
               )}
-              {across.memberships.length > 0 && (
-                <div className="grid gap-1">
-                  <p className="text-xs text-muted-foreground">Membership</p>
-                  {across.memberships.slice(0, 2).map((m) => (
-                    <Link
-                      key={m.id}
-                      href={`/memberships/${m.id}`}
-                      className="flex justify-between gap-2 hover:underline"
-                    >
-                      <span>{m.planName}</span>
-                      <span className="text-xs text-muted-foreground">
-                        {m.status === "active" ? `until ${m.periodEnd}` : m.status}
-                      </span>
-                    </Link>
-                  ))}
-                </div>
-              )}
-              {across.bookings.length > 0 && (
-                <div className="grid gap-1">
-                  <p className="text-xs text-muted-foreground">Bookings</p>
-                  {across.bookings.map((b) => (
-                    <Link
-                      key={b.id}
-                      href={`/bookings/${b.id}`}
-                      className="flex justify-between gap-2 hover:underline"
-                    >
-                      <span>{b.service}</span>
-                      <span className="text-xs text-muted-foreground">
-                        {shortDate.format(b.startsAt)} · {b.status.replace("_", " ")}
-                      </span>
-                    </Link>
-                  ))}
-                </div>
-              )}
-              {across.sales.length > 0 && (
-                <div className="grid gap-1">
-                  <p className="text-xs text-muted-foreground">At the till</p>
-                  {across.sales.map((x) => (
-                    <Link
-                      key={x.id}
-                      href={`/pos/sales/${x.id}`}
-                      className="flex justify-between gap-2 hover:underline"
-                    >
-                      <span className="font-mono">{x.number}</span>
-                      <span className="text-xs text-muted-foreground tabular-nums">
-                        {shortDate.format(x.createdAt)} · {formatMoney(x.totalCents, x.currency)}
-                      </span>
-                    </Link>
-                  ))}
-                </div>
-              )}
-              {across.orders.length > 0 && (
-                <div className="grid gap-1">
-                  <p className="text-xs text-muted-foreground">Orders</p>
-                  {across.orders.map((o) => (
-                    <Link
-                      key={o.id}
-                      href={`/orders/${o.id}`}
-                      className="flex justify-between gap-2 hover:underline"
-                    >
-                      <span className="font-mono">{o.number}</span>
-                      <span className="text-xs text-muted-foreground tabular-nums">
-                        {o.status} · {formatMoney(o.totalCents, o.currency)}
-                      </span>
-                    </Link>
-                  ))}
-                </div>
-              )}
-              {!across.money &&
-                !across.memberships.length &&
-                !across.bookings.length &&
-                !across.sales.length &&
-                !across.orders.length && (
-                  <p className="text-muted-foreground">Nothing in other modules yet.</p>
+            </Card>
+          </div>
+        }
+      >
+        <div className="grid items-start gap-5 lg:grid-cols-2">
+          <div className="grid min-w-0 gap-5">
+            <Section title="Details">
+              <dl className="grid gap-2.5 text-sm [&_dd]:min-w-0 [&_dd]:break-words [&_div]:flex [&_div]:gap-2.5 [&_dt_svg]:mt-0.5 [&_dt_svg]:size-4 [&_dt_svg]:text-muted-foreground">
+                {c.email && (
+                  <div>
+                    <dt>
+                      <Mail aria-label="Email" />
+                    </dt>
+                    <dd>
+                      <a className="hover:underline" href={`mailto:${c.email}`}>
+                        {c.email}
+                      </a>
+                    </dd>
+                  </div>
                 )}
-            </div>
-          </Section>
-          <Section title="Details">
-            <dl className="grid gap-2.5 text-sm [&_dd]:min-w-0 [&_dd]:break-words [&_div]:flex [&_div]:gap-2.5 [&_dt_svg]:mt-0.5 [&_dt_svg]:size-4 [&_dt_svg]:text-muted-foreground">
-              {c.email && (
-                <div>
-                  <dt>
-                    <Mail aria-label="Email" />
-                  </dt>
-                  <dd>
-                    <a className="hover:underline" href={`mailto:${c.email}`}>
-                      {c.email}
-                    </a>
-                  </dd>
-                </div>
-              )}
-              {c.phone && (
-                <div>
-                  <dt>
-                    <Phone aria-label="Phone" />
-                  </dt>
-                  <dd>
-                    <a className="hover:underline" href={`tel:${c.phone.replace(/[^\d+]/g, "")}`}>
-                      {c.phone}
-                    </a>
-                  </dd>
-                </div>
-              )}
-              {c.website && (
-                <div>
-                  <dt>
-                    <Globe aria-label="Website" />
-                  </dt>
-                  <dd>
-                    {/* Only http(s) URLs are ever stored (see definitions.ts). */}
-                    <a
-                      className="hover:underline"
-                      href={c.website}
-                      target="_blank"
-                      rel="noopener noreferrer nofollow"
-                    >
-                      {c.website.replace(/^https?:\/\//, "").replace(/\/$/, "")}
-                    </a>
-                  </dd>
-                </div>
-              )}
-              {c.address && (
-                <div>
-                  <dt>
-                    <MapPin aria-label="Address" />
-                  </dt>
-                  <dd className="whitespace-pre-line">{c.address}</dd>
-                </div>
-              )}
-              <div>
-                <dt>
-                  <UserRound aria-label="Owner" />
-                </dt>
-                <dd>
-                  {owner ? owner.name : <span className="text-muted-foreground">No owner</span>}
-                </dd>
-              </div>
-              <div>
-                <dt>
-                  <CalendarDays aria-label="Added" />
-                </dt>
-                <dd className="text-muted-foreground">Added {timeAgo(c.createdAt)}</dd>
-              </div>
-            </dl>
-          </Section>
-
-          <Section title="Contacts">
-            {contacts.length === 0 && (
-              <p className="text-sm text-muted-foreground">No contacts yet.</p>
-            )}
-            {contacts.map((ct) => (
-              <ContactEditor key={ct.id} customerId={c.id} contact={ct} canEdit={canWrite} />
-            ))}
-            <div>
-              <ContactEditor customerId={c.id} canEdit={canWrite} />
-            </div>
-          </Section>
-
-          {canDealRead && (
-            <Section
-              title="Deals"
-              action={
-                canDealWrite && (
-                  <DealDialog
-                    customerId={c.id}
-                    members={members}
-                    initial={{
-                      title: "",
-                      value: "",
-                      currency: deals[0]?.currency ?? "USD",
-                      stage: "new",
-                      ownerId: c.ownerId ?? ctx.user.id,
-                      expectedCloseOn: "",
-                    }}
-                    trigger={
-                      <button
-                        type="button"
-                        className="inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-sm font-medium hover:bg-accent [&_svg]:size-4"
+                {c.phone && (
+                  <div>
+                    <dt>
+                      <Phone aria-label="Phone" />
+                    </dt>
+                    <dd>
+                      <a className="hover:underline" href={`tel:${c.phone.replace(/[^\d+]/g, "")}`}>
+                        {c.phone}
+                      </a>
+                    </dd>
+                  </div>
+                )}
+                {c.website && (
+                  <div>
+                    <dt>
+                      <Globe aria-label="Website" />
+                    </dt>
+                    <dd>
+                      {/* Only http(s) URLs are ever stored (see definitions.ts). */}
+                      <a
+                        className="hover:underline"
+                        href={c.website}
+                        target="_blank"
+                        rel="noopener noreferrer nofollow"
                       >
-                        <Plus /> Deal
-                      </button>
-                    }
-                  />
-                )
-              }
-            >
-              {deals.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No deals yet.</p>
-              ) : (
-                <ul className="grid gap-3">
-                  {deals.map((d) => (
-                    <li key={d.id} className="grid gap-1.5 rounded-lg border p-3">
-                      <div className="flex items-start justify-between gap-2">
-                        {canDealWrite ? (
-                          <DealDialog
-                            customerId={c.id}
-                            members={members}
-                            canDelete={canDealDelete}
-                            initial={{
-                              id: d.id,
-                              title: d.title,
-                              value: (d.valueCents / 100).toFixed(2),
-                              currency: d.currency,
-                              stage: d.stage,
-                              ownerId: d.ownerId ?? "",
-                              expectedCloseOn: d.expectedCloseOn ?? "",
-                            }}
-                            trigger={
-                              <button
-                                type="button"
-                                className="text-left text-sm font-medium hover:underline"
-                              >
-                                {d.title}
-                              </button>
-                            }
-                          />
-                        ) : (
-                          <span className="text-sm font-medium">{d.title}</span>
-                        )}
-                        <span className="text-sm tabular-nums">
-                          {formatMoney(d.valueCents, d.currency)}
-                        </span>
-                      </div>
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-                        <span>
-                          {d.ownerName ?? "No owner"}
-                          {d.expectedCloseOn && ` · close ${formatDay(d.expectedCloseOn)}`}
-                        </span>
-                        {canDealWrite ? (
-                          <div className="w-32">
-                            <StageSelect id={d.id} stage={d.stage} title={d.title} />
-                          </div>
-                        ) : (
-                          <StageBadge stage={d.stage} />
-                        )}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
+                        {c.website.replace(/^https?:\/\//, "").replace(/\/$/, "")}
+                      </a>
+                    </dd>
+                  </div>
+                )}
+                {c.address && (
+                  <div>
+                    <dt>
+                      <MapPin aria-label="Address" />
+                    </dt>
+                    <dd className="whitespace-pre-line">{c.address}</dd>
+                  </div>
+                )}
+                <div>
+                  <dt>
+                    <UserRound aria-label="Owner" />
+                  </dt>
+                  <dd>
+                    {owner ? owner.name : <span className="text-muted-foreground">No owner</span>}
+                  </dd>
+                </div>
+                <div>
+                  <dt>
+                    <CalendarDays aria-label="Added" />
+                  </dt>
+                  <dd className="text-muted-foreground">Added {timeAgo(c.createdAt)}</dd>
+                </div>
+              </dl>
             </Section>
-          )}
-
-          {canInvoices && (
-            <Section
-              title="Invoices"
-              action={
-                canInvoiceWrite && (
-                  <Link
-                    href={`/invoices/new?customer=${c.id}`}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-sm font-medium hover:bg-accent [&_svg]:size-4"
-                  >
-                    <Plus /> Invoice
-                  </Link>
-                )
-              }
-            >
-              <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-                <Link href={`/invoices?customer=${c.id}`} className="underline">
-                  Invoices
-                </Link>
-                <Link href={`/invoices?kind=quote&customer=${c.id}`} className="underline">
-                  Quotes
-                </Link>
+            <CustomDetails data={await recordFields(ctx.orgId, "customer", id)} />
+            <Section title="Contacts">
+              {contacts.length === 0 && (
+                <EmptyState compact className="p-0" title="No contacts yet." />
+              )}
+              {contacts.map((ct) => (
+                <ContactEditor key={ct.id} customerId={c.id} contact={ct} canEdit={canWrite} />
+              ))}
+              <div>
+                <ContactEditor customerId={c.id} canEdit={canWrite} />
               </div>
             </Section>
-          )}
-
-          {canFiles && (
-            <Section title="Files">
-              {files.length > 0 && (
-                <ul className="grid gap-2">
-                  {files.map((f) => (
-                    <li key={f.id} className="flex items-center gap-2 text-sm">
-                      <div className="min-w-0 flex-1">
-                        <a href={`/api/files/${f.id}`} className="block truncate hover:underline">
-                          {f.name}
-                        </a>
-                        <p className="text-xs text-muted-foreground">
-                          {formatBytes(f.size)} · {timeAgo(f.createdAt)}
-                        </p>
-                      </div>
-                      {(canDeleteFiles || f.uploadedBy === ctx.user.id) && (
-                        <DeleteFileButton id={f.id} name={f.name} />
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {canUpload && <FileDropzone maxBytes={MAX_FILE_BYTES} attachTo={attachTo} />}
+          </div>
+          <div className="grid min-w-0 gap-5">
+            <Section title="Across the business">
+              <div className="grid gap-4 text-sm">
+                {across.money && (
+                  <div className="grid gap-1.5">
+                    <p className="text-xs text-muted-foreground">Spent with you</p>
+                    {across.money.totals.length === 0 ? (
+                      <EmptyState compact className="p-0" icon={null} title="Nothing yet." />
+                    ) : (
+                      across.money.totals.map((t) => (
+                        <div key={t.currency} className="grid gap-1">
+                          <p className="text-lg font-semibold tabular-nums">
+                            {formatMoney(t.total, t.currency)}
+                          </p>
+                          {(Object.keys(t.bySource) as (keyof typeof t.bySource)[])
+                            .filter((k) => t.bySource[k] !== 0)
+                            .map((k) => (
+                              <p
+                                key={k}
+                                className="flex justify-between text-xs text-muted-foreground"
+                              >
+                                <span>{SOURCE_LABELS[k]}</span>
+                                <span className="tabular-nums">
+                                  {formatMoney(t.bySource[k], t.currency)}
+                                </span>
+                              </p>
+                            ))}
+                        </div>
+                      ))
+                    )}
+                  </div>
+                )}
+                {across.memberships.length > 0 && (
+                  <div className="grid gap-1">
+                    <p className="text-xs text-muted-foreground">Membership</p>
+                    {across.memberships.slice(0, 2).map((m) => (
+                      <Link
+                        key={m.id}
+                        href={`/memberships/${m.id}`}
+                        className="flex justify-between gap-2 hover:underline"
+                      >
+                        <span>{m.planName}</span>
+                        <span className="text-xs text-muted-foreground">
+                          {m.status === "active" ? `until ${m.periodEnd}` : m.status}
+                        </span>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+                {across.bookings.length > 0 && (
+                  <div className="grid gap-1">
+                    <p className="text-xs text-muted-foreground">Bookings</p>
+                    {across.bookings.map((b) => (
+                      <Link
+                        key={b.id}
+                        href={`/bookings/${b.id}`}
+                        className="flex justify-between gap-2 hover:underline"
+                      >
+                        <span>{b.service}</span>
+                        <span className="text-xs text-muted-foreground">
+                          {shortDate.format(b.startsAt)} · {b.status.replace("_", " ")}
+                        </span>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+                {across.sales.length > 0 && (
+                  <div className="grid gap-1">
+                    <p className="text-xs text-muted-foreground">At the till</p>
+                    {across.sales.map((x) => (
+                      <Link
+                        key={x.id}
+                        href={`/pos/sales/${x.id}`}
+                        className="flex justify-between gap-2 hover:underline"
+                      >
+                        <span className="font-mono">{x.number}</span>
+                        <span className="text-xs text-muted-foreground tabular-nums">
+                          {shortDate.format(x.createdAt)} · {formatMoney(x.totalCents, x.currency)}
+                        </span>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+                {across.orders.length > 0 && (
+                  <div className="grid gap-1">
+                    <p className="text-xs text-muted-foreground">Orders</p>
+                    {across.orders.map((o) => (
+                      <Link
+                        key={o.id}
+                        href={`/orders/${o.id}`}
+                        className="flex justify-between gap-2 hover:underline"
+                      >
+                        <span className="font-mono">{o.number}</span>
+                        <span className="text-xs text-muted-foreground tabular-nums">
+                          {o.status} · {formatMoney(o.totalCents, o.currency)}
+                        </span>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+                {!across.money &&
+                  !across.memberships.length &&
+                  !across.bookings.length &&
+                  !across.sales.length &&
+                  !across.orders.length && (
+                    <EmptyState
+                      compact
+                      className="p-0"
+                      icon={null}
+                      title="Nothing in other modules yet."
+                    />
+                  )}
+              </div>
             </Section>
-          )}
+            {canDealRead && (
+              <Section
+                title="Deals"
+                action={
+                  canDealWrite && (
+                    <DealDialog
+                      customerId={c.id}
+                      members={members}
+                      initial={{
+                        title: "",
+                        value: "",
+                        currency: deals[0]?.currency ?? "USD",
+                        stage: "new",
+                        ownerId: c.ownerId ?? ctx.user.id,
+                        expectedCloseOn: "",
+                      }}
+                      trigger={
+                        <button
+                          type="button"
+                          className="inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-sm font-medium hover:bg-accent [&_svg]:size-4"
+                        >
+                          <Plus /> Deal
+                        </button>
+                      }
+                    />
+                  )
+                }
+              >
+                {deals.length === 0 ? (
+                  <EmptyState compact className="p-0" title="No deals yet." />
+                ) : (
+                  <ul className="grid gap-3">
+                    {deals.map((d) => (
+                      <li key={d.id} className="grid gap-1.5 rounded-lg border p-3">
+                        <div className="flex items-start justify-between gap-2">
+                          {canDealWrite ? (
+                            <DealDialog
+                              customerId={c.id}
+                              members={members}
+                              canDelete={canDealDelete}
+                              initial={{
+                                id: d.id,
+                                title: d.title,
+                                value: (d.valueCents / 100).toFixed(2),
+                                currency: d.currency,
+                                stage: d.stage,
+                                ownerId: d.ownerId ?? "",
+                                expectedCloseOn: d.expectedCloseOn ?? "",
+                              }}
+                              trigger={
+                                <button
+                                  type="button"
+                                  className="text-left text-sm font-medium hover:underline"
+                                >
+                                  {d.title}
+                                </button>
+                              }
+                            />
+                          ) : (
+                            <span className="text-sm font-medium">{d.title}</span>
+                          )}
+                          <span className="text-sm tabular-nums">
+                            {formatMoney(d.valueCents, d.currency)}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                          <span>
+                            {d.ownerName ?? "No owner"}
+                            {d.expectedCloseOn && ` · close ${formatDay(d.expectedCloseOn)}`}
+                          </span>
+                          {canDealWrite ? (
+                            <div className="w-32">
+                              <StageSelect id={d.id} stage={d.stage} title={d.title} />
+                            </div>
+                          ) : (
+                            <StageBadge stage={d.stage} />
+                          )}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </Section>
+            )}
+            {modules.invoicing && canInvoices && (
+              <Section
+                title="Invoices"
+                action={
+                  canInvoiceWrite && (
+                    <Link
+                      href={`/invoices/new?customer=${c.id}`}
+                      className="inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-sm font-medium hover:bg-accent [&_svg]:size-4"
+                    >
+                      <Plus /> Invoice
+                    </Link>
+                  )
+                }
+              >
+                <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                  <Link href={`/invoices?customer=${c.id}`} className="underline">
+                    Invoices
+                  </Link>
+                  <Link href={`/invoices?kind=quote&customer=${c.id}`} className="underline">
+                    Quotes
+                  </Link>
+                </div>
+              </Section>
+            )}
+          </div>
         </div>
-      </div>
+      </RecordDetail>
     </div>
   )
 }

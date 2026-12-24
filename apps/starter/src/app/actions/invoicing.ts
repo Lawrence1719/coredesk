@@ -1,6 +1,6 @@
 "use server"
 
-import { AuthError, requirePermission } from "@templates/auth/guards"
+import { AuthError } from "@templates/auth/guards"
 import type { Permissions } from "@templates/auth/permissions"
 import {
   convertQuote,
@@ -23,22 +23,22 @@ import {
 } from "@templates/invoicing"
 import { redirect } from "next/navigation"
 import { z } from "zod"
-
 import { flushEventsLater } from "@/lib/events"
+import { requireModulePermission } from "@/lib/module-access"
 
 export type InvoiceResult =
-  | { ok: true; id?: string; message?: string }
+  | { ok: true; id?: string; message?: string; warning?: string }
   | { ok: false; error: string; fieldErrors?: Record<string, string> }
 
-async function ctxWith(permission: Permissions) {
-  const { user, orgId } = await requirePermission(permission)
+async function ctxWith(permission: Permissions, expectedOrgId?: string) {
+  const { user, orgId } = await requireModulePermission("invoicing", permission, expectedOrgId)
   // Whatever this action announces runs after the response.
   flushEventsLater(orgId)
   return { orgId, user: { id: user.id, name: user.name, email: user.email } }
 }
 
 async function run(
-  fn: () => Promise<{ id?: string; message?: string } | undefined | void>,
+  fn: () => Promise<{ id?: string; message?: string; warning?: string } | undefined | void>,
 ): Promise<InvoiceResult> {
   try {
     const r = await fn()
@@ -54,9 +54,14 @@ async function run(
 const write = { invoice: ["write"] } satisfies Permissions
 const kindSchema = z.enum(INVOICE_KINDS)
 
-export async function saveDraftAction(id: string | null, kind: string, input: InvoiceInput) {
+export async function saveDraftAction(
+  id: string | null,
+  kind: string,
+  input: InvoiceInput,
+  expectedOrgId?: string,
+) {
   return run(async () => {
-    const ctx = await ctxWith(write)
+    const ctx = await ctxWith(write, expectedOrgId)
     if (id) return { id: (await updateDraft(ctx, id, input)).id }
     const k = kindSchema.safeParse(kind)
     if (!k.success) throw new InvoiceError("Unknown document type.", 400)
@@ -72,17 +77,19 @@ export async function deleteDraftAction(id: string) {
   return r
 }
 
-export async function sendInvoiceAction(id: string, email: boolean) {
+export async function sendInvoiceAction(id: string, email: boolean, expectedUpdatedAt?: string) {
   return run(async () => {
     const { invoice, emailed } = await sendInvoice(await ctxWith({ invoice: ["send"] }), id, {
       email: email === true,
+      expectedUpdatedAt,
     })
+    if (email && !emailed) {
+      return {
+        warning: `${invoice.number} is ready, but it wasn't emailed: the customer has no email address.`,
+      }
+    }
     return {
-      message: email
-        ? emailed
-          ? `Sent ${invoice.number} by email.`
-          : `${invoice.number} is ready, but it wasn't emailed: the customer has no email address.`
-        : `${invoice.number} is ready to share.`,
+      message: email ? `Sent ${invoice.number} by email.` : `${invoice.number} is ready to share.`,
     }
   })
 }

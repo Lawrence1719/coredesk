@@ -1,33 +1,46 @@
 import { auth } from "@templates/auth"
-import { requireOrg } from "@templates/auth/guards"
-import { getFeatures, type ModuleKey } from "@templates/features"
 import { unreadCount } from "@templates/notifications"
-import { allowedHrefs } from "@templates/shell/server"
+import { CalendarProvider } from "@templates/ui/calendar-context"
 import { headers } from "next/headers"
 
 import { NotificationBell } from "@/components/notification-bell"
+import { QuickCreate } from "@/components/quick-create"
 import { Shell } from "@/components/shell"
-import { nav } from "@/config/nav"
+import { centerAccess } from "@/lib/notification-center"
+import { quickChoices } from "@/lib/quick-create"
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
-  const { user, orgId } = await requireOrg()
-  const features = await getFeatures(orgId)
-  const [orgs, allowed, unread] = await Promise.all([
+  const {
+    desk: { user, orgId, allowed, features },
+    owner,
+    memberId,
+  } = await centerAccess()
+  const [orgs, unread, choices] = await Promise.all([
     auth.api.listOrganizations({ headers: await headers() }),
-    allowedHrefs(nav, (f) => features.modules[f as ModuleKey] !== false),
-    unreadCount({ userId: user.id, orgId }),
+    unreadCount(owner),
+    quickChoices(),
   ])
 
   return (
-    <Shell
-      allowed={allowed}
-      user={{ name: user.name, email: user.email, image: user.image }}
-      orgs={orgs.map((o) => ({ id: o.id, name: o.name }))}
-      activeOrgId={orgId}
-      // Keyed by org so switching orgs resets the count.
-      topbarActions={<NotificationBell key={orgId} initialUnread={unread} />}
-    >
-      {children}
-    </Shell>
+    <CalendarProvider timeZone={features.business.timeZone}>
+      <Shell
+        allowed={allowed}
+        memberId={memberId}
+        user={{ name: user.name, email: user.email, image: user.image }}
+        orgs={orgs.map((o) => ({ id: o.id, name: o.name }))}
+        activeOrgId={orgId}
+        // Keyed by org so switching orgs resets the count.
+        topbarActions={
+          <>
+            {choices.length > 0 && (
+              <QuickCreate key={`create:${memberId}`} orgId={orgId} choices={choices} />
+            )}
+            <NotificationBell key={memberId} memberId={memberId} initialUnread={unread} />
+          </>
+        }
+      >
+        {children}
+      </Shell>
+    </CalendarProvider>
   )
 }

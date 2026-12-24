@@ -8,6 +8,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core"
 
@@ -49,6 +50,9 @@ export const moneyEntry = pgTable(
   (t) => [
     index("money_entry_org_time_idx").on(t.orgId, t.occurredAt.desc()),
     index("money_entry_customer_idx").on(t.customerId),
+    uniqueIndex("money_entry_payroll_currency")
+      .on(t.orgId, t.refId, t.currency)
+      .where(sql`${t.source}='payroll'`),
     index("money_entry_ref_idx").on(t.refType, t.refId),
     foreignKey({
       name: "money_entry_customer_fk",

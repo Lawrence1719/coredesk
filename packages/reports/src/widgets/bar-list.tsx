@@ -1,3 +1,4 @@
+import { EmptyState } from "@templates/ui/states"
 import type { BreakdownRow } from "../types"
 
 /**
@@ -18,7 +19,7 @@ export function BarList({
     <section className="rounded-xl border p-5">
       <h2 className="text-sm font-medium">{title}</h2>
       {rows.length === 0 ? (
-        <p className="mt-4 text-sm text-muted-foreground">{empty}</p>
+        <EmptyState compact className="px-0 pb-0" title={empty} />
       ) : (
         <ul className="mt-4 grid gap-2">
           {rows.map((r) => (

@@ -1,37 +1,188 @@
-import type { ComponentProps } from "react"
+"use client"
 
+import { type ReactNode, useId } from "react"
 import { cn } from "./cn"
+import { DatePicker } from "./date-picker"
+import { DateTimePicker } from "./date-time-picker"
+import { useFieldError } from "./form-actions"
+import { Select, type SelectProps } from "./select"
 
-const control =
-  "h-9 rounded-md border bg-transparent px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+export { ActionForm, CancelButton, FormActions, SubmitButton } from "./form-actions"
+export { Select, type SelectChange, type SelectProps } from "./select"
 
-export function Field({
+/** Labeled inputs with inline errors, shared by the module forms. */
+export const control =
+  "w-full min-w-0 rounded-md border bg-transparent px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring aria-invalid:border-danger"
+
+export function Labeled({
+  id: providedId,
   label,
+  error,
   hint,
   className,
-  ...props
-}: ComponentProps<"input"> & { label: string; hint?: string }) {
+  children,
+}: {
+  id?: string
+  label: string
+  error?: string
+  hint?: string
+  className?: string
+  children: (id: string, describedBy?: string) => ReactNode
+}) {
+  const generatedId = useId()
+  const id = providedId ?? generatedId
+  const describedBy = error ? `${id}-err` : hint ? `${id}-hint` : undefined
   return (
-    <label className={cn("grid gap-1.5 text-sm", className)}>
-      <span className="font-medium">{label}</span>
-      <input className={control} {...props} />
-      {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
-    </label>
+    <div
+      data-field-error={error ? "" : undefined}
+      className={cn("grid min-w-0 content-start gap-1.5 text-sm", className)}
+    >
+      <label htmlFor={id} className="font-medium">
+        {label}
+      </label>
+      {children(id, describedBy)}
+      {error ? (
+        <span id={`${id}-err`} className="text-xs text-danger">
+          {error}
+        </span>
+      ) : (
+        hint && (
+          <span id={`${id}-hint`} className="text-xs text-muted-foreground">
+            {hint}
+          </span>
+        )
+      )}
+    </div>
   )
 }
 
-/** The app's own dropdown (searchable, same look everywhere). */
-export { Select, type SelectChange, type SelectProps } from "./select"
+export function Input({
+  label,
+  error: fieldError,
+  hint,
+  className,
+  ...props
+}: React.ComponentProps<"input"> & { label: string; error?: string; hint?: string }) {
+  const error = useFieldError(props.name, fieldError)
+  return (
+    <Labeled id={props.id} label={label} error={error} hint={hint} className={className}>
+      {(id, d) =>
+        props.type === "date" ? (
+          // Same calendar in every browser; posts "YYYY-MM-DD" under `name` like the native one.
+          <DatePicker
+            id={id}
+            aria-invalid={!!error || undefined}
+            aria-describedby={d}
+            name={props.name}
+            value={props.value as string | undefined}
+            defaultValue={props.defaultValue as string | undefined}
+            min={props.min as string | undefined}
+            max={props.max as string | undefined}
+            disabled={props.disabled}
+            placeholder={props.placeholder}
+            clearable={!props.required}
+            onChange={
+              props.onChange
+                ? (e) => props.onChange?.(e as unknown as React.ChangeEvent<HTMLInputElement>)
+                : undefined
+            }
+            className="w-full"
+          />
+        ) : (
+          <input
+            id={id}
+            aria-invalid={!!error || undefined}
+            aria-describedby={d}
+            className={cn(control, "h-9")}
+            {...props}
+          />
+        )
+      }
+    </Labeled>
+  )
+}
 
-/** The browser's select, for the rare place a native control is wanted. */
-export function NativeSelect({ className, ...props }: ComponentProps<"select">) {
-  return <select className={cn(control, "px-2", className)} {...props} />
+export function DateTimeField({
+  label,
+  name,
+  error: fieldError,
+  className,
+}: {
+  label: string
+  name: string
+  error?: string
+  className?: string
+}) {
+  const error = useFieldError(name, fieldError)
+  return (
+    <Labeled label={label} error={error} className={className}>
+      {(id, describedBy) => (
+        <DateTimePicker
+          id={id}
+          label={label}
+          name={name}
+          aria-invalid={!!error}
+          aria-describedby={describedBy}
+        />
+      )}
+    </Labeled>
+  )
+}
+
+export function Choice({
+  label,
+  hint,
+  error: fieldError,
+  className,
+  children,
+  ...props
+}: SelectProps & { label: string; error?: string; hint?: string }) {
+  const error = useFieldError(props.name, fieldError)
+  return (
+    <Labeled id={props.id} label={label} hint={hint} error={error} className={className}>
+      {(id, d) => (
+        <Select
+          id={id}
+          aria-invalid={!!error || undefined}
+          aria-describedby={d}
+          className="w-full"
+          {...props}
+        >
+          {children}
+        </Select>
+      )}
+    </Labeled>
+  )
+}
+
+export { Input as Field }
+export function Textarea({
+  label,
+  hint,
+  error: fieldError,
+  className,
+  ...props
+}: React.ComponentProps<"textarea"> & { label: string; hint?: string; error?: string }) {
+  const error = useFieldError(props.name, fieldError)
+  return (
+    <Labeled id={props.id} label={label} hint={hint} error={error} className={className}>
+      {(id, d) => (
+        <textarea
+          {...props}
+          id={id}
+          aria-invalid={!!error || undefined}
+          aria-describedby={d}
+          className={cn(control, "py-2")}
+        />
+      )}
+    </Labeled>
+  )
 }
 
 export function ErrorText({ children }: { children?: string | null }) {
   if (!children) return null
   return (
-    <p role="alert" className="text-sm text-danger">
+    <p role="alert" tabIndex={-1} className="text-sm text-danger">
       {children}
     </p>
   )

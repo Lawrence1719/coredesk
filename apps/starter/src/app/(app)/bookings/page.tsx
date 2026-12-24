@@ -10,12 +10,14 @@ import {
   localParts,
   STATUS_LABELS,
 } from "@templates/bookings"
-import { Card, PageHeader } from "@templates/ui/card"
+import { PageHeader } from "@templates/ui/card"
 import { cn } from "@templates/ui/cn"
+import { EmptyState } from "@templates/ui/states"
 import { Plus, Settings } from "lucide-react"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { redirect } from "next/navigation"
+import { BusinessStatus } from "@/components/business-status"
 
 export const metadata: Metadata = { title: "Bookings" }
 
@@ -91,19 +93,18 @@ export default async function BookingsPage({ searchParams }: PageProps<"/booking
       </dl>
 
       {resources.length === 0 ? (
-        <Card className="text-sm">
-          {canManage ? (
-            <>
-              Start in{" "}
-              <Link href="/bookings/setup" className="underline">
-                setup
+        <EmptyState
+          className="rounded-xl border"
+          title="Bookings haven’t been set up yet."
+          description={canManage ? "Add your services and choose who can be booked." : undefined}
+          actions={
+            canManage && (
+              <Link href="/bookings/setup" className="underline underline-offset-4">
+                Set up bookings
               </Link>
-              : add your services and who can be booked.
-            </>
-          ) : (
-            "Bookings haven't been set up yet."
-          )}
-        </Card>
+            )
+          }
+        />
       ) : (
         <>
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -188,15 +189,9 @@ export default async function BookingsPage({ searchParams }: PageProps<"/booking
                             </span>
                             <span className="text-xs text-muted-foreground">{b.resourceName}</span>
                             {b.status !== "confirmed" && (
-                              <span
-                                className={cn(
-                                  "rounded-full border px-2 py-0.5 text-xs",
-                                  b.status === "pending" && "border-danger/50 text-danger",
-                                  b.status === "completed" && "border-success/40 text-success",
-                                )}
-                              >
+                              <BusinessStatus status={b.status}>
                                 {STATUS_LABELS[b.status]}
-                              </span>
+                              </BusinessStatus>
                             )}
                             {b.source === "online" && (
                               <span className="text-xs text-muted-foreground">online</span>

@@ -1,17 +1,46 @@
 "use server"
 
+import { audit } from "@templates/audit"
 import { AuthError, requirePermission } from "@templates/auth/guards"
-import { retryDelivery } from "@templates/events"
+import { retryDeliveryNow } from "@templates/events"
+import { z } from "zod"
 
-import { flushEvents } from "@/lib/events"
+import { registerSubscribers } from "@/lib/events"
 
-/** Retries a delivery that gave up, now. Owners and admins (audit: read). */
-export async function retryDeliveryAction(eventId: string, subscriber: string) {
+const failure = {
+  stale: "This delivery changed or is no longer due. Check the latest status.",
+  unavailable: "This connection is unavailable. Reconcile the original record before retrying.",
+  disabled: "The required module or automation is disabled. Review business settings first.",
+  failed: "Delivery failed again. Check the error before retrying.",
+}
+
+export async function retryDeliveryAction(
+  orgId: string,
+  eventId: string,
+  subscriber: string,
+  attempts: number,
+) {
   try {
-    const { orgId } = await requirePermission({ audit: ["read"] })
-    if (!(await retryDelivery(orgId, eventId, subscriber)))
-      return { ok: false as const, error: "Nothing to retry." }
-    await flushEvents(orgId)
+    const ctx = await requirePermission({ audit: ["read", "retry"] })
+    if (
+      ctx.orgId !== orgId ||
+      !z.uuid().safeParse(eventId).success ||
+      typeof subscriber !== "string" ||
+      !/^[a-z0-9_.:-]{1,80}$/.test(subscriber) ||
+      !Number.isSafeInteger(attempts) ||
+      attempts < 1
+    )
+      return { ok: false as const, error: failure.stale }
+
+    registerSubscribers()
+    const outcome = await retryDeliveryNow(ctx.orgId, eventId, subscriber, attempts)
+    if (outcome === "done" || outcome === "failed") {
+      await audit(ctx, "event.retried", `Retried ${subscriber}: ${outcome}`, {
+        target: { type: "business_event", id: eventId },
+        metadata: { subscriber, attempt: attempts + 1, outcome },
+      })
+    }
+    if (outcome !== "done") return { ok: false as const, error: failure[outcome] }
     return { ok: true as const }
   } catch (e) {
     if (e instanceof AuthError)

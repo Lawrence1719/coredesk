@@ -1,7 +1,7 @@
 import "server-only"
 
 import { audit } from "@templates/audit"
-import { db } from "@templates/db"
+import { db, type TableParams, tableWindow } from "@templates/db"
 import {
   bom,
   bomComponent,
@@ -487,11 +487,29 @@ export async function deleteWorkOrder(ctx: ProductionContext, id: string) {
 
 export async function listWorkOrders(
   orgId: string,
-  opts: { status?: WorkOrderStatus | WorkOrderStatus[]; productId?: string; limit?: number } = {},
+  opts: {
+    table?: TableParams
+    status?: WorkOrderStatus | WorkOrderStatus[]
+    productId?: string
+    limit?: number
+  } = {},
 ) {
+  const pagination = tableWindow(
+    opts.table,
+    {
+      number: workOrder.number,
+      product: product.name,
+      made: workOrder.producedMilli,
+      due: workOrder.dueOn,
+      status: workOrder.status,
+    },
+    [workOrder.number, product.name, location.name, salesOrder.number],
+    opts.limit,
+  )
   const statuses = opts.status ? (Array.isArray(opts.status) ? opts.status : [opts.status]) : null
   return db
     .select({
+      ...pagination.count,
       wo: workOrder,
       productName: product.name,
       unit: product.unit,
@@ -504,6 +522,7 @@ export async function listWorkOrders(
     .leftJoin(salesOrder, eq(salesOrder.id, workOrder.salesOrderId))
     .where(
       and(
+        pagination.search,
         eq(workOrder.orgId, orgId),
         statuses ? inArray(workOrder.status, statuses) : undefined,
         opts.productId && isUuid(opts.productId)
@@ -511,8 +530,9 @@ export async function listWorkOrders(
           : undefined,
       ),
     )
-    .orderBy(desc(workOrder.createdAt))
-    .limit(Math.min(Math.max(opts.limit ?? 100, 1), 500))
+    .orderBy(...pagination.order(desc(workOrder.createdAt), desc(workOrder.id)))
+    .limit(pagination.limit)
+    .offset(pagination.offset)
 }
 
 async function onHandAt(t: Db, productIds: string[], locationId?: string) {

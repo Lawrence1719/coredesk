@@ -260,6 +260,55 @@
       "when": 1794782783272,
       "tag": "0036_roles_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1798035291869,
+      "tag": "0037_module_write_guards",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1798039706183,
+      "tag": "0038_standalone_catalog",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1798045751856,
+      "tag": "0039_retail_workflows",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1798076332545,
+      "tag": "0040_retail_scope",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1798080423434,
+      "tag": "0041_workspace_preferences",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1798105981067,
+      "tag": "0042_custom_fields",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1798112624054,
+      "tag": "0043_payroll_runs",
+      "breakpoints": true
     }
   ]
 }

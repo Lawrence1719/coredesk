@@ -16,17 +16,17 @@
   },
   "dependencies": {
     "@templates/db": "workspace:*",
-    "better-auth": "1.7.19",
-    "next": "16.4.6",
-    "server-only": "^0.0.1",
-    "zod": "4.6.7",
+    "better-auth": "catalog:",
+    "next": "catalog:",
+    "server-only": "catalog:",
+    "zod": "catalog:",
     "@templates/audit": "workspace:*",
-    "drizzle-orm": "0.45.4",
+    "drizzle-orm": "catalog:",
     "@templates/notifications": "workspace:*"
   },
   "devDependencies": {
     "@templates/config": "workspace:*",
-    "@types/node": "^24",
-    "typescript": "^5"
+    "@types/node": "catalog:",
+    "typescript": "catalog:"
   }
 }

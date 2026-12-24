@@ -1,30 +1,39 @@
 import { can, requirePermission } from "@templates/auth/guards"
-import { db } from "@templates/db"
-import { hrDepartment } from "@templates/db/schema"
-import { EXPENSE_CATEGORIES, formatMoney, listExpenses } from "@templates/expenses"
+import {
+  EXPENSE_STATUSES,
+  type ExpenseStatus,
+  formatMoney,
+  listExpenses,
+  STATUS_LABELS,
+} from "@templates/expenses"
 import { Card, PageHeader } from "@templates/ui/card"
-import { asc, eq } from "drizzle-orm"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { redirect } from "next/navigation"
-
 import { ExpenseForm, ExpenseStatusBadge } from "@/components/expenses"
+import { RecordTable } from "@/components/record-table"
+import { expenseForm } from "@/lib/creation-forms"
 import { currentFeatures } from "@/lib/features"
+import { pageInfo, tableParams } from "@/lib/table"
 
 export const metadata: Metadata = { title: "Expenses" }
 
-export default async function ExpensesPage() {
+export default async function ExpensesPage({ searchParams }: PageProps<"/expenses">) {
+  const sp = await searchParams
+  const table = tableParams(sp)
   const { user, orgId } = await requirePermission({ expense: ["submit"] }).catch(() =>
     redirect("/dashboard"),
   )
   const seeAll = await can({ expense: ["read"] })
-  const [rows, departments, features] = await Promise.all([
-    listExpenses(orgId, seeAll ? {} : { submittedBy: user.id }),
-    db
-      .select({ id: hrDepartment.id, name: hrDepartment.name })
-      .from(hrDepartment)
-      .where(eq(hrDepartment.orgId, orgId))
-      .orderBy(asc(hrDepartment.name)),
+  const [rows, form, features] = await Promise.all([
+    listExpenses(orgId, {
+      table,
+      status: EXPENSE_STATUSES.includes(sp.status as ExpenseStatus)
+        ? (sp.status as ExpenseStatus)
+        : undefined,
+      submittedBy: seeAll ? undefined : user.id,
+    }),
+    expenseForm({ orgId }),
     currentFeatures(),
   ])
   const posted = rows.filter((r) => r.expense.status === "approved")
@@ -46,27 +55,36 @@ export default async function ExpensesPage() {
         }
       />
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
-        <Card className="overflow-x-auto p-0">
-          {rows.length === 0 ? (
-            <p className="p-5 text-sm text-muted-foreground">No expenses yet.</p>
-          ) : (
-            <table className="w-full text-sm">
-              <thead className="border-b text-left text-xs text-muted-foreground">
-                <tr>
-                  <th className="px-4 py-2 font-medium">Date</th>
-                  <th className="px-4 py-2 font-medium">What</th>
-                  {seeAll && <th className="px-4 py-2 font-medium">By</th>}
-                  <th className="px-4 py-2 text-right font-medium">Amount</th>
-                  <th className="px-4 py-2 font-medium">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {rows.map(({ expense: e, submittedByName, departmentName }) => (
-                  <tr key={e.id}>
-                    <td className="px-4 py-2.5 whitespace-nowrap text-muted-foreground">
-                      {e.spentOn}
-                    </td>
-                    <td className="px-4 py-2.5">
+        <div className="grid min-w-0 content-start gap-2">
+          <RecordTable
+            filters={[
+              {
+                key: "status",
+                label: "All statuses",
+                options: EXPENSE_STATUSES.map((value) => ({ value, label: STATUS_LABELS[value] })),
+              },
+            ]}
+            scope={orgId}
+            label="Expenses"
+            {...pageInfo(table, rows)}
+            search="Description, category or department…"
+            empty="No expenses yet."
+            columns={[
+              { key: "date", label: "Date", sortable: true },
+              { key: "what", label: "What", sortable: true },
+              ...(seeAll ? [{ key: "by", label: "By", sortable: true, secondary: true }] : []),
+              { key: "amount", label: "Amount", sortable: true, numeric: true },
+              { key: "status", label: "Status", sortable: true, secondary: true },
+            ]}
+            rows={rows.map(({ expense: e, submittedByName, departmentName }) => {
+              return {
+                id: e.id,
+                label: e.description,
+                links: [{ label: "Open record", href: `/expenses/${e.id}` }],
+                cells: {
+                  date: <div className="whitespace-nowrap text-muted-foreground">{e.spentOn}</div>,
+                  what: (
+                    <>
                       <Link href={`/expenses/${e.id}`} className="font-medium hover:underline">
                         {e.description}
                       </Link>
@@ -74,35 +92,25 @@ export default async function ExpensesPage() {
                         {e.category}
                         {departmentName && ` · ${departmentName}`}
                       </span>
-                    </td>
-                    {seeAll && <td className="px-4 py-2.5">{submittedByName ?? "Someone"}</td>}
-                    <td className="px-4 py-2.5 text-right tabular-nums">
+                    </>
+                  ),
+                  by: seeAll ? (submittedByName ?? "Someone") : null,
+                  amount: (
+                    <div className="text-right tabular-nums">
                       {formatMoney(e.amountCents, e.currency)}
-                    </td>
-                    <td className="px-4 py-2.5">
-                      <ExpenseStatusBadge status={e.status} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-              {byCurrency.size > 0 && (
-                <tfoot className="border-t text-sm">
-                  {[...byCurrency].map(([cur, cents]) => (
-                    <tr key={cur}>
-                      <td className="px-4 py-2.5 font-medium" colSpan={seeAll ? 3 : 2}>
-                        Approved, {cur}
-                      </td>
-                      <td className="px-4 py-2.5 text-right font-semibold tabular-nums">
-                        {formatMoney(cents, cur)}
-                      </td>
-                      <td />
-                    </tr>
-                  ))}
-                </tfoot>
-              )}
-            </table>
-          )}
-        </Card>
+                    </div>
+                  ),
+                  status: <ExpenseStatusBadge status={e.status} />,
+                },
+              }
+            })}
+          />
+          {[...byCurrency].map(([cur, cents]) => (
+            <p key={cur} className="text-right text-sm font-medium tabular-nums">
+              Approved on this page · {formatMoney(cents, cur)}
+            </p>
+          ))}
+        </div>
         <Card className="grid content-start gap-4 p-5">
           <div>
             <h2 className="font-semibold">Record an expense</h2>
@@ -112,11 +120,7 @@ export default async function ExpensesPage() {
                 : "It counts as money out straight away."}
             </p>
           </div>
-          <ExpenseForm
-            currency={features.business.currency}
-            categories={[...EXPENSE_CATEGORIES]}
-            departments={departments}
-          />
+          <ExpenseForm {...form} />
         </Card>
       </div>
     </div>

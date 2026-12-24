@@ -1,14 +1,14 @@
 import { can, requirePermission } from "@templates/auth/guards"
 import { listMemberships, listPlans, membershipSummary } from "@templates/memberships"
 import { MEMBERSHIP_FILTER_STATES, STATE_LABELS } from "@templates/memberships/definitions"
-import { Card, PageHeader } from "@templates/ui/card"
+import { PageHeader } from "@templates/ui/card"
 import { cn } from "@templates/ui/cn"
-import { Select } from "@templates/ui/form"
 import { Plus, ScanLine } from "lucide-react"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { redirect } from "next/navigation"
 import { StateBadge } from "@/components/memberships"
+import { RecordTable } from "@/components/record-table"
 
 export const metadata: Metadata = { title: "Memberships" }
 
@@ -37,7 +37,6 @@ export default async function MembershipsPage({ searchParams }: PageProps<"/memb
       can({ membership: ["checkin"] }),
       can({ membership: ["manage"] }),
     ])
-  const pages = Math.max(1, Math.ceil(total / pageSize))
   const qs = (patch: Record<string, string | number | undefined>) => {
     const p = new URLSearchParams()
     for (const [k, v] of Object.entries({ ...filter, ...patch }))
@@ -128,110 +127,68 @@ export default async function MembershipsPage({ searchParams }: PageProps<"/memb
             </Link>
           ))}
         </nav>
-        <form action="/memberships" className="flex flex-wrap gap-2">
-          {filter.state && <input type="hidden" name="state" value={filter.state} />}
-          <Select
-            name="plan"
-            defaultValue={filter.plan ?? ""}
-            aria-label="Plan"
-            className="h-9 rounded-md border bg-transparent px-2 text-sm"
-          >
-            <option value="">All plans</option>
-            {plans.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </Select>
-          <input
-            type="search"
-            name="q"
-            defaultValue={filter.q ?? ""}
-            aria-label="Search members"
-            placeholder="Name, email or phone…"
-            className="h-9 w-full rounded-md border bg-transparent px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-56"
-          />
-        </form>
       </div>
 
-      <Card className="overflow-hidden p-0">
-        {rows.length === 0 ? (
-          <p className="p-10 text-center text-sm text-muted-foreground">
-            {filter.state || filter.q || filter.plan ? "Nobody matches." : "No memberships yet."}
-          </p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="border-b bg-muted text-left text-xs text-muted-foreground">
-                <tr>
-                  <th className="px-4 py-2.5 font-medium">Member</th>
-                  <th className="hidden px-4 py-2.5 font-medium sm:table-cell">Plan</th>
-                  <th className="px-4 py-2.5 font-medium">Until</th>
-                  <th className="hidden px-4 py-2.5 font-medium md:table-cell">Last visit</th>
-                  <th className="px-4 py-2.5 font-medium">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {rows.map((m) => (
-                  <tr key={m.id} className="hover:bg-muted/50">
-                    <td className="px-4 py-3">
-                      <Link href={`/memberships/${m.id}`} className="font-medium hover:underline">
-                        {m.customerName}
-                      </Link>
-                      {m.customerEmail && (
-                        <span className="block text-xs text-muted-foreground">
-                          {m.customerEmail}
-                        </span>
-                      )}
-                    </td>
-                    <td className="hidden px-4 py-3 sm:table-cell">{m.planName}</td>
-                    <td className="whitespace-nowrap px-4 py-3 tabular-nums">
-                      {longDay(m.periodEnd)}
-                      {m.autoRenew && m.status === "active" && (
-                        <span className="block text-xs text-muted-foreground">
-                          renews automatically
-                        </span>
-                      )}
-                    </td>
-                    <td className="hidden whitespace-nowrap px-4 py-3 text-muted-foreground md:table-cell">
-                      {m.lastVisit ? stamp.format(m.lastVisit) : "—"}
-                    </td>
-                    <td className="px-4 py-3">
-                      <StateBadge state={m.state} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Card>
-
-      {total > pageSize && (
-        <nav className="flex items-center justify-between text-sm" aria-label="Pagination">
-          <span className="text-muted-foreground">
-            {total} memberships · page {page} of {pages}
-          </span>
-          <div className="flex gap-2">
-            {page > 1 && (
-              <Link
-                className="rounded-md border px-3 py-1.5 hover:bg-accent"
-                href={qs({ page: page - 1 })}
-              >
-                Previous
-              </Link>
-            )}
-            {page < pages && (
-              <Link
-                className="rounded-md border px-3 py-1.5 hover:bg-accent"
-                href={qs({ page: page + 1 })}
-              >
-                Next
-              </Link>
-            )}
-          </div>
-        </nav>
-      )}
+      <RecordTable
+        extraFilters={["state"]}
+        scope={orgId}
+        label="Memberships"
+        page={page}
+        pageSize={pageSize}
+        total={total}
+        search="Member name or email…"
+        filters={[
+          {
+            key: "plan",
+            label: "All plans",
+            options: plans.map((p) => ({ value: p.id, label: p.name })),
+          },
+        ]}
+        empty="No memberships in this view."
+        columns={[
+          { key: "member", label: "Member", sortable: true },
+          { key: "plan", label: "Plan", sortable: true, secondary: true },
+          { key: "until", label: "Until", sortable: true },
+          { key: "visit", label: "Last visit", sortable: true, secondary: true },
+          { key: "state", label: "Status", secondary: true },
+        ]}
+        rows={rows.map((m) => {
+          return {
+            id: m.id,
+            label: m.customerName,
+            links: [{ label: "Open record", href: `/memberships/${m.id}` }],
+            cells: {
+              member: (
+                <>
+                  <Link href={`/memberships/${m.id}`} className="font-medium hover:underline">
+                    {m.customerName}
+                  </Link>
+                  {m.customerEmail && (
+                    <span className="block text-xs text-muted-foreground">{m.customerEmail}</span>
+                  )}
+                </>
+              ),
+              plan: m.planName,
+              until: (
+                <div className="whitespace-nowrap tabular-nums">
+                  {longDay(m.periodEnd)}
+                  {m.autoRenew && m.status === "active" && (
+                    <span className="block text-xs text-muted-foreground">
+                      renews automatically
+                    </span>
+                  )}
+                </div>
+              ),
+              visit: (
+                <div className="whitespace-nowrap text-muted-foreground">
+                  {m.lastVisit ? stamp.format(m.lastVisit) : "—"}
+                </div>
+              ),
+              state: <StateBadge state={m.state} />,
+            },
+          }
+        })}
+      />
     </div>
   )
 }

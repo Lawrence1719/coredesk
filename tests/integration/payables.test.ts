@@ -209,7 +209,13 @@ describe("bills", () => {
     const s = await setup()
     subscribe("payables.settle-bill", "approval.decided", async (e) => {
       if (e.payload.docType === "supplier_bill")
-        await settleBill(e.orgId, e.payload.docId, e.payload.approved, e.actorId)
+        await settleBill(
+          e.orgId,
+          e.payload.docId,
+          e.payload.approved,
+          e.actorId,
+          e.payload.requestId,
+        )
     })
     await createRule(s.ctx, {
       docType: "supplier_bill",

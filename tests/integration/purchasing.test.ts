@@ -167,7 +167,13 @@ describe("purchase requests", () => {
     const s = await setup()
     subscribe("purchasing.settle-request", "approval.decided", async (e) => {
       if (e.payload.docType === "purchase_requisition")
-        await settleRequest(e.orgId, e.payload.docId, e.payload.approved, e.actorId)
+        await settleRequest(
+          e.orgId,
+          e.payload.docId,
+          e.payload.approved,
+          e.actorId,
+          e.payload.requestId,
+        )
     })
     await createRule(s.ctx, {
       docType: "purchase_requisition",
@@ -326,7 +332,13 @@ describe("purchase orders", () => {
     const s = await setup()
     subscribe("purchasing.settle-order", "approval.decided", async (e) => {
       if (e.payload.docType === "purchase_order")
-        await settleOrder(e.orgId, e.payload.docId, e.payload.approved, e.actorId)
+        await settleOrder(
+          e.orgId,
+          e.payload.docId,
+          e.payload.approved,
+          e.actorId,
+          e.payload.requestId,
+        )
     })
     await createRule(s.ctx, {
       docType: "purchase_order",

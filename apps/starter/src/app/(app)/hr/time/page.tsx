@@ -1,14 +1,15 @@
-import { requirePermission } from "@templates/auth/guards"
+import { can, requirePermission } from "@templates/auth/guards"
 import { timesheet } from "@templates/hr"
-import { addDays, formatHours, isDay } from "@templates/hr/definitions"
+import { formatHours, isDay } from "@templates/hr/definitions"
 import { Card, PageHeader } from "@templates/ui/card"
 import { cn } from "@templates/ui/cn"
-import { Download } from "lucide-react"
+import { ExportMenu } from "@templates/ui/export-menu"
+import { EmptyState } from "@templates/ui/states"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { redirect } from "next/navigation"
-
-import { formatHrDay, formatLongDay } from "@/components/hr-format"
+import { formatHrDay } from "@/components/hr-format"
+import { HrWeek } from "@/components/hr-week"
 
 export const metadata: Metadata = { title: "Timesheets" }
 
@@ -17,8 +18,7 @@ export default async function TimesheetsPage({ searchParams }: PageProps<"/hr/ti
   const sp = await searchParams
   const w = Array.isArray(sp.week) ? sp.week[0] : sp.week
   const sheet = await timesheet(ctx, { week: w && isDay(w) ? w : undefined })
-  const prev = addDays(sheet.weekStart, -7)
-  const next = addDays(sheet.weekStart, 7)
+  const payroll = await can({ hr: ["manage"] })
   const total = sheet.people.reduce((n, p) => n + p.totalMinutes, 0)
 
   return (
@@ -27,36 +27,23 @@ export default async function TimesheetsPage({ searchParams }: PageProps<"/hr/ti
         title="Timesheets"
         description={`Clocked time, ${sheet.timeZone}. Over ${sheet.weeklyHours}h a week counts as overtime.`}
         actions={
-          <a
-            href={`/hr/time/export?week=${sheet.weekStart}`}
-            className="inline-flex h-9 items-center gap-2 rounded-md border px-4 text-sm font-medium hover:bg-accent [&_svg]:size-4"
-          >
-            <Download /> CSV
-          </a>
+          <div className="flex flex-wrap gap-2">
+            {payroll && (
+              <Link
+                className="rounded-md border px-3 py-2 text-sm font-medium hover:bg-accent"
+                href={`/hr/payroll?week=${sheet.weekStart}`}
+              >
+                Review payroll
+              </Link>
+            )}
+            <ExportMenu href={`/hr/time/export?week=${sheet.weekStart}`} />
+          </div>
         }
       />
-      <nav className="flex items-center justify-between gap-2 text-sm" aria-label="Week">
-        <Link
-          href={`/hr/time?week=${prev}`}
-          className="rounded-md border px-3 py-1.5 hover:bg-accent"
-        >
-          ← Previous
-        </Link>
-        <p className="font-medium">
-          {formatHrDay(sheet.weekStart)} – {formatLongDay(addDays(sheet.weekStart, 6))}
-        </p>
-        <Link
-          href={`/hr/time?week=${next}`}
-          className="rounded-md border px-3 py-1.5 hover:bg-accent"
-        >
-          Next →
-        </Link>
-      </nav>
+      <HrWeek week={sheet.weekStart} timeZone={sheet.timeZone} />
       <Card className="overflow-hidden p-0">
         {sheet.people.length === 0 ? (
-          <p className="p-10 text-center text-sm text-muted-foreground">
-            No time clocked this week.
-          </p>
+          <EmptyState title="No time clocked this week." />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">

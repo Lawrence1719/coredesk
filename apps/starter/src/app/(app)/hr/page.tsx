@@ -1,13 +1,14 @@
 import { can, requirePermission } from "@templates/auth/guards"
 import { directory, hrSummary, listDepartments, listEmployees } from "@templates/hr"
 import { EMPLOYMENT_LABELS } from "@templates/hr/definitions"
-import { Card, PageHeader } from "@templates/ui/card"
+import { PageHeader } from "@templates/ui/card"
 import { cn } from "@templates/ui/cn"
-import { Select } from "@templates/ui/form"
 import { Plus } from "lucide-react"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { redirect } from "next/navigation"
+import { RecordTable } from "@/components/record-table"
+import { pageInfo, tableParams } from "@/lib/table"
 
 export const metadata: Metadata = { title: "Staff" }
 
@@ -28,13 +29,15 @@ export default async function StaffPage({ searchParams }: PageProps<"/hr">) {
     can({ hr: ["approve"] }),
     listDepartments({ orgId }),
   ])
+  const table = tableParams(raw)
   const [summary, full, dir] = await Promise.all([
     canRead ? hrSummary({ orgId }) : null,
-    canRead ? listEmployees({ orgId }, raw) : null,
-    canRead ? null : directory({ orgId }, raw),
+    canRead ? listEmployees({ orgId }, raw, table) : null,
+    canRead ? null : directory({ orgId }, raw, table),
   ])
-  const filter: { q?: string; department?: string; status?: string } =
-    full?.filter ?? dir?.filter ?? {}
+  type StaffRow = NonNullable<typeof full>["rows"][number]
+  type DirectoryRow = NonNullable<typeof dir>["rows"][number]
+  const rows: (StaffRow | DirectoryRow)[] = full?.rows ?? dir?.rows ?? []
   const time = summary ? timeFmt(summary.timeZone) : null
 
   return (
@@ -126,101 +129,78 @@ export default async function StaffPage({ searchParams }: PageProps<"/hr">) {
         </div>
       )}
 
-      <form action="/hr" className="flex flex-wrap items-end gap-2 text-sm">
-        <input
-          type="search"
-          name="q"
-          defaultValue={filter.q ?? ""}
-          aria-label="Search people"
-          placeholder="Name, title or email…"
-          className="h-9 min-w-0 flex-1 rounded-md border bg-transparent px-3 outline-none focus-visible:ring-2 focus-visible:ring-ring sm:max-w-64"
-        />
-        <Select name="department" defaultValue={filter.department ?? ""} aria-label="Department">
-          <option value="">All departments</option>
-          {departments.map((d) => (
-            <option key={d.id} value={d.id}>
-              {d.name}
-            </option>
-          ))}
-        </Select>
-        {canRead && (
-          <Select name="status" defaultValue={filter.status ?? "active"} aria-label="Status">
-            <option value="active">Current staff</option>
-            <option value="left">People who left</option>
-          </Select>
-        )}
-        <button type="submit" className="h-9 rounded-md border px-4 font-medium hover:bg-accent">
-          Filter
-        </button>
-      </form>
-
-      <Card className="overflow-hidden p-0">
-        {full ? (
-          full.rows.length === 0 ? (
-            <p className="p-10 text-center text-sm text-muted-foreground">
-              {filter.q || filter.department ? "Nobody matches." : "No employees yet."}
-            </p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="border-b bg-muted text-left text-xs text-muted-foreground">
-                  <tr>
-                    <th className="px-4 py-2.5 font-medium">Name</th>
-                    <th className="hidden px-4 py-2.5 font-medium md:table-cell">Department</th>
-                    <th className="hidden px-4 py-2.5 font-medium lg:table-cell">Reports to</th>
-                    <th className="hidden px-4 py-2.5 font-medium sm:table-cell">Type</th>
-                    <th className="px-4 py-2.5 font-medium">Contact</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y">
-                  {full.rows.map((e) => (
-                    <tr key={e.id} className="hover:bg-muted/50">
-                      <td className="px-4 py-3">
-                        <Link
-                          href={`/hr/employees/${e.id}`}
-                          className="font-medium hover:underline"
-                        >
-                          {e.name}
-                        </Link>
-                        <span className="block text-xs text-muted-foreground">
-                          {e.jobTitle ?? "—"}
-                          {!e.linked && " · no app account"}
-                        </span>
-                      </td>
-                      <td className="hidden px-4 py-3 md:table-cell">{e.departmentName ?? "—"}</td>
-                      <td className="hidden px-4 py-3 lg:table-cell">{e.managerName ?? "—"}</td>
-                      <td className="hidden px-4 py-3 sm:table-cell">
-                        {EMPLOYMENT_LABELS[e.employmentType]}
-                      </td>
-                      <td className="px-4 py-3 text-muted-foreground">
-                        {e.workEmail ?? ""}
-                        {e.phone && <span className="block">{e.phone}</span>}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )
-        ) : (
-          <ul className="grid divide-y text-sm sm:grid-cols-2 sm:divide-y-0">
-            {dir?.rows.map((e) => (
-              <li key={e.id} className="px-4 py-3 sm:border-b">
-                <p className="font-medium">{e.name}</p>
-                <p className="text-muted-foreground">
-                  {[e.jobTitle, e.departmentName].filter(Boolean).join(" · ") || "—"}
-                </p>
-                <p className="text-muted-foreground">
-                  {[e.workEmail, e.phone].filter(Boolean).join(" · ")}
-                </p>
-              </li>
-            ))}
-            {dir?.rows.length === 0 && (
-              <li className="p-10 text-center text-muted-foreground">Nobody here yet.</li>
-            )}
-          </ul>
-        )}
-      </Card>
+      <RecordTable
+        scope={orgId}
+        label={full ? "Staff" : "Directory"}
+        {...pageInfo(table, rows)}
+        search="Name, title or email…"
+        filters={[
+          {
+            key: "department",
+            label: "All departments",
+            options: departments.map((d) => ({ value: d.id, label: d.name })),
+          },
+          ...(full
+            ? [
+                {
+                  key: "status",
+                  label: "Current staff",
+                  options: [{ value: "left", label: "People who left" }],
+                },
+              ]
+            : []),
+        ]}
+        empty="No employees yet."
+        emptyDescription={
+          canManage ? "Add an employee to start building your directory." : undefined
+        }
+        columns={[
+          { key: "name", label: "Name", sortable: true },
+          { key: "department", label: "Department", sortable: true, secondary: true },
+          ...(full
+            ? [
+                { key: "manager", label: "Reports to", sortable: true, secondary: true },
+                { key: "type", label: "Type", sortable: true, secondary: true },
+              ]
+            : []),
+          { key: "contact", label: "Contact", sortable: true },
+        ]}
+        rows={rows.map((e) => {
+          const href = `/hr/employees/${e.id}`
+          return {
+            id: e.id,
+            label: e.name,
+            links: full ? [{ href, label: "Open employee" }] : [],
+            cells: {
+              name: (
+                <>
+                  {full ? (
+                    <Link href={href} className="hover:underline">
+                      {e.name}
+                    </Link>
+                  ) : (
+                    <span className="font-medium">{e.name}</span>
+                  )}
+                  <span className="block text-xs text-muted-foreground">
+                    {e.jobTitle ?? "—"}
+                    {"linked" in e && !e.linked && " · no app account"}
+                  </span>
+                </>
+              ),
+              department: e.departmentName ?? "—",
+              ...("employmentType" in e
+                ? { manager: e.managerName ?? "—", type: EMPLOYMENT_LABELS[e.employmentType] }
+                : {}),
+              contact: (
+                <div className="text-muted-foreground">
+                  {e.workEmail}
+                  {e.phone && <span className="block">{e.phone}</span>}
+                </div>
+              ),
+            },
+          }
+        })}
+      />
     </div>
   )
 }

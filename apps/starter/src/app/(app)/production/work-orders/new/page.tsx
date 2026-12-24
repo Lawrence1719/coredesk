@@ -1,6 +1,7 @@
-import { requirePermission } from "@templates/auth/guards"
+import { can, requirePermission } from "@templates/auth/guards"
 import { productionOptions } from "@templates/production"
 import { Card, PageHeader } from "@templates/ui/card"
+import { EmptyState } from "@templates/ui/states"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { redirect } from "next/navigation"
@@ -24,13 +25,22 @@ export default async function NewWorkOrderPage({
         description="Materials and labour come from the product's recipe."
       />
       {o.makeable.length === 0 ? (
-        <Card className="text-sm">
-          No product has a recipe yet.{" "}
-          <Link href="/production/recipes" className="underline underline-offset-2">
-            Add a recipe
-          </Link>{" "}
-          first.
-        </Card>
+        <EmptyState
+          className="rounded-xl border"
+          title="No product has a recipe yet."
+          description="A work order needs a product with a recipe."
+          actions={
+            (await can({ production: ["manage"] })) ? (
+              <Link href="/production/recipes" className="underline underline-offset-2">
+                Add a recipe
+              </Link>
+            ) : (
+              <span className="text-muted-foreground">
+                Ask a production manager to add a recipe.
+              </span>
+            )
+          }
+        />
       ) : (
         <Card className="max-w-3xl">
           <WorkOrderForm

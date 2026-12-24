@@ -4,6 +4,9 @@
   "packageManager": "pnpm@11.10.0",
   "scripts": {
     "dev": "turbo dev",
+    "dev:orb": "node scripts/dev-orb.mjs",
+    "check:stack": "node scripts/check-stack.mjs",
+    "modules:create": "node --experimental-strip-types scripts/create-modules.mjs",
     "build": "turbo build",
     "lint": "biome check .",
     "format": "biome check --write .",
@@ -14,8 +17,8 @@
     "node": ">=22"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.6",
-    "turbo": "2.11.10",
-    "typescript": "^5.9.3"
+    "@biomejs/biome": "catalog:",
+    "turbo": "catalog:",
+    "typescript": "catalog:"
   }
 }

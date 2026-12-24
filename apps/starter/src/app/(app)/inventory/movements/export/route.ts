@@ -1,20 +1,16 @@
-import { AuthError, requirePermission } from "@templates/auth/guards"
+import { AuthError } from "@templates/auth/guards"
 import { movementsCsv } from "@templates/inventory"
+import { requireModulePermission } from "@/lib/module-access"
+import { spreadsheetResponse } from "@/lib/spreadsheet-export"
 
 export async function GET(req: Request) {
-  let ctx: Awaited<ReturnType<typeof requirePermission>>
+  let ctx: Awaited<ReturnType<typeof requireModulePermission>>
   try {
-    ctx = await requirePermission({ inventory: ["read"] })
+    ctx = await requireModulePermission("inventory", { inventory: ["read"] })
   } catch (e) {
     return new Response("Forbidden", { status: e instanceof AuthError ? e.status : 403 })
   }
   const filter = Object.fromEntries(new URL(req.url).searchParams)
-  const csv = await movementsCsv({ orgId: ctx.orgId }, filter)
-  return new Response(csv, {
-    headers: {
-      "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="stock-movements-${new Date().toISOString().slice(0, 10)}.csv"`,
-      "Cache-Control": "no-store",
-    },
-  })
+  const csv = await movementsCsv(ctx, filter)
+  return spreadsheetResponse(req, `stock-movements`, csv, [5, 6])
 }

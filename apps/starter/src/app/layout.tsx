@@ -10,8 +10,9 @@ const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] })
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] })
 
 export const metadata: Metadata = {
-  title: { default: "Starter", template: "%s · Starter" },
-  description: "Business system starter built from reusable modules",
+  applicationName: "CoreDesk",
+  title: { default: "CoreDesk", template: "%s · CoreDesk" },
+  description: "Manage sales, inventory, people and approvals in one modular business workspace.",
 }
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

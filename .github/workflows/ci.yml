@@ -4,9 +4,21 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+    inputs:
+      node:
+        description: Node.js major to test (24 is the baseline)
+        type: choice
+        options: ["24", "26"]
+        default: "24"
+      postgres:
+        description: PostgreSQL major on a fresh runner (17 is the baseline)
+        type: choice
+        options: ["17", "18"]
+        default: "17"
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.ref }}-${{ github.event_name }}-${{ inputs.node || '24' }}-${{ inputs.postgres || '17' }}
   cancel-in-progress: true
 
 permissions:
@@ -19,7 +31,7 @@ jobs:
 
     services:
       postgres:
-        image: postgres:17-alpine
+        image: postgres:${{ inputs.postgres || '17' }}-alpine
         env:
           POSTGRES_USER: templates
           POSTGRES_PASSWORD: templates
@@ -32,7 +44,7 @@ jobs:
           --health-retries 10
 
     env:
-      # Only used for the build step; tests use their own throwaway database.
+      # Fresh migration/build database. Tests use a separate throwaway database.
       DATABASE_URL: postgres://templates:templates@localhost:5432/templates
       BETTER_AUTH_SECRET: ci-only-secret-ci-only-secret-ci-only-0000
       BETTER_AUTH_URL: http://localhost:3000
@@ -42,14 +54,24 @@ jobs:
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v5
         with:
-          node-version: 24
+          node-version: ${{ inputs.node || '24' }}
           cache: pnpm
-      - run: pnpm install --frozen-lockfile
+      - run: pnpm install --frozen-lockfile --strict-peer-dependencies
+      - name: Verify workspace dependency versions
+        run: pnpm check:stack
+      - name: Apply migrations and verify a second startup
+        run: |
+          pnpm --filter @templates/db db:migrate
+          pnpm --filter @templates/db db:migrate
       - name: Lint
         run: pnpm lint
       - name: Typecheck
         run: pnpm typecheck
       - name: Test
         run: pnpm test
+      - name: Standalone Inventory and POS workflows
+        env:
+          TEST_DATABASE_URL: postgres://templates:templates@localhost:5432/pilots_test
+        run: node --experimental-strip-types tests/scripts/check-pilots.mjs --standalone --workflows
       - name: Build
         run: pnpm build

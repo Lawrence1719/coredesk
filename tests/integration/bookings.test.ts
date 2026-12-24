@@ -24,6 +24,7 @@ import {
 } from "@templates/bookings"
 import { db } from "@templates/db"
 import { booking, BOOKING_STATUSES as DB_STATUSES } from "@templates/db/schema"
+import { setFeatures } from "@templates/features"
 import { devOutbox, listNotifications } from "@templates/notifications"
 import { describe, expect, it } from "vitest"
 
@@ -253,6 +254,18 @@ describe("online booking", () => {
     customerName: "Rina",
     customerEmail: "rina@example.test",
     ...extra,
+  })
+
+  it("closes public booking and management links when the module is off", async () => {
+    const s = await setup()
+    const result = await bookOnline({ slug: s.slug, data: online(s, "09:00"), ip: null })
+    expect(await getBookingByToken(result.token!)).not.toBeNull()
+    await setFeatures(s.ctx, { modules: { bookings: false } })
+    expect(await getPublicBookingPage(s.slug)).toBeNull()
+    expect(await getBookingByToken(result.token!)).toBeNull()
+    await expect(
+      bookOnline({ slug: s.slug, data: online(s, "10:00"), ip: null }),
+    ).rejects.toMatchObject({ status: 404 })
   })
 
   it("books a real free slot, emails the customer and tells the staff member", async () => {

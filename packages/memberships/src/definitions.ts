@@ -1,10 +1,19 @@
 /**
  * Membership constants, period math and validation. Safe to import in the browser.
  */
-import { addDays, CURRENCIES, formatMoney, isDay, today } from "@templates/invoicing/definitions"
+import {
+  addDays,
+  addMonths,
+  CURRENCIES,
+  daysBetween,
+  formatMoney,
+  isDay,
+  isValidTimeZone,
+  today,
+} from "@templates/core"
 import { z } from "zod"
 
-export { addDays, CURRENCIES, formatMoney, isDay, today }
+export { addDays, CURRENCIES, daysBetween, formatMoney, isDay, isValidTimeZone, today }
 
 export const PERIOD_UNITS = ["day", "week", "month", "year"] as const
 export type PeriodUnit = (typeof PERIOD_UNITS)[number]
@@ -59,17 +68,6 @@ export function membershipState(
   return "active"
 }
 
-/** Calendar months, keeping the day where it exists: Jan 31 + 1 month = Feb 28. */
-function addMonths(day: string, n: number) {
-  const y = Number(day.slice(0, 4))
-  const m = Number(day.slice(5, 7)) - 1 + n
-  const d = Number(day.slice(8, 10))
-  const year = y + Math.floor(m / 12)
-  const month = ((m % 12) + 12) % 12
-  const last = new Date(Date.UTC(year, month + 1, 0)).getUTCDate()
-  return new Date(Date.UTC(year, month, Math.min(d, last))).toISOString().slice(0, 10)
-}
-
 /** The last day of a period that starts on `start`. 1 month from Jan 15 runs to Feb 14. */
 export function periodEndFor(start: string, plan: { periodUnit: PeriodUnit; periodCount: number }) {
   const n = plan.periodCount
@@ -95,20 +93,6 @@ export function formatPeriod(p: { periodUnit: PeriodUnit; periodCount: number })
 
 export const formatVisits = (limit: number | null) =>
   limit === null ? "Unlimited visits" : `${limit} ${limit === 1 ? "visit" : "visits"}`
-
-export const daysBetween = (a: string, b: string) =>
-  Math.round(
-    (new Date(`${b}T00:00:00Z`).getTime() - new Date(`${a}T00:00:00Z`).getTime()) / 86_400_000,
-  )
-
-export function isValidTimeZone(tz: string) {
-  try {
-    new Intl.DateTimeFormat("en", { timeZone: tz })
-    return tz.length > 0 && tz.length <= 64
-  } catch {
-    return false
-  }
-}
 
 /** Card codes are typed or scanned at the desk: tolerate spaces, dashes and case. */
 export const normalizeCardCode = (code: string) => code.replace(/[\s-]/g, "").toUpperCase()
@@ -231,6 +215,7 @@ export type RenewInput = z.input<typeof renewInputSchema>
 export const reasonSchema = required(300, "Say why")
 
 export const membershipFilterSchema = z.object({
+  sort: z.string().max(40).optional().catch(undefined),
   state: z.enum(MEMBERSHIP_FILTER_STATES).optional().catch(undefined),
   plan: z.uuid().optional().catch(undefined),
   q: z

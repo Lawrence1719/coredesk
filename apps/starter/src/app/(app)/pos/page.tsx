@@ -1,3 +1,6 @@
+import { EmptyState } from "@templates/ui/states"
+import "@/lib/retail"
+
 import { can, requirePermission } from "@templates/auth/guards"
 import {
   formatMoney,
@@ -19,11 +22,13 @@ const timeFmt = (tz: string) =>
   new Intl.DateTimeFormat("en", { hour: "numeric", minute: "2-digit", timeZone: tz })
 
 export default async function PosPage() {
-  const { orgId } = await requirePermission({ pos: ["read"] }).catch(() => redirect("/dashboard"))
+  const { orgId, user } = await requirePermission({ pos: ["read"] }).catch(() =>
+    redirect("/dashboard"),
+  )
   const [registers, today, recent, canSell, canManage] = await Promise.all([
-    listRegisters({ orgId }),
-    salesSummary({ orgId }),
-    listSales({ orgId }),
+    listRegisters({ orgId, user }),
+    salesSummary({ orgId, user }),
+    listSales({ orgId, user }),
     can({ pos: ["sell"] }),
     can({ pos: ["manage"] }),
   ])
@@ -75,16 +80,23 @@ export default async function PosPage() {
           Registers
         </h2>
         {registers.length === 0 ? (
-          <Card className="p-8 text-center text-sm text-muted-foreground">
-            No registers yet.{" "}
-            {canManage ? (
-              <Link href="/pos/setup" className="underline">
-                Add one in setup
-              </Link>
-            ) : (
-              "Ask an admin to add one."
-            )}
-          </Card>
+          <EmptyState
+            icon={<Store />}
+            className="rounded-xl border"
+            title="No registers yet."
+            description={
+              canManage
+                ? "Add a register before opening your first shift."
+                : "Ask an admin to add a register."
+            }
+            actions={
+              canManage && (
+                <Link href="/pos/setup" className="underline underline-offset-4">
+                  Set up a register
+                </Link>
+              )
+            }
+          />
         ) : (
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {registers.map((r) => (
@@ -108,7 +120,7 @@ export default async function PosPage() {
                     <span className="text-muted-foreground">Closed</span>
                   )}
                 </p>
-                {canSell && (
+                {canSell && r.canOperate && (
                   <Link
                     href={`/pos/till/${r.id}`}
                     className="inline-flex h-9 items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90"
@@ -134,7 +146,7 @@ export default async function PosPage() {
           </div>
           <Card className="overflow-hidden p-0">
             {recent.rows.length === 0 ? (
-              <p className="p-8 text-center text-sm text-muted-foreground">No sales yet.</p>
+              <EmptyState title="No sales yet." />
             ) : (
               <ul className="divide-y text-sm">
                 {recent.rows.slice(0, 8).map((s) => (
@@ -189,12 +201,12 @@ export default async function PosPage() {
             <div className="grid gap-1.5">
               <p className="text-xs font-medium text-muted-foreground">Best sellers</p>
               {today.top.length === 0 ? (
-                <p className="text-muted-foreground">Nothing sold yet today.</p>
+                <EmptyState compact className="p-0" icon={null} title="Nothing sold yet today." />
               ) : (
                 <ol className="grid gap-1">
                   {today.top.map((t) => (
                     <li
-                      key={`${t.productId}-${t.description}`}
+                      key={`${t.productId ?? t.catalogItemId}-${t.description}`}
                       className="flex justify-between gap-2"
                     >
                       <span className="truncate">

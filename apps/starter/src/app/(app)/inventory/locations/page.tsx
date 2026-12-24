@@ -2,6 +2,7 @@ import { can, requirePermission } from "@templates/auth/guards"
 import { formatQuantity, listLocations } from "@templates/inventory"
 import { Card, PageHeader } from "@templates/ui/card"
 import { cn } from "@templates/ui/cn"
+import { EmptyState } from "@templates/ui/states"
 import type { Metadata } from "next"
 import { redirect } from "next/navigation"
 
@@ -11,11 +12,11 @@ import { InventoryTabs } from "@/components/inventory-shared"
 export const metadata: Metadata = { title: "Locations" }
 
 export default async function LocationsPage() {
-  const { orgId } = await requirePermission({ inventory: ["read"] }).catch(() =>
+  const { orgId, user } = await requirePermission({ inventory: ["read"] }).catch(() =>
     redirect("/dashboard"),
   )
   const [locations, canManage] = await Promise.all([
-    listLocations({ orgId }, { includeArchived: true }),
+    listLocations({ orgId, user }, { includeArchived: true }),
     can({ inventory: ["manage"] }),
   ])
   return (
@@ -28,9 +29,10 @@ export default async function LocationsPage() {
       <InventoryTabs current="/inventory/locations" />
       <Card className="p-0">
         {locations.length === 0 ? (
-          <p className="p-10 text-center text-sm text-muted-foreground">
-            No locations yet. Add where you keep stock.
-          </p>
+          <EmptyState
+            title="No locations yet."
+            description={canManage ? "Add a location for each place you keep stock." : undefined}
+          />
         ) : (
           <ul className="divide-y">
             {locations.map((l) => (

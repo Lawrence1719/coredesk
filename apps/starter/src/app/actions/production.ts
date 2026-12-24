@@ -1,6 +1,8 @@
 "use server"
 
-import { AuthError, requirePermission } from "@templates/auth/guards"
+import "@/lib/retail"
+
+import { AuthError } from "@templates/auth/guards"
 import type { Permissions } from "@templates/auth/permissions"
 import {
   archiveBom,
@@ -23,8 +25,8 @@ import {
 } from "@templates/production"
 import { PurchasingError } from "@templates/purchasing"
 import { redirect } from "next/navigation"
-
 import { flushEvents, flushEventsLater } from "@/lib/events"
+import { requireModulePermission } from "@/lib/module-access"
 
 export type ProductionResult =
   | { ok: true; id?: string; count?: number; message?: string }
@@ -45,7 +47,7 @@ async function run(
 }
 
 async function ctxWith(permission: Permissions) {
-  const { user, orgId } = await requirePermission(permission)
+  const { user, orgId } = await requireModulePermission("production", permission)
   flushEventsLater(orgId)
   return { orgId, user: { id: user.id, name: user.name, email: user.email } }
 }

@@ -14,61 +14,36 @@ import {
 } from "@templates/approvals/definitions"
 import { Button } from "@templates/ui/button"
 import { Card } from "@templates/ui/card"
-import { confirm } from "@templates/ui/confirm"
-import { ErrorText } from "@templates/ui/form"
+import { ConfirmButton, confirm, confirmForm } from "@templates/ui/confirm"
+import {
+  ActionForm,
+  CancelButton,
+  Choice,
+  ErrorText,
+  Input,
+  SubmitButton,
+} from "@templates/ui/form"
+import { EmptyState } from "@templates/ui/states"
 import { toast } from "@templates/ui/toast"
+import { WorkflowStepper } from "@templates/ui/workflow-stepper"
 import { Plus, Trash2 } from "lucide-react"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
-import { useState, useTransition } from "react"
+import { useState } from "react"
 import {
   type ApprovalResult,
+  completeReviewAction,
   createRuleAction,
   decideAction,
   deleteRuleAction,
   updateRuleAction,
+  withdrawReviewAction,
 } from "@/app/actions/approvals"
-import { Choice, Input } from "./fields"
-
-function useAction() {
-  const router = useRouter()
-  const [pending, start] = useTransition()
-  const [result, setResult] = useState<ApprovalResult | null>(null)
-  const submit = (fn: () => Promise<ApprovalResult>, onOk?: () => void) =>
-    start(async () => {
-      let r: Awaited<ReturnType<typeof fn>>
-      try {
-        r = await fn()
-      } catch (e) {
-        // A crash or a dropped connection: say so instead of breaking the page.
-        toast.error(e)
-        return
-      }
-      setResult(r)
-      if (r.ok) {
-        onOk?.()
-        router.refresh()
-      }
-    })
-  const errors = result && !result.ok ? (result.fieldErrors ?? {}) : {}
-  const formError = result && !result.ok ? result.error : null
-  return { pending, submit, errors, formError }
-}
-
-const STATUS_STYLE: Record<string, string> = {
-  pending: "bg-warning/15 text-warning-foreground",
-  approved: "bg-success/15 text-success",
-  rejected: "bg-danger/10 text-danger",
-  cancelled: "bg-muted text-muted-foreground",
-}
+import { BusinessStatus } from "@/components/business-status"
+import { useModuleAction } from "./use-module-action"
 
 export function ApprovalStatus({ status }: { status: string }) {
   return (
-    <span
-      className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium capitalize ${STATUS_STYLE[status] ?? ""}`}
-    >
-      {status === "pending" ? "Waiting" : status}
-    </span>
+    <BusinessStatus status={status}>{status === "pending" ? "Waiting" : undefined}</BusinessStatus>
   )
 }
 
@@ -89,21 +64,26 @@ export function ApprovalItem({
     currency: string
     category: string | null
     requesterName: string | null
+    details?: string
     step: number
     steps: number
     createdAt: string
   }
 }) {
-  const { pending, submit, errors, formError } = useAction()
+  const { pending, submit, errors, formError } = useModuleAction<ApprovalResult>()
   const [note, setNote] = useState("")
   return (
-    <Card className="grid gap-3 p-4">
+    <Card
+      id={"review-" + r.id}
+      className="grid scroll-mt-20 gap-3 p-4 target:ring-2 target:ring-blue-500"
+    >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <Link href={r.link} className="font-medium hover:underline">
             {r.title}
           </Link>
           <p className="text-sm text-muted-foreground">
+            {r.details && <span className="block text-foreground">{r.details}</span>}
             {DOC_TYPE_LABELS[r.docType]}
             {r.category && ` · ${r.category}`} · {r.requesterName ?? "Someone"} ·{" "}
             {when(r.createdAt)}
@@ -124,19 +104,95 @@ export function ApprovalItem({
           className="min-w-0 flex-1"
           error={errors.note}
         />
-        <Button disabled={pending} onClick={() => submit(() => decideAction(r.id, true, note))}>
+        <ConfirmButton
+          confirmation={{
+            title: "Approve this request?",
+            description: `${r.title} · ${formatMoney(r.amountCents, r.currency)}`,
+            confirmLabel: "Approve",
+            tone: "danger",
+          }}
+          disabled={pending}
+          onConfirm={() => submit(() => decideAction(r.id, true, note))}
+        >
           Approve
-        </Button>
-        <Button
+        </ConfirmButton>
+        <ConfirmButton
+          confirmation={{
+            title: "Reject this request?",
+            description: `${r.title} · ${formatMoney(r.amountCents, r.currency)}`,
+            confirmLabel: "Reject",
+            tone: "danger",
+          }}
           variant="ghost"
           disabled={pending}
-          onClick={() => submit(() => decideAction(r.id, false, note))}
+          onConfirm={() => submit(() => decideAction(r.id, false, note))}
         >
           Reject
-        </Button>
+        </ConfirmButton>
       </div>
       <ErrorText>{errors.note ? null : formError}</ErrorText>
     </Card>
+  )
+}
+
+function ReviewActions({
+  id,
+  approved,
+  refund,
+  canCancel,
+}: {
+  id: string
+  approved: boolean
+  refund: boolean
+  canCancel: boolean
+}) {
+  const { pending, submit, formError, errors } = useModuleAction<ApprovalResult>()
+  return (
+    <div className="mt-2 flex flex-wrap gap-2">
+      {approved && (
+        <ConfirmButton
+          confirmation={{
+            title: refund ? "Complete the approved refund?" : "Apply the approved count?",
+            description: refund
+              ? "This records the refund against the sale."
+              : "This updates the quantity on hand.",
+            confirmLabel: refund ? "Complete refund" : "Apply count",
+            tone: "danger",
+          }}
+          size="sm"
+          disabled={pending}
+          onConfirm={() =>
+            submit(
+              () => completeReviewAction(id),
+              () => toast.success(refund ? "Refund recorded" : "Stock updated"),
+            )
+          }
+        >
+          {refund ? "Complete refund" : "Apply count"}
+        </ConfirmButton>
+      )}
+      {canCancel && (
+        <ConfirmButton
+          confirmation={{
+            title: "Withdraw this request?",
+            description: "It will no longer be available for review.",
+            confirmLabel: "Withdraw",
+            tone: "danger",
+          }}
+          size="sm"
+          variant="ghost"
+          disabled={pending}
+          onConfirm={() => submit(() => withdrawReviewAction(id))}
+        >
+          Cancel request
+        </ConfirmButton>
+      )}
+      {(formError || Object.keys(errors).length > 0) && (
+        <p role="alert" className="text-danger">
+          {formError ?? Object.values(errors)[0]}
+        </p>
+      )}
+    </div>
   )
 }
 
@@ -144,6 +200,7 @@ export function RequestTable({
   rows,
   empty,
   showRequester,
+  execution,
 }: {
   rows: {
     id: string
@@ -152,6 +209,9 @@ export function RequestTable({
     docType: ApprovalDocType
     amountCents: number
     currency: string
+    canExecute?: boolean
+    executedAt?: Date | null
+    rejectionNote?: string | null
     status: string
     requesterName: string | null
     createdAt: Date
@@ -159,9 +219,10 @@ export function RequestTable({
     steps: unknown[]
   }[]
   empty: string
+  execution?: boolean
   showRequester?: boolean
 }) {
-  if (!rows.length) return <Card className="text-sm text-muted-foreground">{empty}</Card>
+  if (!rows.length) return <EmptyState compact className="rounded-xl border" title={empty} />
   return (
     <Card className="overflow-x-auto p-0">
       <table className="w-full text-sm">
@@ -176,7 +237,18 @@ export function RequestTable({
         </thead>
         <tbody className="divide-y">
           {rows.map((r) => (
-            <tr key={r.id}>
+            <tr
+              key={r.id}
+              id={
+                (!showRequester || execution) &&
+                r.status === "approved" &&
+                !r.executedAt &&
+                r.canExecute !== false
+                  ? "complete-" + r.id
+                  : undefined
+              }
+              className="scroll-mt-20 target:bg-blue-50 dark:target:bg-blue-950"
+            >
               <td className="px-4 py-2.5">
                 <Link href={r.link} className="font-medium hover:underline">
                   {r.title}
@@ -193,7 +265,30 @@ export function RequestTable({
                 {formatMoney(r.amountCents, r.currency)}
               </td>
               <td className="px-4 py-2.5">
-                <ApprovalStatus status={r.status} />
+                <ApprovalStatus status={r.executedAt ? "completed" : r.status} />
+                {!showRequester &&
+                  r.status === "approved" &&
+                  !r.executedAt &&
+                  r.canExecute === false &&
+                  (r.docType === "pos_refund" || r.docType === "stock_variance") && (
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Waiting for an assigned operator.
+                    </p>
+                  )}
+                {r.rejectionNote && (
+                  <p className="mt-1 text-xs text-muted-foreground">{r.rejectionNote}</p>
+                )}
+                {(!showRequester || execution) &&
+                  (r.docType === "pos_refund" || r.docType === "stock_variance") &&
+                  !r.executedAt &&
+                  (r.status === "approved" || r.status === "pending") && (
+                    <ReviewActions
+                      id={r.id}
+                      canCancel={!execution}
+                      approved={r.status === "approved" && r.canExecute !== false}
+                      refund={r.docType === "pos_refund"}
+                    />
+                  )}
               </td>
               <td className="px-4 py-2.5 text-muted-foreground">{when(r.createdAt)}</td>
             </tr>
@@ -223,45 +318,35 @@ export function ApprovalTrail({
   }
 }) {
   return (
-    <ol className="grid gap-2 text-sm">
-      {approval.stepLabels.map((label, i) => {
-        const d = approval.decisions.find((x) => x.step === i)
-        const current = approval.status === "pending" && i === approval.currentStep
-        return (
-          <li key={`${i}-${label}`} className="flex gap-3">
-            <span
-              className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-full text-[11px] font-semibold ${
-                d
-                  ? d.approved
-                    ? "bg-success/15 text-success"
-                    : "bg-danger/10 text-danger"
-                  : "bg-muted text-muted-foreground"
-              }`}
-            >
-              {i + 1}
-            </span>
-            <div className="grid gap-0.5">
-              <span className="font-medium">{label}</span>
-              {d ? (
-                <span className="text-muted-foreground">
-                  {d.approved ? "Approved" : "Rejected"} by {d.deciderName ?? "someone"} ·{" "}
-                  {when(d.decidedAt)}
-                  {d.note && <> · &ldquo;{d.note}&rdquo;</>}
-                </span>
-              ) : current ? (
-                <span className="text-muted-foreground">
-                  Waiting on {approval.approvers.map((a) => a.name).join(", ") || "an owner"}
-                </span>
-              ) : (
-                <span className="text-muted-foreground">
-                  {approval.status === "pending" ? "Later" : "Not needed"}
-                </span>
-              )}
-            </div>
-          </li>
-        )
+    <WorkflowStepper
+      vertical
+      label="Approval steps"
+      steps={approval.stepLabels.map((label, i) => {
+        const decision = approval.decisions.find((d) => d.step === i)
+        if (decision)
+          return {
+            label,
+            state: decision.approved ? "complete" : "rejected",
+            detail: (
+              <>
+                {decision.approved ? "Approved" : "Rejected"} by {decision.deciderName ?? "someone"}{" "}
+                · {when(decision.decidedAt)}
+                {decision.note && <> · &ldquo;{decision.note}&rdquo;</>}
+              </>
+            ),
+          }
+        if (approval.status !== "pending") return { label, state: "skipped", detail: "Not needed" }
+        if (i === approval.currentStep)
+          return {
+            label,
+            state: "waiting",
+            detail: approval.approvers.length
+              ? "Waiting on " + approval.approvers.map((a) => a.name).join(", ")
+              : "No eligible approver available.",
+          }
+        return { label, state: "upcoming", detail: "Later" }
       })}
-    </ol>
+    />
   )
 }
 
@@ -288,6 +373,7 @@ export type RuleView = {
   }[]
 }
 type Options = {
+  docTypes: ApprovalDocType[]
   people: { id: string; name: string; role: string }[]
   departments: { id: string; name: string }[]
 }
@@ -303,11 +389,23 @@ export function RuleForm({
   options: Options
   onDone?: () => void
 }) {
-  const { pending, submit, errors, formError } = useAction()
+  const { pending, submit, errors, formError } = useModuleAction<ApprovalResult>()
+  const types = APPROVAL_DOC_TYPES.filter(
+    (t) => options.docTypes.includes(t) || rule?.docType === t,
+  )
+  const initialType =
+    rule?.docType ?? (types.includes("expense") ? "expense" : (types[0] ?? "expense"))
+  const [docType, setDocType] = useState<ApprovalDocType>(initialType)
+  const retail = docType === "pos_refund" || docType === "stock_variance"
   const [steps, setSteps] = useState<Step[]>(
     rule?.steps.map((s) => ({
       approverType: s.approverType,
-      approverRole: s.approverRole === "admin" ? ("admin" as const) : ("owner" as const),
+      approverRole:
+        s.approverRole === "assigned"
+          ? ("assigned" as const)
+          : s.approverRole === "admin"
+            ? ("admin" as const)
+            : ("owner" as const),
       approverUserId: s.approverUserId ?? "",
     })) ?? [blankStep()],
   )
@@ -315,10 +413,12 @@ export function RuleForm({
     setSteps((all) => all.map((s, j) => (j === i ? { ...s, ...patch } : s)))
 
   return (
-    <form
+    <ActionForm
+      pending={pending}
+      errors={errors}
       noValidate
       className="grid gap-4"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault()
         const form = e.currentTarget
         const f = new FormData(form)
@@ -332,11 +432,22 @@ export function RuleForm({
           active: f.get("active") === "on",
           steps,
         }
+        if (
+          !(await confirmForm(e.currentTarget, {
+            title: `Save approval rule “${input.name}”?`,
+            description: input.active
+              ? "New matching requests will follow these steps."
+              : "This rule will be inactive for new requests.",
+            confirmLabel: "Save rule",
+          }))
+        )
+          return
         submit(
           () => (rule ? updateRuleAction(rule.id, input) : createRuleAction(input)),
           () => {
             if (!rule) {
               form.reset()
+              setDocType(initialType)
               setSteps([blankStep()])
             }
             onDone?.()
@@ -350,16 +461,27 @@ export function RuleForm({
           name="name"
           defaultValue={rule?.name}
           maxLength={120}
-          error={errors.name}
           placeholder="e.g. Big purchases"
         />
         <Choice
           label="For"
           name="docType"
-          defaultValue={rule?.docType ?? "expense"}
+          value={docType}
+          onChange={(e) => {
+            const next = e.target.value as ApprovalDocType
+            setDocType(next)
+            if (next === "pos_refund" || next === "stock_variance")
+              setSteps((all) =>
+                all.map((s) =>
+                  s.approverType === "role" || s.approverType === "user" ? s : blankStep(),
+                ),
+              )
+            else
+              setSteps((all) => all.map((s) => (s.approverRole === "assigned" ? blankStep() : s)))
+          }}
           error={errors.docType}
         >
-          {APPROVAL_DOC_TYPES.map((t) => (
+          {types.map((t) => (
             <option key={t} value={t}>
               {DOC_TYPE_LABELS[t]}
             </option>
@@ -376,7 +498,6 @@ export function RuleForm({
             defaultValue={
               rule?.minAmountCents != null ? (rule.minAmountCents / 100).toFixed(2) : ""
             }
-            error={errors.minAmount}
             placeholder="Any amount"
           />
           <Choice label="Currency" name="currency" defaultValue={rule?.currency ?? "USD"}>
@@ -385,29 +506,32 @@ export function RuleForm({
             ))}
           </Choice>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Choice
-            label="Department"
-            name="departmentId"
-            defaultValue={rule?.departmentId ?? ""}
-            error={errors.departmentId}
-          >
-            <option value="">Any department</option>
-            {options.departments.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.name}
-              </option>
-            ))}
-          </Choice>
-          <Input
-            label="Category"
-            name="category"
-            defaultValue={rule?.category ?? ""}
-            maxLength={60}
-            error={errors.category}
-            placeholder="Any category, or e.g. equipment"
-          />
-        </div>
+        {retail ? (
+          <p className="text-sm text-muted-foreground">
+            {docType === "stock_variance"
+              ? "The threshold uses the absolute count difference at unit cost."
+              : "The threshold uses the amount being refunded."}{" "}
+            Leave it blank to review every request. The requester completes approved changes.
+          </p>
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Choice label="Department" name="departmentId" defaultValue={rule?.departmentId ?? ""}>
+              <option value="">Any department</option>
+              {options.departments.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                </option>
+              ))}
+            </Choice>
+            <Input
+              label="Category"
+              name="category"
+              defaultValue={rule?.category ?? ""}
+              maxLength={60}
+              placeholder="Any category, or e.g. equipment"
+            />
+          </div>
+        )}
       </fieldset>
       <fieldset className="grid gap-2 rounded-lg border p-3">
         <legend className="px-1 text-sm font-medium">Who approves, in order</legend>
@@ -419,7 +543,7 @@ export function RuleForm({
               value={s.approverType}
               onChange={(e) => setStep(i, { approverType: e.target.value as ApproverType })}
             >
-              {APPROVER_TYPES.map((t) => (
+              {APPROVER_TYPES.filter((t) => !retail || t === "role" || t === "user").map((t) => (
                 <option key={t} value={t}>
                   {APPROVER_LABELS[t]}
                 </option>
@@ -434,9 +558,13 @@ export function RuleForm({
                 }
                 error={errors[`steps.${i}.approverRole`]}
               >
-                {APPROVAL_ROLES.map((r) => (
+                {APPROVAL_ROLES.filter((r) => retail || r !== "assigned").map((r) => (
                   <option key={r} value={r}>
-                    {r === "admin" ? "An admin or owner" : "An owner"}
+                    {r === "assigned"
+                      ? "Assigned site reviewer"
+                      : r === "admin"
+                        ? "An admin or owner"
+                        : "An owner"}
                   </option>
                 ))}
               </Choice>
@@ -495,16 +623,12 @@ export function RuleForm({
         />
         Active
       </label>
-      <ErrorText>{Object.keys(errors).length ? null : formError}</ErrorText>
+      <ErrorText>{formError}</ErrorText>
       <div className="flex gap-2">
-        <Button disabled={pending}>{rule ? "Save rule" : "Add rule"}</Button>
-        {onDone && rule && (
-          <Button type="button" variant="ghost" onClick={onDone}>
-            Cancel
-          </Button>
-        )}
+        <SubmitButton>{rule ? "Save rule" : "Add rule"}</SubmitButton>
+        {onDone && rule && <CancelButton variant="ghost" onClick={onDone} />}
       </div>
-    </form>
+    </ActionForm>
   )
 }
 
@@ -519,9 +643,11 @@ function describeRule(r: RuleView, options: Options) {
   if (r.category) when.push(`in ${r.category}`)
   const who = r.steps.map((s) =>
     s.approverType === "role"
-      ? s.approverRole === "admin"
-        ? "an admin"
-        : "an owner"
+      ? s.approverRole === "assigned"
+        ? "assigned site reviewer"
+        : s.approverRole === "admin"
+          ? "an admin"
+          : "an owner"
       : s.approverType === "user"
         ? (options.people.find((p) => p.id === s.approverUserId)?.name ?? "a person who left")
         : s.approverType === "manager"
@@ -533,12 +659,14 @@ function describeRule(r: RuleView, options: Options) {
 
 export function RuleList({ rules, options }: { rules: RuleView[]; options: Options }) {
   const [editing, setEditing] = useState<string | null>(null)
-  const del = useAction()
+  const del = useModuleAction<ApprovalResult>()
   if (!rules.length)
     return (
-      <p className="text-sm text-muted-foreground">
-        No rules yet, so everything goes straight through.
-      </p>
+      <EmptyState
+        compact
+        title="No approval rules yet."
+        description="Requests go straight through until a rule applies."
+      />
     )
   return (
     <div className="grid gap-4">
@@ -580,9 +708,12 @@ export function RuleList({ rules, options }: { rules: RuleView[]; options: Optio
                             disabled={del.pending}
                             onClick={async () => {
                               if (
-                                await confirm(
-                                  `Delete the rule "${r.name}"? Requests already waiting keep their steps.`,
-                                )
+                                await confirm({
+                                  title: `Delete the rule “${r.name}”?`,
+                                  description: "Requests already waiting keep their steps.",
+                                  confirmLabel: "Delete rule",
+                                  tone: "danger",
+                                })
                               )
                                 del.submit(() => deleteRuleAction(r.id))
                             }}

@@ -7,6 +7,7 @@ import {
   invoiceLine,
   payment,
 } from "@templates/db/schema"
+import { setFeatures } from "@templates/features"
 import {
   computeTotals,
   convertQuote,
@@ -441,6 +442,8 @@ describe("customer link and email", () => {
     const pub = await getPublicInvoice(sent.publicToken ?? "")
     expect(pub?.invoice.number).toBe(sent.number)
     expect(pub?.lines).toHaveLength(2)
+    await setFeatures(ctx, { modules: { invoicing: false } })
+    expect(await getPublicInvoice(sent.publicToken ?? "")).toBeNull()
     expect(await getPublicInvoice("../../etc/passwd")).toBeNull()
   })
 

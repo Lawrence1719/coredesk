@@ -1,5 +1,11 @@
-import { CURRENCIES, formatMoney, parseMoney } from "@templates/crm/definitions"
-import { formatQuantity, parseQuantity } from "@templates/inventory/definitions"
+import {
+  CURRENCIES,
+  formatMoney,
+  formatStockQuantity as formatQuantity,
+  lineAmount,
+  parseMoney,
+  parseStockQuantity as parseQuantity,
+} from "@templates/core"
 import { z } from "zod"
 
 export { CURRENCIES, formatMoney, formatQuantity }
@@ -150,8 +156,7 @@ export type SignOffInput = z.input<typeof signOffInputSchema>
 
 export const labourCost = (minutes: number, ratePerHourCents: number) =>
   Math.round((minutes * ratePerHourCents) / 60)
-export const costOf = (quantityMilli: number, unitCostCents: number) =>
-  Math.round((quantityMilli * unitCostCents) / 1000)
+export const costOf = lineAmount
 
 /** What a job is billed: the quoted price, or its actual cost plus the markup. */
 export function jobPrice(j: {

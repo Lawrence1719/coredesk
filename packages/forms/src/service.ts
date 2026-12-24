@@ -1,12 +1,12 @@
 import "server-only"
 
 import { createHmac, randomBytes } from "node:crypto"
-
 import { audit } from "@templates/audit"
-import { db } from "@templates/db"
+import { db, type TableParams, tableWindow } from "@templates/db"
 import { type FormRecord, form, formSubmission, member, user } from "@templates/db/schema"
+import { moduleEnabled } from "@templates/features"
 import { membersWithRole, notify } from "@templates/notifications"
-import { and, count, desc, eq, gte } from "drizzle-orm"
+import { and, count, desc, eq, gte, sql } from "drizzle-orm"
 import { z } from "zod"
 
 import {
@@ -155,7 +155,8 @@ export async function deleteForm(ctx: FormsContext, id: string) {
 export async function getFillableForm(slug: string, viewerId: string | null) {
   if (!/^[A-Za-z0-9_-]{8,32}$/.test(slug)) return { state: "missing" as const }
   const [f] = await db.select().from(form).where(eq(form.slug, slug))
-  if (!f || f.status === "draft") return { state: "missing" as const }
+  if (!f || f.status === "draft" || !(await moduleEnabled(f.orgId, "forms")))
+    return { state: "missing" as const }
   if (f.visibility === "members") {
     if (!viewerId) return { state: "sign-in" as const, form: f }
     if (!(await isMember(f.orgId, viewerId))) return { state: "missing" as const }
@@ -245,10 +246,16 @@ export async function listSubmissions(
   ctx: Pick<FormsContext, "orgId">,
   formId: string,
   limit = 500,
+  table?: TableParams,
 ) {
   const f = await own(ctx, formId)
+  const pagination = tableWindow(table, { submitted: formSubmission.createdAt }, [
+    user.email,
+    sql`${formSubmission.data}::text`,
+  ])
   const rows = await db
     .select({
+      ...pagination.count,
       id: formSubmission.id,
       data: formSubmission.data,
       createdAt: formSubmission.createdAt,
@@ -257,9 +264,12 @@ export async function listSubmissions(
     })
     .from(formSubmission)
     .leftJoin(user, eq(user.id, formSubmission.submittedBy))
-    .where(and(eq(formSubmission.formId, f.id), eq(formSubmission.orgId, ctx.orgId)))
-    .orderBy(desc(formSubmission.createdAt))
-    .limit(Math.min(limit, 10_000))
+    .where(
+      and(pagination.search, eq(formSubmission.formId, f.id), eq(formSubmission.orgId, ctx.orgId)),
+    )
+    .orderBy(...pagination.order(desc(formSubmission.createdAt), desc(formSubmission.id)))
+    .limit(table ? pagination.limit : Math.min(limit, 10_000))
+    .offset(pagination.offset)
   return { form: f, fields: fieldsOf(f), rows }
 }
 

@@ -1,7 +1,11 @@
 "use server"
 
-import { AuthError, can, requirePermission } from "@templates/auth/guards"
+import "@/lib/retail"
+
+import { ApprovalError } from "@templates/approvals"
+import { AuthError, can } from "@templates/auth/guards"
 import type { Permissions } from "@templates/auth/permissions"
+import { InventoryError } from "@templates/inventory"
 import {
   addQuote,
   cancelOrder,
@@ -35,8 +39,8 @@ import {
   updateSupplier,
 } from "@templates/purchasing"
 import { redirect } from "next/navigation"
-
 import { flushEvents, flushEventsLater } from "@/lib/events"
+import { requireModulePermission } from "@/lib/module-access"
 
 export type PurchasingResult =
   | { ok: true; id?: string; ids?: string[]; status?: string }
@@ -51,13 +55,15 @@ async function run(
   } catch (e) {
     if (e instanceof PurchasingError)
       return { ok: false, error: e.message, fieldErrors: e.fieldErrors }
+    if (e instanceof InventoryError || e instanceof ApprovalError)
+      return { ok: false, error: e.message }
     if (e instanceof AuthError) return { ok: false, error: "You don't have permission to do that." }
     throw e
   }
 }
 
 async function ctxWith(permission: Permissions) {
-  const { user, orgId } = await requirePermission(permission)
+  const { user, orgId } = await requireModulePermission("purchasing", permission)
   flushEventsLater(orgId)
   return { orgId, user: { id: user.id, name: user.name, email: user.email } }
 }

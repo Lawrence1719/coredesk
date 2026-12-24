@@ -26,7 +26,8 @@ What the business owes suppliers: supplier bills checked against purchase orders
 
 ## Guarantees
 
-- Paying locks the bill: racing payments never pay more than is owed (and a check constraint keeps paid + credited ≤ total). The same idempotency key records one payment.
+- Paying locks the bill: racing payments never pay more than is owed (and a check constraint keeps paid + credited ≤ total). An identical retry returns the original payment. A different bill, amount, date, method or reference cannot reuse its key. The payment form also checks its last known balance, even for a small partial payment.
+- Creating and submitting is one transaction: a refused mismatch leaves no draft or reserved invoice reference. An explicit draft is still saved independently. Releasing a hold checks the current matching policy and differences again.
 - Checking a bill locks its order's lines, so two bills can't both use the same received goods.
 - Lines and amounts are fixed once a bill is sent for approval; approved bills can't be edited and void bills are final (database triggers). Only drafts can be deleted.
 - Credits and their applications are append-only. One credit per return.

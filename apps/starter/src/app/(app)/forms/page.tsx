@@ -1,31 +1,17 @@
 import { requirePermission } from "@templates/auth/guards"
 import { listForms } from "@templates/forms"
-import { Button } from "@templates/ui/button"
 import { Card, PageHeader } from "@templates/ui/card"
-import { cn } from "@templates/ui/cn"
+import { SubmitButton } from "@templates/ui/form"
+import { EmptyState } from "@templates/ui/states"
 import { Plus } from "lucide-react"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { redirect } from "next/navigation"
-
 import { newFormAction } from "@/app/actions/forms"
+import { BusinessStatus } from "@/components/business-status"
 import { timeAgo } from "@/components/time-ago"
 
 export const metadata: Metadata = { title: "Forms" }
-
-function StatusBadge({ status }: { status: string }) {
-  return (
-    <span
-      className={cn(
-        "rounded-full border px-2 py-0.5 text-xs capitalize",
-        status === "published" && "border-success/40 text-success",
-        status === "closed" && "text-muted-foreground",
-      )}
-    >
-      {status}
-    </span>
-  )
-}
 
 export default async function FormsPage() {
   const ctx = await requirePermission({ form: ["manage"] }).catch(() => redirect("/dashboard"))
@@ -37,17 +23,18 @@ export default async function FormsPage() {
         description="Intake forms, surveys and requests. Share a link and collect responses."
         actions={
           <form action={newFormAction}>
-            <Button>
+            <SubmitButton pendingLabel="Creating…">
               <Plus /> New form
-            </Button>
+            </SubmitButton>
           </form>
         }
       />
       <Card className="p-0">
         {forms.length === 0 ? (
-          <p className="p-10 text-center text-sm text-muted-foreground">
-            No forms yet. Create your first one.
-          </p>
+          <EmptyState
+            title="No forms yet."
+            description="Create a form to start collecting responses."
+          />
         ) : (
           <ul className="divide-y">
             {forms.map((f) => (
@@ -61,7 +48,7 @@ export default async function FormsPage() {
                     {timeAgo(f.updatedAt)}
                   </p>
                 </div>
-                <StatusBadge status={f.status} />
+                <BusinessStatus status={f.status} />
                 <Link
                   href={`/forms/${f.id}/responses`}
                   className="text-sm text-muted-foreground hover:text-foreground"

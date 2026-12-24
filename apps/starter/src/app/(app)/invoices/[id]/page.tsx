@@ -16,8 +16,8 @@ import type { Metadata } from "next"
 import { headers } from "next/headers"
 import Link from "next/link"
 import { notFound, redirect } from "next/navigation"
-
-import { formatDay, InvoiceDocument, StateBadge } from "@/components/invoice-document"
+import { DocumentPaper } from "@/components/document-paper"
+import { formatDay, StateBadge } from "@/components/invoice-document"
 import {
   DeletePaymentButton,
   DocumentActions,
@@ -25,7 +25,10 @@ import {
   PaymentForm,
 } from "@/components/invoicing"
 import { JobFromQuote } from "@/components/jobs"
+import { RecordDetail } from "@/components/record-detail"
+import { invoiceDocument } from "@/lib/documents"
 import { currentFeatures } from "@/lib/features"
+import { invoiceFlow } from "@/lib/record-workflows"
 
 export const metadata: Metadata = { title: "Invoice" }
 
@@ -45,7 +48,13 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
     can({ payment: ["delete"] }),
     auth.api.getFullOrganization({ headers: await headers() }).catch(() => null),
   ])
-  const t = today()
+  const features = await currentFeatures()
+  const showCustomer = features.modules.crm && (await can({ customer: ["read"] }))
+  const sourceOrder =
+    features.modules.orders && data.sourceOrder && (await can({ order: ["read"] }))
+      ? data.sourceOrder
+      : null
+  const t = today(features.business.timeZone)
   const state = invoiceState(inv, t)
   const isDraft = inv.status === "draft"
   const balance = inv.totalCents - inv.amountPaidCents
@@ -53,7 +62,7 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
   const canMakeJob =
     inv.kind === "quote" &&
     ["sent", "accepted"].includes(inv.status) &&
-    (await currentFeatures()).modules.jobs &&
+    features.modules.jobs &&
     (await can({ job: ["write"] }))
 
   return (
@@ -70,17 +79,26 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
             {inv.number ? `${kindLabel} ${inv.number}` : `Draft ${kindLabel.toLowerCase()}`}
             <StateBadge state={state} />
           </h1>
-          {customer && (
-            <Link
-              href={`/customers/${customer.id}`}
-              className="text-sm text-muted-foreground hover:underline"
-            >
-              {customer.name}
+          {customer &&
+            (showCustomer ? (
+              <Link
+                href={`/customers/${customer.id}`}
+                className="text-sm text-muted-foreground hover:underline"
+              >
+                {customer.name}
+              </Link>
+            ) : (
+              <span className="text-sm text-muted-foreground">{customer.name}</span>
+            ))}
+          {sourceOrder && (
+            <Link href={`/orders/${sourceOrder.id}`} className="text-sm hover:underline">
+              View order {sourceOrder.number}
             </Link>
           )}
         </div>
         {canMakeJob && <JobFromQuote quoteId={inv.id} />}
         <DocumentActions
+          version={inv.updatedAt.toISOString()}
           id={inv.id}
           kind={inv.kind}
           state={state}
@@ -88,90 +106,107 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
           hasEmail={!!customer?.email}
           shareUrl={inv.publicToken ? appUrl(`/i/${inv.publicToken}`) : null}
           convertedToId={convertedTo?.id ?? null}
-          can={{ send: canSend, void: canVoid, write: canWrite }}
+          can={{ send: canSend, void: canVoid && inv.amountPaidCents === 0, write: canWrite }}
         />
       </div>
 
-      {isDraft && canWrite ? (
-        <Card>
-          <InvoiceEditor
-            key={inv.updatedAt.toISOString()}
-            id={inv.id}
-            kind={inv.kind}
-            customers={await invoiceCustomers(ctx)}
-            defaultTaxRate={String(settings.defaultTaxRateBp / 100)}
-            canDelete
-            initial={{
-              customerId: inv.customerId,
-              issueDate: inv.issueDate,
-              dueOn: inv.dueOn ?? "",
-              currency: inv.currency,
-              notes: inv.notes ?? "",
-              terms: inv.terms ?? "",
-              lines: lines.map((l) => ({
-                description: l.description,
-                quantity: String(l.quantityMilli / 1000),
-                unitPrice: centsToInput(l.unitPriceCents),
-                taxRate: String(l.taxRateBp / 100),
-              })),
-            }}
-          />
-        </Card>
-      ) : (
-        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
-          <Card className="p-6 sm:p-8">
-            <InvoiceDocument
-              doc={inv}
-              lines={lines}
-              from={{
-                name: settings.businessName ?? org?.name ?? "",
-                details: settings.businessDetails,
+      <RecordDetail
+        workflow={invoiceFlow(inv, state)}
+        type="invoice"
+        id={id}
+        events={[
+          { at: inv.createdAt, label: "Created" },
+          { at: inv.sentAt, label: "Sent" },
+          { at: inv.voidedAt, label: "Voided" },
+          ...payments.map((p) => ({ id: p.id, at: p.createdAt, label: "Payment recorded" })),
+        ]}
+      >
+        {isDraft && canWrite ? (
+          <Card>
+            <InvoiceEditor
+              key={inv.updatedAt.toISOString()}
+              id={inv.id}
+              kind={inv.kind}
+              fromOrder={!!data.sourceOrder}
+              customers={data.sourceOrder && customer ? [customer] : await invoiceCustomers(ctx)}
+              defaultTaxRate={String(settings.defaultTaxRateBp / 100)}
+              canDelete
+              initial={{
+                customerId: inv.customerId,
+                issueDate: inv.issueDate,
+                dueOn: inv.dueOn ?? "",
+                currency: inv.currency,
+                notes: inv.notes ?? "",
+                terms: inv.terms ?? "",
+                lines: lines.map((l) => ({
+                  description: l.description,
+                  quantity: String(l.quantityMilli / 1000),
+                  unitPrice: centsToInput(l.unitPriceCents),
+                  taxRate: String(l.taxRateBp / 100),
+                })),
               }}
-              to={customer}
-              instructions={settings.paymentInstructions}
-              footer={settings.footer}
             />
           </Card>
-
-          {inv.kind === "invoice" && (
-            <Card className="grid gap-4 p-5">
-              <div>
-                <h2 className="text-sm font-semibold">Payments</h2>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  {formatMoney(inv.amountPaidCents, inv.currency)} of{" "}
-                  {formatMoney(inv.totalCents, inv.currency)} paid
-                </p>
-              </div>
-              {payments.length > 0 && (
-                <ul className="grid gap-2">
-                  {payments.map((p) => (
-                    <li key={p.id} className="flex items-start gap-2 text-sm">
-                      <div className="min-w-0 flex-1">
-                        <p className="font-medium tabular-nums">
-                          {formatMoney(p.amountCents, inv.currency)}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          {formatDay(p.paidOn)} · {METHOD_LABELS[p.method]}
-                          {p.reference && ` · ${p.reference}`}
-                        </p>
-                      </div>
-                      {canDeletePayment && <DeletePaymentButton id={p.id} />}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {inv.status === "sent" && balance > 0 && canRecord && (
-                <div className="border-t pt-4">
-                  <PaymentForm invoiceId={inv.id} balance={balance} currency={inv.currency} />
-                </div>
-              )}
-              {inv.status === "sent" && balance <= 0 && (
-                <p className="text-sm text-success">Paid in full.</p>
-              )}
+        ) : (
+          <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
+            <Card className="bg-white p-6 sm:p-8">
+              <DocumentPaper
+                doc={invoiceDocument({ ...data, orgName: org?.name ?? "" }, features.documents)}
+              />
             </Card>
-          )}
-        </div>
-      )}
+
+            {inv.kind === "invoice" && (
+              <Card className="grid gap-4 p-5">
+                <div>
+                  <h2 className="text-sm font-semibold">Payments</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {formatMoney(inv.amountPaidCents, inv.currency)} of{" "}
+                    {formatMoney(inv.totalCents, inv.currency)} paid
+                  </p>
+                  {inv.status === "sent" && balance > 0 && (
+                    <p className="mt-1 text-lg font-semibold tabular-nums">
+                      {formatMoney(balance, inv.currency)} outstanding
+                    </p>
+                  )}
+                </div>
+                {payments.length > 0 && (
+                  <ul className="grid gap-2">
+                    {payments.map((p) => (
+                      <li key={p.id} className="flex items-start gap-2 text-sm">
+                        <div className="min-w-0 flex-1">
+                          <p className="font-medium tabular-nums">
+                            {formatMoney(p.amountCents, inv.currency)}
+                          </p>
+                          <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                            {formatDay(p.paidOn)} · {METHOD_LABELS[p.method]}
+                            {p.reference && ` · ${p.reference}`}
+                          </p>
+                        </div>
+                        {canDeletePayment && <DeletePaymentButton id={p.id} />}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {inv.status === "sent" && balance > 0 && canRecord && (
+                  <div className="border-t pt-4">
+                    <PaymentForm
+                      key={balance}
+                      label={`${inv.number} · ${customer?.name ?? "Customer"}`}
+                      paidOn={t}
+                      invoiceId={inv.id}
+                      balance={balance}
+                      currency={inv.currency}
+                    />
+                  </div>
+                )}
+                {inv.status === "sent" && balance <= 0 && (
+                  <p className="text-sm text-success">Paid in full.</p>
+                )}
+              </Card>
+            )}
+          </div>
+        )}
+      </RecordDetail>
     </div>
   )
 }

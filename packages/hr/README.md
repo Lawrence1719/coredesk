@@ -1,6 +1,6 @@
 # Staff & HR
 
-Employee records, a time clock with weekly timesheets, and leave with allowances, holidays and approvals. Everyone gets a staff directory and their own time and leave page; pay and personal details stay with HR.
+Employee records, a time clock with weekly timesheets, leave with approvals, and weekly gross payroll with separate review and payment recording. Everyone gets a staff directory and their own time and leave page; pay and personal details stay with HR.
 
 ## Features
 
@@ -8,12 +8,28 @@ Employee records, a time clock with weekly timesheets, and leave with allowances
 - **Private details**, visible only with `hr: manage`: pay (hourly or salary), birthday, home address, emergency contact, notes
 - **Staff directory** for everyone: name, role, department, work email and phone
 - **Time clock**: clock in and out with a note; HR can add, correct or delete entries, and every correction is logged with the times before and after
-- **Timesheets**: a week per page in your time zone, daily totals, overtime past the weekly hours you set, and CSV export for payroll
+- **Timesheets**: a week per page in your time zone, daily totals, overtime past the weekly hours you set, and CSV or Excel export
 - **Leave types** with days per year (or no limit), paid or unpaid
 - **Holidays and work days**: leave only counts working days, so a week off with a holiday in it takes four days
 - **Requests and approvals**: people ask, their manager (or owners and admins) approve or decline with a note, and everyone hears about it. HR can record leave directly, and adjust a balance for carry-over or corrections
 - **Who's off**: today and the next 30 days, showing names and dates only, never the reason or kind of leave
 - **People who left** stay on record (marked as left); only records added by mistake can be deleted
+
+## Weekly payroll
+
+HR managers can open **HR → Payroll** or **Attendance → Review payroll**. Drafts use current rates, leave types and schedules even for past weeks. Submitted, approved and paid weeks use a saved copy. It defaults to the last completed Monday–Sunday week in the HR time zone. Select any day to change the week.
+
+- **Hourly:** pay completed shifts using the same whole minutes and local start day as Attendance. Choose 1×, 1.25×, 1.5× or 2× for minutes above the weekly threshold. Each approved paid leave day adds weekly hours divided by workdays; half days count half. Leave does not create overtime.
+- **Salary:** divide annual pay by 52, prorate for scheduled days employed and subtract unpaid leave. Paid leave is already included. Holidays and non-workdays do not consume leave.
+- **Review before exporting:** totals are separate by currency. An open shift, missing rate, pending leave, shift outside employment or conflicting shift and approved leave puts the employee on hold. The row stays in CSV and Excel with an explanation and **blank** gross pay. The server checks access and recalculates the report; a changed report or business invalidates an old download.
+### From review to payment
+
+1. **Submit for review.** Only a completed week with positive pay and no unresolved employees is eligible. The server recalculates and checks the version on the page. The submission saves the figures, overtime basis and employee breakdown.
+2. **Review.** Another HR manager opens the week from the HR overview or Payroll. Return it with a reason if anything is wrong. The submitter can also withdraw it. If the live figures have changed, return and resubmit instead of approving. A previous submission cannot be reused.
+3. **Approve.** A different manager must approve. Approval permanently locks this pay run; later employee, leave or timesheet corrections do not rewrite it. Approval alone posts nothing.
+4. **Record payment.** Only after paying the full approved amounts externally, enter the payment reference. In one database transaction, the run becomes paid, the audit log records the action and Finance receives one outgoing entry per nonzero currency on the posting date. Do not also enter the same payment as an expense.
+
+All actions require `hr: manage` in the current business. The shared audit summary omits individual wages, reasons and references. For privacy, payroll review is in HR, not a general approval queue. This is gross payroll only: no tax calculation, deductions, partial payments or bank transfers.
 
 ## Integrity and security
 
@@ -47,12 +63,11 @@ const week = await timesheet(ctx, { week: "2027-01-04" })
 
 ## Connections
 
-- **Bookings:** approved leave removes a person's bookable slots, and leave can't be approved over their confirmed bookings.
+- **Bookings:** direct HR entries and leave decisions both check for pending or confirmed bookings. Neither path allows self-approval.
 - **Point of sale:** the till can require the cashier to be clocked in.
 
 ## Make it yours
 
-- **Payroll**: multiply timesheet hours by each person's hourly rate, or export the CSV to your payroll tool.
 - **Breaks**: add a "break" kind to time entries and subtract them from totals.
 - **Geofenced clock-in**: check the browser's location before calling `clockIn`.
 - **Accrual**: instead of a fixed yearly allowance, add an adjustment each month with a scheduled job.
@@ -60,4 +75,4 @@ const week = await timesheet(ctx, { week: "2027-01-04" })
 
 ## Setup
 
-`pnpm --filter @templates/db db:migrate` creates the tables, the `btree_gist` extension and the overlap constraints. It needs the Auth, Audit log and Notifications modules.
+`pnpm --filter @templates/db db:migrate` applies the [payroll migration](../db/drizzle/0043_payroll_runs.sql) and creates the tables, the `btree_gist` extension and the overlap constraints. It needs the Auth, Audit log and Notifications modules.

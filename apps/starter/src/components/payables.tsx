@@ -11,13 +11,13 @@ import {
 } from "@templates/payables/definitions"
 import { Button } from "@templates/ui/button"
 import { cn } from "@templates/ui/cn"
-import { confirm, prompt } from "@templates/ui/confirm"
-import { ErrorText } from "@templates/ui/form"
+import { ConfirmButton, confirm, confirmForm, prompt } from "@templates/ui/confirm"
+import { ActionForm, Choice, ErrorText, FormActions, Input, SubmitButton } from "@templates/ui/form"
 import { toast } from "@templates/ui/toast"
 import { Plus, Trash2 } from "lucide-react"
 import Link from "next/link"
-import { usePathname, useRouter } from "next/navigation"
-import { useState, useTransition } from "react"
+import { usePathname } from "next/navigation"
+import { useState } from "react"
 import {
   applyCreditAction,
   createBillAction,
@@ -31,59 +31,21 @@ import {
   updateBillAction,
   voidBillAction,
 } from "@/app/actions/payables"
-import { Choice, Input } from "./fields"
+import { BusinessStatus } from "@/components/business-status"
+import { EditorCancel } from "./editor-cancel"
+import { useModuleAction } from "./use-module-action"
 
 type Currency = (typeof CURRENCIES)[number]
-
-function useAction() {
-  const router = useRouter()
-  const [pending, start] = useTransition()
-  const [result, setResult] = useState<PayablesResult | null>(null)
-  const submit = (fn: () => Promise<PayablesResult>, onOk?: () => void) =>
-    start(async () => {
-      let r: Awaited<ReturnType<typeof fn>>
-      try {
-        r = await fn()
-      } catch (e) {
-        // A crash or a dropped connection: say so instead of breaking the page.
-        toast.error(e)
-        return
-      }
-      setResult(r)
-      if (r.ok) {
-        onOk?.()
-        router.refresh()
-      }
-    })
-  const errors = result && !result.ok ? (result.fieldErrors ?? {}) : {}
-  const formError = result && !result.ok ? result.error : null
-  return { pending, submit, errors, formError, ok: !!result?.ok }
-}
 
 const cents = (c: number) => (c / 100).toFixed(2)
 const todayLocal = () => new Intl.DateTimeFormat("en-CA", { dateStyle: "short" }).format(new Date())
 const newKey = () => Math.random().toString(36).slice(2)
 
-const TONE: Record<BillStatus, string> = {
-  draft: "bg-muted text-muted-foreground",
-  on_hold: "bg-danger/10 text-danger",
-  pending_approval: "bg-warning/15 text-warning-foreground",
-  approved: "bg-primary/10 text-primary",
-  partially_paid: "bg-warning/15 text-warning-foreground",
-  paid: "bg-success/15 text-success",
-  void: "bg-muted text-muted-foreground",
-}
-
 export function BillStatusBadge({ status }: { status: BillStatus }) {
   return (
-    <span
-      className={cn(
-        "inline-flex rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap",
-        TONE[status],
-      )}
-    >
+    <BusinessStatus status={status} tone={status === "approved" ? "active" : undefined}>
       {BILL_STATUS_LABELS[status]}
-    </span>
+    </BusinessStatus>
   )
 }
 
@@ -163,7 +125,7 @@ export function BillEditor({
   /** Set when the bill is against an order: lines come from it. */
   orderNumber?: string | null
 }) {
-  const { pending, submit, errors, formError, ok } = useAction()
+  const { pending, submit, errors, formError, ok } = useModuleAction<PayablesResult>()
   const [currency, setCurrency] = useState(initial.currency)
   const [tax, setTax] = useState(initial.tax)
   const [lines, setLines] = useState<LineDraft[]>(() =>
@@ -198,7 +160,7 @@ export function BillEditor({
     0,
   )
   const total = subtotal + Math.round(Number(tax || 0) * 100)
-  const send = (form: HTMLFormElement, andSubmit: boolean) => {
+  const send = async (form: HTMLFormElement, andSubmit: boolean) => {
     const f = new FormData(form)
     const s = (k: string) => String(f.get(k) ?? "")
     const input = {
@@ -218,10 +180,21 @@ export function BillEditor({
         unitCost: l.cost,
       })),
     }
+    if (
+      andSubmit &&
+      !(await confirmForm(form, {
+        title: "Submit this bill?",
+        description: `${formatMoney(total, currency)} · The bill will be submitted for approval or payment.`,
+        confirmLabel: "Submit bill",
+      }))
+    )
+      return
     submit(() => (id ? updateBillAction(id, input) : createBillAction(input, andSubmit)))
   }
   return (
-    <form
+    <ActionForm
+      pending={pending}
+      errors={errors}
       noValidate
       className="grid gap-5"
       onSubmit={(e) => {
@@ -236,7 +209,6 @@ export function BillEditor({
           name="supplierId"
           defaultValue={initial.supplierId}
           disabled={!!initial.purchaseOrderId}
-          error={errors.supplierId}
           className="sm:col-span-2"
         >
           <option value="">Choose a supplier…</option>
@@ -251,7 +223,6 @@ export function BillEditor({
           name="supplierRef"
           defaultValue={initial.supplierRef}
           maxLength={80}
-          error={errors.supplierRef}
         />
         <Choice
           label="Currency"
@@ -264,19 +235,12 @@ export function BillEditor({
             <option key={c}>{c}</option>
           ))}
         </Choice>
-        <Input
-          label="Bill date"
-          name="billDate"
-          type="date"
-          defaultValue={initial.billDate}
-          error={errors.billDate}
-        />
+        <Input label="Bill date" name="billDate" type="date" defaultValue={initial.billDate} />
         <Input
           label="Due"
           name="dueDate"
           type="date"
           defaultValue={initial.dueDate}
-          error={errors.dueDate}
           hint="Empty: from the payment terms"
         />
         <Input
@@ -383,20 +347,21 @@ export function BillEditor({
       </ErrorText>
       <div className="flex flex-wrap items-center gap-2">
         {id ? (
-          <Button disabled={pending}>Save</Button>
+          <SubmitButton>Save</SubmitButton>
         ) : (
           <>
-            <Button name="action" value="submit" disabled={pending}>
+            <SubmitButton pendingLabel="Sending…" name="action" value="submit">
               Check and send for approval
-            </Button>
-            <Button name="action" value="draft" variant="ghost" disabled={pending}>
+            </SubmitButton>
+            <SubmitButton name="action" value="draft" variant="ghost">
               Save as draft
-            </Button>
+            </SubmitButton>
+            <EditorCancel href="/payables/bills" />
           </>
         )}
         {ok && id && <span className="text-sm text-success">Saved</span>}
       </div>
-    </form>
+    </ActionForm>
   )
 }
 
@@ -415,14 +380,22 @@ export function BillActions({
   canManage: boolean
   hasMoney: boolean
 }) {
-  const { pending, submit, formError } = useAction()
+  const { pending, submit, formError } = useModuleAction<PayablesResult>()
   return (
     <div className="grid justify-items-end gap-1">
       <div className="flex flex-wrap justify-end gap-2">
         {canWrite && (status === "draft" || status === "on_hold") && (
-          <Button disabled={pending} onClick={() => submit(() => submitBillAction(id))}>
+          <ConfirmButton
+            confirmation={{
+              title: "Submit this bill?",
+              description: "The bill will enter the payment or approval workflow.",
+              confirmLabel: "Submit bill",
+            }}
+            disabled={pending}
+            onConfirm={() => submit(() => submitBillAction(id))}
+          >
             {status === "on_hold" ? "Check again" : "Check and send for approval"}
-          </Button>
+          </ConfirmButton>
         )}
         {canManage && status !== "void" && !hasMoney && (
           <Button
@@ -467,7 +440,7 @@ export function BillActions({
 }
 
 export function ReleaseHold({ id }: { id: string }) {
-  const { pending, submit, errors, formError } = useAction()
+  const { pending, submit, errors, formError } = useModuleAction<PayablesResult>()
   const [note, setNote] = useState("")
   return (
     <div className="grid gap-2">
@@ -480,9 +453,18 @@ export function ReleaseHold({ id }: { id: string }) {
           error={errors.note}
           className="min-w-0 flex-1"
         />
-        <Button disabled={pending} onClick={() => submit(() => releaseHoldAction(id, note))}>
+        <ConfirmButton
+          confirmation={{
+            title: "Release the payment hold?",
+            description: note,
+            confirmLabel: "Release hold",
+            tone: "danger",
+          }}
+          disabled={pending}
+          onConfirm={() => submit(() => releaseHoldAction(id, note))}
+        >
           Release to approval
-        </Button>
+        </ConfirmButton>
       </div>
       <ErrorText>{errors.note ? null : formError}</ErrorText>
     </div>
@@ -491,33 +473,48 @@ export function ReleaseHold({ id }: { id: string }) {
 
 export function PayForm({
   billId,
+  billLabel,
+  paidOn,
   dueCents,
   currency,
 }: {
   billId: string
+  billLabel: string
+  paidOn: string
   dueCents: number
   currency: string
 }) {
-  const { pending, submit, errors, formError, ok } = useAction()
-  const [key, setKey] = useState(() => crypto.randomUUID())
+  const { pending, submit, errors, formError } = useModuleAction<PayablesResult>()
+  const [key] = useState(() => crypto.randomUUID())
   return (
-    <form
+    <ActionForm
+      pending={pending}
+      errors={errors}
       noValidate
       className="grid gap-3"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault()
         const f = new FormData(e.currentTarget)
         const s = (k: string) => String(f.get(k) ?? "")
+        if (
+          !(await confirmForm(e.currentTarget, {
+            title: "Record bill payment?",
+            description: `Apply ${currency} ${s("amount")} to ${billLabel}${s("reference").trim() ? ` (reference: ${s("reference").trim()})` : ""}.`,
+            confirmLabel: "Record payment",
+          }))
+        )
+          return
         submit(
           () =>
             payBillAction(billId, {
               amount: s("amount"),
+              expectedDueCents: dueCents,
               paidOn: s("paidOn"),
               method: s("method") as (typeof PAYMENT_METHODS)[number],
               reference: s("reference"),
               idempotencyKey: key,
             }),
-          () => setKey(crypto.randomUUID()),
+          () => toast.success("Payment recorded."),
         )
       }}
     >
@@ -527,15 +524,8 @@ export function PayForm({
           name="amount"
           inputMode="decimal"
           defaultValue={cents(dueCents)}
-          error={errors.amount}
         />
-        <Input
-          label="Paid on"
-          name="paidOn"
-          type="date"
-          defaultValue={todayLocal()}
-          error={errors.paidOn}
-        />
+        <Input label="Paid on" name="paidOn" type="date" defaultValue={paidOn} />
         <Choice label="How" name="method" defaultValue="bank_transfer">
           {PAYMENT_METHODS.map((m) => (
             <option key={m} value={m}>
@@ -545,17 +535,16 @@ export function PayForm({
         </Choice>
         <Input label="Reference" name="reference" maxLength={80} />
       </div>
-      <ErrorText>{Object.keys(errors).length ? null : formError}</ErrorText>
-      <div className="flex items-center gap-3">
-        <Button disabled={pending}>{pending ? "Recording…" : "Record payment"}</Button>
-        {ok && <span className="text-sm text-success">Recorded as money out</span>}
-      </div>
-    </form>
+      <ErrorText>{formError}</ErrorText>
+      <FormActions>
+        <SubmitButton pendingLabel="Recording…">Record payment</SubmitButton>
+      </FormActions>
+    </ActionForm>
   )
 }
 
 export function DeletePayment({ id }: { id: string }) {
-  const { pending, submit, formError } = useAction()
+  const { pending, submit, formError } = useModuleAction<PayablesResult>()
   return (
     <>
       <Button
@@ -588,7 +577,7 @@ export function ApplyCredit({
   billId: string
   credits: { id: string; number: string; leftCents: number; currency: string; reason: string }[]
 }) {
-  const { pending, submit, formError } = useAction()
+  const { pending, submit, formError } = useModuleAction<PayablesResult>()
   const [creditId, setCreditId] = useState(credits[0]?.id ?? "")
   if (!credits.length) return null
   return (
@@ -606,13 +595,18 @@ export function ApplyCredit({
             </option>
           ))}
         </Choice>
-        <Button
+        <ConfirmButton
+          confirmation={{
+            title: "Apply supplier credit?",
+            description: `Use credit ${credits.find((c) => c.id === creditId)?.number} to reduce the balance of this bill.`,
+            confirmLabel: "Apply credit",
+          }}
           variant="ghost"
           disabled={pending}
-          onClick={() => submit(() => applyCreditAction(creditId, billId))}
+          onConfirm={() => submit(() => applyCreditAction(creditId, billId))}
         >
           Apply credit
-        </Button>
+        </ConfirmButton>
       </div>
       <ErrorText>{formError}</ErrorText>
     </div>
@@ -635,18 +629,28 @@ export function CreditForm({
   }[]
   currency: string
 }) {
-  const { pending, submit, errors, formError, ok } = useAction()
+  const { pending, submit, errors, formError, ok } = useModuleAction<PayablesResult>()
   const [returnId, setReturnId] = useState("")
   const ret = returns.find((r) => r.id === returnId)
   return (
-    <form
+    <ActionForm
+      pending={pending}
+      errors={errors}
       noValidate
       className="grid gap-3"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault()
         const form = e.currentTarget
         const f = new FormData(form)
         const s = (k: string) => String(f.get(k) ?? "")
+        if (
+          !(await confirmForm(e.currentTarget, {
+            title: "Record supplier credit?",
+            description: `${ret?.currency ?? s("currency")} ${s("amount")} · ${s("reason")}`,
+            confirmLabel: "Record credit",
+          }))
+        )
+          return
         submit(
           () =>
             createCreditAction({
@@ -682,7 +686,7 @@ export function CreditForm({
       )}
       {!ret && (
         <div className="grid gap-2 sm:grid-cols-[1fr_6rem]">
-          <Choice label="Supplier" name="supplierId" defaultValue="" error={errors.supplierId}>
+          <Choice label="Supplier" name="supplierId" defaultValue="">
             <option value="">Choose…</option>
             {suppliers.map((s) => (
               <option key={s.id} value={s.id}>
@@ -704,23 +708,16 @@ export function CreditForm({
           inputMode="decimal"
           placeholder={ret ? cents(ret.totalCents) : ""}
           hint={ret ? "Empty: the return's value" : undefined}
-          error={errors.amount}
         />
-        <Input
-          label="Credited on"
-          name="creditedOn"
-          type="date"
-          defaultValue={todayLocal()}
-          error={errors.creditedOn}
-        />
+        <Input label="Credited on" name="creditedOn" type="date" defaultValue={todayLocal()} />
         <Input label="Their credit note no." name="supplierRef" maxLength={80} />
       </div>
-      <Input label="What for" name="reason" maxLength={500} error={errors.reason} />
-      <ErrorText>{Object.keys(errors).length ? null : formError}</ErrorText>
-      <div className="flex items-center gap-3">
-        <Button disabled={pending}>Record credit</Button>
+      <Input label="What for" name="reason" maxLength={500} />
+      <ErrorText>{formError}</ErrorText>
+      <FormActions>
+        <SubmitButton>Record credit</SubmitButton>
         {ok && <span className="text-sm text-success">Recorded</span>}
-      </div>
-    </form>
+      </FormActions>
+    </ActionForm>
   )
 }

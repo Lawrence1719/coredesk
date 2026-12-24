@@ -2,6 +2,7 @@ import { can, requirePermission } from "@templates/auth/guards"
 import { DEAL_STAGES, formatMoney, listDeals, OPEN_STAGES, STAGE_LABELS } from "@templates/crm"
 import { PageHeader } from "@templates/ui/card"
 import { cn } from "@templates/ui/cn"
+import { EmptyState } from "@templates/ui/states"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { redirect } from "next/navigation"
@@ -26,9 +27,10 @@ export default async function DealsPage({ searchParams }: PageProps<"/deals">) {
     redirect("/dashboard"),
   )
   const mine = (await searchParams).owner === "me"
-  const [all, canWrite] = await Promise.all([
+  const [all, canWrite, canReadCustomers] = await Promise.all([
     listDeals({ orgId, userId: user.id }, mine ? { owner: "me" } : {}),
     can({ deal: ["write"] }),
+    can({ customer: ["read"] }),
   ])
   const cutoff = Date.now() - CLOSED_WINDOW_DAYS * 86_400_000
   const deals = all.filter((d) => !d.closedAt || d.closedAt.getTime() >= cutoff)
@@ -81,13 +83,18 @@ export default async function DealsPage({ searchParams }: PageProps<"/deals">) {
       </dl>
 
       {deals.length === 0 ? (
-        <p className="rounded-xl border p-10 text-center text-sm text-muted-foreground">
-          {mine ? "You don't own any deals." : "No deals yet."} Open a{" "}
-          <Link href="/customers" className="underline">
-            customer
-          </Link>{" "}
-          to add one.
-        </p>
+        <EmptyState
+          className="rounded-xl border"
+          title={mine ? "You don’t own any deals." : "No deals yet."}
+          actions={
+            canWrite &&
+            canReadCustomers && (
+              <Link href="/customers" className="underline underline-offset-4">
+                Open a customer to add a deal
+              </Link>
+            )
+          }
+        />
       ) : (
         // Columns scroll sideways on small screens rather than squeezing.
         <div className="-mx-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0">

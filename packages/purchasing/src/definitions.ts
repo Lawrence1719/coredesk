@@ -1,5 +1,11 @@
-import { CURRENCIES, formatMoney, parseMoney } from "@templates/crm/definitions"
-import { formatQuantity, parseQuantity } from "@templates/inventory/definitions"
+import {
+  CURRENCIES,
+  formatMoney,
+  formatStockQuantity as formatQuantity,
+  lineAmount,
+  parseMoney,
+  parseStockQuantity as parseQuantity,
+} from "@templates/core"
 import { z } from "zod"
 
 export { CURRENCIES, formatMoney, formatQuantity }
@@ -251,6 +257,8 @@ export const receiptInputSchema = z.object({
       z.object({
         lineId: z.uuid(),
         accepted: quantity({ allowZero: true }),
+        expectedAcceptedMilli: z.int().nonnegative().optional(),
+        expectedRejectedMilli: z.int().nonnegative().optional(),
         rejected: quantity({ allowZero: true }).optional().default(0),
         rejectReason: text(300),
       }),
@@ -280,8 +288,7 @@ export type ReturnInput = z.input<typeof returnInputSchema>
 // ---------- Math ----------
 
 /** Cost of a quantity in thousandths at a unit price, rounded to the cent. */
-export const lineTotal = (quantityMilli: number, unitCostCents: number) =>
-  Math.round((quantityMilli * unitCostCents) / 1000)
+export const lineTotal = lineAmount
 
 /** What a line still needs, given what was accepted. */
 export const outstanding = (l: { quantityMilli: number; acceptedMilli: number }) =>

@@ -1,6 +1,7 @@
 "use client"
 
 import { Button } from "@templates/ui/button"
+import { DatePicker } from "@templates/ui/date-picker"
 import { Select } from "@templates/ui/form"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 
@@ -22,10 +23,12 @@ export function AuditFilters({
 
   return (
     <form
+      key={params.toString()}
       className="flex flex-wrap gap-2 [&>*]:min-w-0"
       onSubmit={(e) => {
         e.preventDefault()
         const p = new URLSearchParams()
+        if (params.get("sort")) p.set("sort", params.get("sort") ?? "")
         for (const [k, v] of new FormData(e.currentTarget)) if (v) p.set(k, String(v))
         router.push(`${pathname}${p.size ? `?${p}` : ""}`)
       }}
@@ -62,19 +65,19 @@ export function AuditFilters({
           </option>
         ))}
       </Select>
-      <input
+      <DatePicker
         name="from"
-        type="date"
+        placeholder="From"
         aria-label="From"
         defaultValue={params.get("from") ?? ""}
-        className={input}
+        className="w-44"
       />
-      <input
+      <DatePicker
         name="to"
-        type="date"
+        placeholder="To"
         aria-label="To"
         defaultValue={params.get("to") ?? ""}
-        className={input}
+        className="w-44"
       />
       <div className="flex gap-2">
         <Button>Filter</Button>

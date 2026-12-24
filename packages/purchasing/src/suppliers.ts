@@ -1,7 +1,7 @@
 import "server-only"
 
 import { audit } from "@templates/audit"
-import { db } from "@templates/db"
+import { db, type TableParams, tableWindow } from "@templates/db"
 import {
   customer,
   hrDepartment,
@@ -11,6 +11,7 @@ import {
   supplierPrice,
   supplierProfile,
 } from "@templates/db/schema"
+import { siteFilter } from "@templates/db/scope"
 import { and, asc, eq, ilike, inArray, sql } from "drizzle-orm"
 
 import { type SupplierInput, supplierInputSchema, supplierPriceInputSchema } from "./definitions"
@@ -28,21 +29,33 @@ import {
 const OPEN_ORDER = ["draft", "pending_approval", "approved", "sent", "partially_received"] as const
 
 /** Contacts marked as suppliers, with their profile and open orders. */
-export async function listSuppliers(orgId: string, opts: { q?: string } = {}) {
+export async function listSuppliers(orgId: string, opts: { table?: TableParams; q?: string } = {}) {
+  const pagination = tableWindow(
+    opts.table,
+    {
+      supplier: customer.name,
+      terms: sql`coalesce(${supplierProfile.paymentTermsDays}, 30)`,
+      lead: sql`coalesce(${supplierProfile.leadTimeDays}, 7)`,
+    },
+    [customer.name, customer.email],
+    500,
+  )
   const q = opts.q?.trim().slice(0, 100)
   const rows = await db
-    .select({ c: customer, p: supplierProfile })
+    .select({ ...pagination.count, c: customer, p: supplierProfile })
     .from(customer)
     .leftJoin(supplierProfile, eq(supplierProfile.supplierId, customer.id))
     .where(
       and(
+        pagination.search,
         eq(customer.orgId, orgId),
         eq(customer.isSupplier, true),
         q ? ilike(customer.name, `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`) : undefined,
       ),
     )
-    .orderBy(asc(customer.name))
-    .limit(500)
+    .orderBy(...pagination.order(asc(customer.name), asc(customer.id)))
+    .limit(pagination.limit)
+    .offset(pagination.offset)
   const ids = rows.map((r) => r.c.id)
   const open = ids.length
     ? await db
@@ -61,6 +74,7 @@ export async function listSuppliers(orgId: string, opts: { q?: string } = {}) {
         .groupBy(purchaseOrder.supplierId)
     : []
   return rows.map((r) => ({
+    ...(opts.table ? { matching: r.matching } : {}),
     ...r.c,
     paymentTermsDays: r.p?.paymentTermsDays ?? 30,
     leadTimeDays: r.p?.leadTimeDays ?? 7,
@@ -274,7 +288,7 @@ export async function pricesForProduct(orgId: string, productId: string) {
 }
 
 /** Everything the request and order forms choose from. */
-export async function purchasingOptions(orgId: string) {
+export async function purchasingOptions(orgId: string, actor?: { id: string }) {
   const [suppliers, products, locations, departments, prices] = await Promise.all([
     supplierOptions(orgId),
     db
@@ -293,7 +307,13 @@ export async function purchasingOptions(orgId: string) {
     db
       .select({ id: location.id, name: location.name })
       .from(location)
-      .where(and(eq(location.orgId, orgId), eq(location.status, "active")))
+      .where(
+        and(
+          eq(location.orgId, orgId),
+          eq(location.status, "active"),
+          siteFilter({ orgId, user: actor }, "inventory.move", location.id),
+        ),
+      )
       .orderBy(asc(location.name)),
     db
       .select({ id: hrDepartment.id, name: hrDepartment.name })

@@ -1,10 +1,11 @@
 import { can, requirePermission } from "@templates/auth/guards"
 import { getTask, listProjects, TaskError, taskMembers } from "@templates/tasks"
 import { Card } from "@templates/ui/card"
+import { EmptyState } from "@templates/ui/states"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound, redirect } from "next/navigation"
-
+import { RecordDetail } from "@/components/record-detail"
 import {
   Checklist,
   CommentBox,
@@ -14,6 +15,7 @@ import {
   TaskEditor,
 } from "@/components/tasks"
 import { timeAgo } from "@/components/time-ago"
+import { taskFlow } from "@/lib/record-workflows"
 
 export const metadata: Metadata = { title: "Task" }
 
@@ -54,33 +56,15 @@ export default async function TaskPage({ params }: PageProps<"/tasks/[id]">) {
         </div>
       </div>
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <div className="grid gap-4">
-          <Card className="p-5">
-            <TaskEditor
-              key={t.updatedAt.toISOString()}
-              id={t.id}
-              canEdit={canWrite}
-              members={members}
-              projects={projectOptions}
-              initial={{
-                title: t.title,
-                description: t.description ?? "",
-                status: t.status,
-                priority: t.priority,
-                assigneeId: t.assigneeId ?? "",
-                projectId: t.projectId ?? "",
-                dueOn: t.dueOn ?? "",
-                recurrence: t.recurrence,
-                recurrenceInterval: String(t.recurrenceInterval),
-              }}
-            />
-          </Card>
-
+      <RecordDetail
+        workflow={taskFlow(t.status)}
+        type="task"
+        id={id}
+        activity={
           <Card className="grid gap-4 p-5">
             <h2 className="text-sm font-semibold">Comments</h2>
             {comments.length === 0 && (
-              <p className="text-sm text-muted-foreground">No comments yet.</p>
+              <EmptyState compact className="p-0" title="No comments yet." />
             )}
             <ol className="grid gap-4">
               {comments.map((c) => (
@@ -105,33 +89,58 @@ export default async function TaskPage({ params }: PageProps<"/tasks/[id]">) {
             </ol>
             <CommentBox taskId={t.id} />
           </Card>
-        </div>
+        }
+      >
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+          <div className="grid gap-4">
+            <Card className="p-5">
+              <TaskEditor
+                key={t.updatedAt.toISOString()}
+                id={t.id}
+                canEdit={canWrite}
+                members={members}
+                projects={projectOptions}
+                initial={{
+                  title: t.title,
+                  description: t.description ?? "",
+                  status: t.status,
+                  priority: t.priority,
+                  assigneeId: t.assigneeId ?? "",
+                  projectId: t.projectId ?? "",
+                  dueOn: t.dueOn ?? "",
+                  recurrence: t.recurrence,
+                  recurrenceInterval: String(t.recurrenceInterval),
+                }}
+              />
+            </Card>
+          </div>
 
-        <div className="grid gap-4">
-          <Card className="grid gap-3 p-5">
-            <h2 className="text-sm font-semibold">Checklist</h2>
-            <Checklist taskId={t.id} items={checklist} canEdit={canWrite} />
-          </Card>
-          <Card className="grid gap-2 p-5 text-sm">
-            <p className="text-muted-foreground">
-              Created by {data.creatorName ?? "a former member"} {timeAgo(t.createdAt)}
-            </p>
-            {t.completedAt && (
-              <p className="text-muted-foreground">Completed {when.format(t.completedAt)}</p>
-            )}
-            {t.nextTaskId && (
-              <Link href={`/tasks/${t.nextTaskId}`} className="underline">
-                Next occurrence →
-              </Link>
-            )}
-            {canDelete && (
-              <div className="pt-2">
-                <DeleteTaskButton id={t.id} title={t.title} />
-              </div>
-            )}
-          </Card>
+          <div className="grid gap-4">
+            <Card className="grid gap-3 p-5">
+              <h2 className="text-sm font-semibold">Checklist</h2>
+              <Checklist taskId={t.id} items={checklist} canEdit={canWrite} />
+            </Card>
+            <Card className="grid gap-2 p-5 text-sm">
+              <p className="text-muted-foreground">
+                Created by {data.creatorName ?? "a former member"} {timeAgo(t.createdAt)}
+              </p>
+              {t.completedAt && (
+                <p className="text-muted-foreground">Completed {when.format(t.completedAt)}</p>
+              )}
+              {t.nextTaskId && (
+                <Link href={`/tasks/${t.nextTaskId}`} className="underline">
+                  Next occurrence →
+                </Link>
+              )}
+              {canDelete && (
+                <div className="pt-2">
+                  <DeleteTaskButton id={t.id} title={t.title} />
+                </div>
+              )}
+            </Card>
+          </div>
         </div>
-      </div>
+      </RecordDetail>
     </div>
   )
 }

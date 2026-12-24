@@ -1,7 +1,7 @@
 import "server-only"
 
 import { audit } from "@templates/audit"
-import { db } from "@templates/db"
+import { db, type TableParams, tableWindow } from "@templates/db"
 import {
   type Employee,
   employee,
@@ -106,9 +106,9 @@ const likeTerm = (q: string) => `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`
 
 // ---------- Settings ----------
 
-export async function getHrSettings(ctx: Org) {
-  await db.insert(hrSettings).values({ orgId: ctx.orgId }).onConflictDoNothing()
-  const [s] = await db.select().from(hrSettings).where(eq(hrSettings.orgId, ctx.orgId))
+export async function getHrSettings(ctx: Org, connection: Tx | typeof db = db) {
+  await connection.insert(hrSettings).values({ orgId: ctx.orgId }).onConflictDoNothing()
+  const [s] = await connection.select().from(hrSettings).where(eq(hrSettings.orgId, ctx.orgId))
   if (!s) throw new Error("hr settings missing")
   return s
 }
@@ -533,7 +533,18 @@ export async function getEmployee(ctx: Org, id: string, opts: { showPrivate?: bo
   return { employee: record as typeof e, department: dept, manager: mgr, reports, account }
 }
 
-export async function listEmployees(ctx: Org, f: EmployeeFilter = {}) {
+export async function listEmployees(ctx: Org, f: EmployeeFilter = {}, table?: TableParams) {
+  const pagination = tableWindow(
+    table,
+    {
+      name: employee.name,
+      department: hrDepartment.name,
+      manager: manager.name,
+      type: employee.employmentType,
+      contact: employee.workEmail,
+    },
+    [],
+  )
   const filter = employeeFilterSchema.parse(f)
   const where: SQL[] = [eq(employee.orgId, ctx.orgId)]
   where.push(eq(employee.status, filter.status ?? "active"))
@@ -545,6 +556,7 @@ export async function listEmployees(ctx: Org, f: EmployeeFilter = {}) {
   }
   const rows = await db
     .select({
+      ...pagination.count,
       id: employee.id,
       name: employee.name,
       jobTitle: employee.jobTitle,
@@ -563,16 +575,26 @@ export async function listEmployees(ctx: Org, f: EmployeeFilter = {}) {
     .leftJoin(hrDepartment, eq(hrDepartment.id, employee.departmentId))
     .leftJoin(manager, eq(manager.id, employee.managerId))
     .where(and(...where))
-    .orderBy(asc(employee.name))
-    .limit(2000)
+    .orderBy(...pagination.order(asc(employee.name), asc(employee.id)))
+    .limit(table ? pagination.limit : 2000)
+    .offset(pagination.offset)
   return { rows, filter }
 }
 
 /** What everyone can see about colleagues: name, role, department and work contact. */
-export async function directory(ctx: Org, f: EmployeeFilter = {}) {
-  const { rows, filter } = await listEmployees(ctx, { ...f, status: "active" })
+export async function directory(ctx: Org, f: EmployeeFilter = {}, table?: TableParams) {
+  const publicSort =
+    table?.sort && ["name", "department", "contact"].includes(table.sort.replace(/^-/, ""))
+      ? table.sort
+      : undefined
+  const { rows, filter } = await listEmployees(
+    ctx,
+    { ...f, status: "active" },
+    table ? { ...table, sort: publicSort } : undefined,
+  )
   return {
     rows: rows.map((r) => ({
+      ...(table ? { matching: r.matching } : {}),
       id: r.id,
       name: r.name,
       jobTitle: r.jobTitle,
@@ -777,8 +799,18 @@ export async function deleteTimeEntry(ctx: HrContext, id: string) {
  * counts on the day it started; open entries count up to now. Time over the
  * weekly hours setting is overtime.
  */
-export async function timesheet(ctx: Org, opts: { week?: string; employeeIds?: string[] } = {}) {
-  const settings = await getHrSettings(ctx)
+type SheetOptions = { week?: string; employeeIds?: string[] }
+
+export async function timesheet(ctx: Org, opts: SheetOptions = {}) {
+  return readTimesheet(ctx, opts, await getHrSettings(ctx), db)
+}
+
+export async function readTimesheet(
+  ctx: Org,
+  opts: SheetOptions,
+  settings: typeof hrSettings.$inferSelect,
+  connection: Tx | typeof db,
+) {
   const start = weekStart(opts.week && isDay(opts.week) ? opts.week : today(settings.timeZone))
   const end = addDays(start, 7)
   const tz = settings.timeZone
@@ -789,7 +821,7 @@ export async function timesheet(ctx: Org, opts: { week?: string; employeeIds?: s
   ]
   const people = opts.employeeIds ? opts.employeeIds.filter(isUuid) : undefined
   if (people) where.push(people.length ? inArray(timeEntry.employeeId, people) : sql`false`)
-  const rows = await db
+  const rows = await connection
     .select({
       id: timeEntry.id,
       employeeId: timeEntry.employeeId,
@@ -1054,10 +1086,34 @@ export async function requestLeave(ctx: HrContext, input: LeaveRequestInput) {
     to: await approversFor(ctx, me, ctx.user.id),
     type: "leave.requested",
     title: `${me.name} asked for ${formatDays(p.halfDays)} of ${p.type.name.toLowerCase()}`,
-    body: `${p.v.startDay}${p.v.endDay !== p.v.startDay ? ` to ${p.v.endDay}` : ""}${p.v.reason ? `: ${p.v.reason}` : ""}`,
+    body: `${p.v.startDay}${p.v.endDay !== p.v.startDay ? ` to ${p.v.endDay}` : ""}`,
     link: "/hr/leave",
   })
   return row
+}
+
+async function checkLeaveBookings(tx: Tx, ctx: Org, e: Employee, startDay: string, endDay: string) {
+  // Bookings: they can't be away while customers are booked with them.
+  const clash = await bookingsDuring(tx, ctx.orgId, e.userId, startDay, endDay)
+  if (clash > 0)
+    throw conflict(
+      `${e.name} has ${clash} ${clash === 1 ? "booking" : "bookings"} in those days. Move or cancel ${clash === 1 ? "it" : "them"} first.`,
+    )
+}
+
+async function emitApproval(tx: Tx, ctx: HrContext, row: typeof leaveRequest.$inferSelect) {
+  await emit(tx, {
+    orgId: ctx.orgId,
+    type: "leave.approved",
+    payload: {
+      leaveRequestId: row.id,
+      employeeId: row.employeeId,
+      startDate: row.startDay,
+      endDate: row.endDay,
+    },
+    ref: { type: "leave_request", id: row.id },
+    actorId: ctx.user.id,
+  })
 }
 
 /** HR records leave for someone directly, already approved (a phone call, a sick day). */
@@ -1067,7 +1123,11 @@ export async function recordLeave(ctx: HrContext, employeeId: string, input: Lea
   const p = await prepareLeave(ctx, employeeId, input)
   const row = await db
     .transaction(async (tx) => {
-      await lockEmployee(tx, ctx, employeeId)
+      const locked = await lockEmployee(tx, ctx, employeeId)
+      if (locked.userId === ctx.user.id)
+        throw forbidden("Request your own leave from My time & leave for someone else to approve.")
+      if (locked.status !== "active") throw conflict(`${locked.name} has left.`)
+      await checkLeaveBookings(tx, ctx, locked, p.v.startDay, p.v.endDay)
       const b = await balanceFor(
         tx,
         ctx,
@@ -1098,6 +1158,7 @@ export async function recordLeave(ctx: HrContext, employeeId: string, input: Lea
         })
         .returning()
       if (!r) throw new Error("insert failed")
+      await emitApproval(tx, ctx, r)
       return r
     })
     .catch((err) => {
@@ -1139,7 +1200,10 @@ export async function decideLeave(
   const [type] = await db.select().from(leaveType).where(eq(leaveType.id, r.leaveTypeId))
   if (!type) throw notFound()
   const decided = await db.transaction(async (tx) => {
-    await lockEmployee(tx, ctx, r.employeeId)
+    const locked = await lockEmployee(tx, ctx, r.employeeId)
+    if (locked.userId === ctx.user.id || r.createdBy === ctx.user.id)
+      throw forbidden("You can't decide your own leave request.")
+    if (v.approve && locked.status !== "active") throw conflict(`${locked.name} has left.`)
     const [now] = await tx.select().from(leaveRequest).where(eq(leaveRequest.id, id)).for("update")
     if (!now || now.status !== "pending")
       throw conflict(`This request is already ${now?.status ?? "gone"}.`)
@@ -1150,12 +1214,7 @@ export async function decideLeave(
         throw conflict(
           `${e.name} only has ${formatDays(Math.max(0, b.remainingHalfDays ?? 0))} of ${type.name.toLowerCase()} left. Add an adjustment first if they're allowed more.`,
         )
-      // Bookings: they can't be away while customers are booked with them.
-      const clash = await bookingsDuring(tx, ctx.orgId, e.userId, now.startDay, now.endDay)
-      if (clash > 0)
-        throw conflict(
-          `${e.name} has ${clash} ${clash === 1 ? "booking" : "bookings"} in those days. Move or cancel ${clash === 1 ? "it" : "them"} first.`,
-        )
+      await checkLeaveBookings(tx, ctx, locked, now.startDay, now.endDay)
     }
     const [row] = await tx
       .update(leaveRequest)
@@ -1168,19 +1227,7 @@ export async function decideLeave(
       .where(eq(leaveRequest.id, id))
       .returning()
     if (!row) throw new Error("update failed")
-    if (v.approve)
-      await emit(tx, {
-        orgId: ctx.orgId,
-        type: "leave.approved",
-        payload: {
-          leaveRequestId: row.id,
-          employeeId: row.employeeId,
-          startDate: row.startDay,
-          endDate: row.endDay,
-        },
-        ref: { type: "leave_request", id: row.id },
-        actorId: ctx.user.id,
-      })
+    if (v.approve) await emitApproval(tx, ctx, row)
     return row
   })
   await audit(
@@ -1293,7 +1340,7 @@ export async function listLeave(
     where.push(isUuid(f.employeeId) ? eq(leaveRequest.employeeId, f.employeeId) : sql`false`)
   if (f.from && isDay(f.from)) where.push(gte(leaveRequest.endDay, f.from))
   if (f.to && isDay(f.to)) where.push(lte(leaveRequest.startDay, f.to))
-  return db
+  const rows = db
     .select({
       id: leaveRequest.id,
       employeeId: leaveRequest.employeeId,
@@ -1317,8 +1364,14 @@ export async function listLeave(
     .innerJoin(leaveType, eq(leaveType.id, leaveRequest.leaveTypeId))
     .leftJoin(decider, eq(decider.id, leaveRequest.decidedBy))
     .where(and(...where))
-    .orderBy(status === "pending" ? asc(leaveRequest.startDay) : desc(leaveRequest.startDay))
-    .limit(Math.min(500, f.limit ?? 200))
+    .orderBy(
+      status === "pending" ? asc(leaveRequest.startDay) : desc(leaveRequest.startDay),
+      asc(leaveRequest.id),
+    )
+  // Active leave decisions must remain addressable even beyond recent history.
+  return status === "pending" && f.limit === undefined
+    ? rows
+    : rows.limit(Math.min(500, f.limit ?? 200))
 }
 
 /** Who's off between two days. Only names and dates: the kind of leave stays private. */

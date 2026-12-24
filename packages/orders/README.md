@@ -6,12 +6,16 @@ Take an order, confirm it, ship it from stock and invoice it, with every step on
 
 - **Orders** for a customer with product lines (picked from Inventory, name and price filled in) and free lines for services or fees; per-line tax, live totals, delivery address, wanted-by date and ship-from location
 - **Numbers** like `SO-0001`, assigned on creation from a row-locked counter
-- **Workflow**: draft → confirmed → fulfilled, or cancelled (with a reason) before fulfillment. Drafts and confirmed orders can still be edited
+- **Workflow**: draft → confirmed → fulfilled, or cancelled (with a reason) before fulfillment. Drafts and confirmed orders can still be edited until linked to a live invoice
 - **Fulfill** takes every product line out of the chosen location in one transaction, recorded in the inventory ledger as "sold" with the order number. If anything is short, nothing changes and each short line is named
-- **Create invoice**: one draft invoice per order with the same lines and totals (same money math as Invoicing); the order shows whether it's paid
+- **Create invoice**: the order lock covers reading the lines, creating the invoice, linking it and logging the event in one transaction. One live invoice per order. The order shows the outstanding balance and due date
 - **History**: created, edited (with old and new totals), confirmed, fulfilled, cancelled, invoiced, and notes, with who and when
 - **List and numbers**: filter by status or "due to ship", search by number or customer; open orders and value, orders due to ship, fulfilled value in the last 30 days (per currency)
 - **Notifications**: `order.confirmed` to owners and admins, `order.cancelled` to whoever created it; low-stock alerts fire after fulfillment
+
+A confirmed order can be invoiced before shipping. Discarding a draft detaches it and records the change on the order. A sent invoice must be voided before replacing it. Fulfilled orders remain final. Sales uses the confirmation and invoice-sending permissions, not a separate purchase approval rule.
+
+Shipping stock requires Inventory and an assigned location for scoped staff. The form passes the order version seen by the user when confirming, shipping or invoicing. If the saved order changed, review the new version first.
 
 ## Integrity and security
 

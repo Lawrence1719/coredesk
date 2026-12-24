@@ -14,4 +14,22 @@ if (process.env.NODE_ENV !== "production") globalForDb.pg = client
 
 export const db = drizzle(client, { schema, casing: "snake_case" })
 export type Db = typeof db
+
+export { TABLE_PAGE_SIZE, type TableParams, tableOrder, tableWindow } from "./table"
 export { schema }
+
+export type Transaction = Parameters<Parameters<Db["transaction"]>[0]>[0]
+export type RecordExtension = (tx: Transaction, id: string) => Promise<void>
+
+/** Optional child rows must commit or roll back with the parent, before notifications. */
+export async function writeRecord<T extends { id: string }>(
+  write: (connection: Db | Transaction) => Promise<T>,
+  extend?: RecordExtension,
+) {
+  if (!extend) return write(db)
+  return db.transaction(async (tx) => {
+    const row = await write(tx)
+    await extend(tx, row.id)
+    return row
+  })
+}

@@ -1,5 +1,9 @@
 {
   "extends": "@templates/config/tsconfig/base.json",
-  "compilerOptions": { "types": ["node"] },
+  "compilerOptions": {
+    "jsx": "preserve",
+    "types": ["node"],
+    "paths": { "@/*": ["../apps/starter/src/*"] }
+  },
   "include": ["**/*.ts"]
 }

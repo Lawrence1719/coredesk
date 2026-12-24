@@ -1,7 +1,11 @@
 "use server"
 
-import { AuthError, requirePermission } from "@templates/auth/guards"
+import "@/lib/retail"
+
+import { AuthError } from "@templates/auth/guards"
 import type { Permissions } from "@templates/auth/permissions"
+import { InventoryError } from "@templates/inventory"
+import { InvoiceError } from "@templates/invoicing"
 import {
   addOrderNote,
   cancelOrder,
@@ -16,15 +20,15 @@ import {
   updateOrder,
 } from "@templates/orders"
 import { redirect } from "next/navigation"
-
 import { flushEventsLater } from "@/lib/events"
+import { requireModulePermission } from "@/lib/module-access"
 
 export type OrderResult =
   | { ok: true; id?: string }
   | { ok: false; error: string; fieldErrors?: Record<string, string> }
 
 async function ctxWith(permission: Permissions) {
-  const { user, orgId } = await requirePermission(permission)
+  const { user, orgId } = await requireModulePermission("orders", permission)
   // Whatever this action announces runs after the response.
   flushEventsLater(orgId)
   return { orgId, user: { id: user.id, name: user.name, email: user.email } }
@@ -35,7 +39,8 @@ async function run(fn: () => Promise<{ id?: string } | undefined | void>): Promi
     const r = await fn()
     return { ok: true, ...(r ?? {}) }
   } catch (e) {
-    if (e instanceof OrderError) return { ok: false, error: e.message, fieldErrors: e.fieldErrors }
+    if (e instanceof OrderError || e instanceof InventoryError || e instanceof InvoiceError)
+      return { ok: false, error: e.message, fieldErrors: e.fieldErrors }
     if (e instanceof AuthError) return { ok: false, error: "You don't have permission to do that." }
     throw e
   }
@@ -50,16 +55,21 @@ export async function saveOrderAction(id: string | null, input: OrderInput) {
   })
 }
 
-export async function confirmOrderAction(id: string) {
+export async function confirmOrderAction(id: string, expectedUpdatedAt?: string) {
   return run(async () => {
-    await confirmOrder(await ctxWith({ order: ["confirm"] }), id)
+    await confirmOrder(await ctxWith({ order: ["confirm"] }), id, expectedUpdatedAt)
   })
 }
 
-export async function fulfillOrderAction(id: string, locationId: string | null) {
+export async function fulfillOrderAction(
+  id: string,
+  locationId: string | null,
+  expectedUpdatedAt?: string,
+) {
   return run(async () => {
     await fulfillOrder(await ctxWith({ order: ["fulfill"], inventory: ["move"] }), id, {
       locationId,
+      expectedUpdatedAt,
     })
   })
 }
@@ -70,9 +80,13 @@ export async function cancelOrderAction(id: string, reason: string) {
   })
 }
 
-export async function invoiceOrderAction(id: string) {
+export async function invoiceOrderAction(id: string, expectedUpdatedAt?: string) {
   return run(async () => {
-    const inv = await invoiceOrder(await ctxWith({ order: ["read"], invoice: ["write"] }), id)
+    const inv = await invoiceOrder(
+      await ctxWith({ order: ["read"], invoice: ["write"] }),
+      id,
+      expectedUpdatedAt,
+    )
     return { id: inv.id }
   })
 }

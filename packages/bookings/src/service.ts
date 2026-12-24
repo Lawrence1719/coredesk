@@ -1,7 +1,6 @@
 import "server-only"
 
 import { createHmac, randomBytes } from "node:crypto"
-
 import { audit } from "@templates/audit"
 import { db } from "@templates/db"
 import {
@@ -18,6 +17,7 @@ import {
   user,
 } from "@templates/db/schema"
 import { emit } from "@templates/events"
+import { moduleEnabled } from "@templates/features"
 import {
   createDraft as createInvoiceDraft,
   getSettings as getInvoiceSettings,
@@ -656,7 +656,7 @@ async function publicSettings(slug: string) {
     .select()
     .from(bookingSettings)
     .where(and(eq(bookingSettings.publicSlug, slug), eq(bookingSettings.publicEnabled, true)))
-  return s ?? null
+  return s && (await moduleEnabled(s.orgId, "bookings")) ? s : null
 }
 
 /** What the public page shows: the business name, its services and who can be picked. Nothing about other bookings. */
@@ -729,7 +729,7 @@ export async function getBookingByToken(token: string) {
     .innerJoin(organization, eq(organization.id, booking.orgId))
     .innerJoin(bookingSettings, eq(bookingSettings.orgId, booking.orgId))
     .where(eq(booking.manageToken, token))
-  if (!row) return null
+  if (!row || !(await moduleEnabled(row.booking.orgId, "bookings"))) return null
   const b = row.booking
   const canCancel =
     (b.status === "pending" || b.status === "confirmed") &&

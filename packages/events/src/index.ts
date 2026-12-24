@@ -1,8 +1,8 @@
 import "server-only"
 
-import { db } from "@templates/db"
+import { db, type TableParams, tableWindow } from "@templates/db"
 import { type BusinessEvent, businessEvent, businessEventDelivery } from "@templates/db/schema"
-import { and, desc, eq, inArray, sql } from "drizzle-orm"
+import { and, desc, eq, getTableColumns, inArray, sql } from "drizzle-orm"
 
 import { type EventMap, type EventType, MAX_ATTEMPTS, retryDelayMs } from "./definitions"
 
@@ -47,7 +47,12 @@ export async function emit<T extends EventType>(
 // ---------- Subscribers ----------
 
 type Handler<T extends EventType> = (event: Event<T>) => Promise<void>
-type Subscriber = { name: string; types: EventType[]; handle: (event: Event) => Promise<void> }
+type Subscriber = {
+  name: string
+  types: EventType[]
+  handle: (event: Event) => Promise<void>
+  canRetry?: (event: Event) => Promise<boolean>
+}
 
 const registry = new Map<string, Subscriber>()
 
@@ -60,12 +65,22 @@ const registry = new Map<string, Subscriber>()
  * and the "done" mark, it runs again. Make the work idempotent (check before
  * creating, use unique keys).
  */
-export function subscribe<T extends EventType>(name: string, type: T, handle: Handler<T>) {
+export function subscribe<T extends EventType>(
+  name: string,
+  type: T,
+  handle: Handler<T>,
+  canRetry?: (event: Event<T>) => Promise<boolean>,
+) {
   if (!/^[a-z0-9_.:-]{1,80}$/.test(name)) throw new Error(`bad subscriber name: ${name}`)
   const existing = registry.get(name)
   if (existing && !existing.types.includes(type))
     throw new Error(`subscriber "${name}" is already registered for another event`)
-  registry.set(name, { name, types: [type], handle: handle as Subscriber["handle"] })
+  registry.set(name, {
+    name,
+    types: [type],
+    handle: handle as Subscriber["handle"],
+    canRetry: canRetry as Subscriber["canRetry"],
+  })
 }
 
 /** Removes every subscriber. For tests. */
@@ -77,7 +92,7 @@ export function subscribers() {
   return [...registry.values()].map((s) => ({ name: s.name, types: s.types }))
 }
 
-/** Events older than this are not picked up again. */
+/** Bound automatic discovery; explicit recovery targets a recorded delivery only. */
 const WINDOW_DAYS = 14
 /** How long a claimed delivery is held before another dispatcher may retry it. */
 const LEASE_MS = 5 * 60_000
@@ -88,6 +103,12 @@ const LEASE_MS = 5 * 60_000
  * server's clock can drift from it).
  */
 const dbNowPlus = (ms: number) => sql`now() + make_interval(secs => ${ms / 1000})`
+
+const inWindow = sql<boolean>`${businessEvent.occurredAt} > now() - make_interval(days => ${WINDOW_DAYS})`
+const recoverable = sql<boolean>`(
+  (${businessEventDelivery.status} = 'failed' and ${businessEventDelivery.nextAttemptAt} is null)
+  or (${businessEventDelivery.status} in ('failed','running') and ${businessEventDelivery.nextAttemptAt} <= now())
+)`
 
 /**
  * Runs subscribers for events they haven't handled yet, oldest first.
@@ -106,7 +127,7 @@ export async function dispatchPending(opts: { orgId?: string; limit?: number } =
         and(
           inArray(businessEvent.type, sub.types),
           opts.orgId ? eq(businessEvent.orgId, opts.orgId) : undefined,
-          sql`${businessEvent.occurredAt} > now() - make_interval(days => ${WINDOW_DAYS})`,
+          inWindow,
           sql`not exists (
             select 1 from ${businessEventDelivery} d
             where d.event_id = ${businessEvent.id} and d.subscriber = ${sub.name}
@@ -120,103 +141,151 @@ export async function dispatchPending(opts: { orgId?: string; limit?: number } =
     for (const row of due) {
       const attempt = await claim(row.id, sub.name)
       if (attempt === null) continue // someone else has it
-      try {
-        await sub.handle(row as Event)
-        await db
-          .update(businessEventDelivery)
-          .set({ status: "done", lastError: null, nextAttemptAt: null, handledAt: new Date() })
-          .where(
-            and(
-              eq(businessEventDelivery.eventId, row.id),
-              eq(businessEventDelivery.subscriber, sub.name),
-            ),
-          )
-        result.done++
-      } catch (e) {
-        const message = e instanceof Error ? e.message : String(e)
-        await db
-          .update(businessEventDelivery)
-          .set({
-            status: "failed",
-            lastError: message.slice(0, 1000),
-            nextAttemptAt: attempt >= MAX_ATTEMPTS ? null : dbNowPlus(retryDelayMs(attempt)),
-            handledAt: new Date(),
-          })
-          .where(
-            and(
-              eq(businessEventDelivery.eventId, row.id),
-              eq(businessEventDelivery.subscriber, sub.name),
-            ),
-          )
-        result.failed++
-      }
+      const outcome = await deliver(row as Event, sub, attempt, false)
+      if (outcome !== "stale") result[outcome]++
     }
   }
   return result
 }
 
-/**
- * Takes a delivery for this dispatcher: a new one, a failure whose retry is
- * due, or a "running" one whose lease ran out (its dispatcher died).
- * Returns the attempt number, or null if it's not ours to run.
- */
-async function claim(eventId: string, subscriber: string): Promise<number | null> {
-  const lease = dbNowPlus(LEASE_MS)
-  const [row] = await db
-    .insert(businessEventDelivery)
-    .values({ eventId, subscriber, status: "running", attempts: 1, nextAttemptAt: lease })
-    .onConflictDoUpdate({
-      target: [businessEventDelivery.eventId, businessEventDelivery.subscriber],
-      set: {
-        status: "running",
-        attempts: sql`${businessEventDelivery.attempts} + 1`,
-        nextAttemptAt: lease,
-      },
-      setWhere: sql`${businessEventDelivery.status} <> 'done'
-        and ${businessEventDelivery.nextAttemptAt} is not null
-        and ${businessEventDelivery.nextAttemptAt} <= now()`,
-    })
-    .returning({ attempts: businessEventDelivery.attempts })
-  return row?.attempts ?? null
-}
-
-/** Retries a delivery that gave up, on the next dispatch. */
-export async function retryDelivery(orgId: string, eventId: string, subscriber: string) {
-  const [ev] = await db
-    .select({ id: businessEvent.id })
-    .from(businessEvent)
-    .where(and(eq(businessEvent.id, eventId), eq(businessEvent.orgId, orgId)))
-  if (!ev) return false
-  const rows = await db
+/** A late handler must not overwrite the outcome of a newer lease holder. */
+async function deliver(event: Event, sub: Subscriber, attempt: number, manual: boolean) {
+  let error: string | null = null
+  try {
+    await sub.handle(event)
+  } catch (e) {
+    error = (e instanceof Error ? e.message : String(e)).slice(0, 1000)
+  }
+  const status = error === null ? "done" : "failed"
+  const [saved] = await db
     .update(businessEventDelivery)
-    .set({ nextAttemptAt: sql`now()` })
+    .set({
+      status,
+      lastError: error,
+      handledAt: sql`now()`,
+      nextAttemptAt:
+        status === "failed" && !manual && attempt < MAX_ATTEMPTS
+          ? dbNowPlus(retryDelayMs(attempt))
+          : null,
+    })
     .where(
       and(
-        eq(businessEventDelivery.eventId, eventId),
-        eq(businessEventDelivery.subscriber, subscriber),
-        eq(businessEventDelivery.status, "failed"),
+        eq(businessEventDelivery.eventId, event.id),
+        eq(businessEventDelivery.subscriber, sub.name),
+        eq(businessEventDelivery.status, "running"),
+        eq(businessEventDelivery.attempts, attempt),
       ),
     )
     .returning({ id: businessEventDelivery.eventId })
-  return rows.length > 0
+  return saved ? status : "stale"
+}
+
+// Both paths acquire the same lease atomically. Manual recovery can only update
+// an existing eligible row at the attempt the operator actually reviewed.
+async function claim(eventId: string, subscriber: string, expectedAttempts?: number) {
+  const lease = dbNowPlus(LEASE_MS)
+  const next = {
+    status: "running" as const,
+    attempts: sql`${businessEventDelivery.attempts} + 1`,
+    nextAttemptAt: lease,
+  }
+  const returning = { attempts: businessEventDelivery.attempts }
+  const [row] =
+    expectedAttempts !== undefined
+      ? await db
+          .update(businessEventDelivery)
+          .set(next)
+          .where(
+            and(
+              eq(businessEventDelivery.eventId, eventId),
+              eq(businessEventDelivery.subscriber, subscriber),
+              eq(businessEventDelivery.attempts, expectedAttempts),
+              recoverable,
+            ),
+          )
+          .returning(returning)
+      : await db
+          .insert(businessEventDelivery)
+          .values({ eventId, subscriber, status: "running", attempts: 1, nextAttemptAt: lease })
+          .onConflictDoUpdate({
+            target: [businessEventDelivery.eventId, businessEventDelivery.subscriber],
+            set: next,
+            setWhere: sql`${businessEventDelivery.status} <> 'done'
+          and ${businessEventDelivery.nextAttemptAt} is not null
+          and ${businessEventDelivery.nextAttemptAt} <= now()`,
+          })
+          .returning(returning)
+  return row?.attempts ?? null
+}
+
+/** Run only this subscriber. Do not drain other pending work or discover historical events. */
+export async function retryDeliveryNow(
+  orgId: string,
+  eventId: string,
+  subscriber: string,
+  expectedAttempts?: number,
+) {
+  const [row] = await db
+    .select({ event: businessEvent, attempts: businessEventDelivery.attempts })
+    .from(businessEvent)
+    .innerJoin(businessEventDelivery, eq(businessEventDelivery.eventId, businessEvent.id))
+    .where(
+      and(
+        eq(businessEvent.orgId, orgId),
+        eq(businessEvent.id, eventId),
+        eq(businessEventDelivery.subscriber, subscriber),
+        recoverable,
+      ),
+    )
+  if (!row || (expectedAttempts !== undefined && expectedAttempts !== row.attempts)) return "stale"
+  const sub = registry.get(subscriber)
+  const event = row.event as Event
+  if (!sub || !sub.types.includes(event.type)) return "unavailable"
+  if (sub.canRetry && !(await sub.canRetry(event))) return "disabled"
+  const attempt = await claim(eventId, subscriber, row.attempts)
+  if (attempt === null) return "stale"
+  return deliver(event, sub, attempt, true)
+}
+
+/** Boolean compatibility API: true means the retry ran, not that the handler succeeded. */
+export async function retryDelivery(orgId: string, eventId: string, subscriber: string) {
+  const outcome = await retryDeliveryNow(orgId, eventId, subscriber)
+  return outcome === "done" || outcome === "failed"
 }
 
 /** The event log: latest events with how each subscriber handled them. */
-export async function listEvents(orgId: string, opts: { type?: EventType; limit?: number } = {}) {
+export async function listEvents(
+  orgId: string,
+  opts: { table?: TableParams; type?: EventType; limit?: number; attention?: boolean } = {},
+) {
+  const pagination = tableWindow(
+    opts.table,
+    { when: businessEvent.occurredAt, event: businessEvent.type },
+    [businessEvent.type, sql`${businessEvent.payload}::text`],
+    Math.min(opts.limit ?? 50, 200),
+  )
   const events = await db
-    .select()
+    .select({ ...getTableColumns(businessEvent), inWindow, ...pagination.count })
     .from(businessEvent)
     .where(
       and(
         eq(businessEvent.orgId, orgId),
+        pagination.search,
+        opts.attention
+          ? sql`exists (
+          select 1 from ${businessEventDelivery}
+          where ${businessEventDelivery.eventId} = ${businessEvent.id} and ${recoverable}
+        )`
+          : undefined,
         opts.type ? eq(businessEvent.type, opts.type) : undefined,
       ),
     )
-    .orderBy(desc(businessEvent.occurredAt))
-    .limit(Math.min(Math.max(opts.limit ?? 50, 1), 200))
+    .orderBy(...pagination.order(desc(businessEvent.occurredAt), desc(businessEvent.id)))
+    .limit(pagination.limit)
+    .offset(pagination.offset)
   const deliveries = events.length
     ? await db
-        .select()
+        .select({ ...getTableColumns(businessEventDelivery), recoverable })
         .from(businessEventDelivery)
         .where(
           inArray(
@@ -227,6 +296,8 @@ export async function listEvents(orgId: string, opts: { type?: EventType; limit?
     : []
   return events.map((e) => ({
     ...(e as Event),
+    inWindow: e.inWindow,
+    ...(opts.table ? { matching: e.matching } : {}),
     deliveries: deliveries.filter((d) => d.eventId === e.id),
     // Subscribers that should handle it but haven't yet.
     waiting: [...registry.values()]

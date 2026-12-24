@@ -1,3 +1,7 @@
+import { createCatalogItem } from "@templates/catalog"
+import { setFeatures } from "@templates/features"
+import "@/lib/retail"
+
 import { randomUUID } from "node:crypto"
 
 import { createCustomer } from "@templates/crm"
@@ -27,6 +31,7 @@ import {
   saveRegister,
   settlePayments,
   shiftReport,
+  tillCatalog,
   updatePosSettings,
 } from "@templates/pos"
 import { eq } from "drizzle-orm"
@@ -562,5 +567,119 @@ describe("permissions", () => {
     expect(
       (await m.client.call("/organization/has-permission", { permissions })).data.success,
     ).toBe(expected)
+  })
+})
+
+describe("catalog and optional stock", () => {
+  const service = {
+    name: "Fitting",
+    kind: "service" as const,
+    unit: "hour",
+    currency: "USD" as const,
+    sku: "FIT",
+    price: "10",
+  }
+
+  it("runs a stockless register in a shared deployment without exposing tracked items", async () => {
+    const s = await setup()
+    await setFeatures(s.ctx, {
+      modules: { inventory: false, crm: false, hr: false, memberships: false },
+    })
+    const item = await createCatalogItem(s.ctx, service)
+    const till = await saveRegister(s.ctx, null, { name: "Services" })
+    await openShift(s.ctx, till.id, { openingFloat: "0" })
+    const menu = await tillCatalog(s.ctx, till.id)
+    expect(menu.products).toMatchObject([{ id: item.id, kind: "service", onHandMilli: null }])
+    await expect(checkout(s.ctx, sale(s, { registerId: till.id }))).rejects.toThrow(
+      "Inventory is disabled",
+    )
+    const request = sale(s, {
+      registerId: till.id,
+      lines: [{ catalogItemId: item.id, quantity: "1", unitPrice: "0.01" }],
+    })
+    const sold = await checkout(s.ctx, request)
+    expect(sold.sale.totalCents).toBe(1000)
+    expect((await checkout(s.ctx, request)).replay).toBe(true)
+    const { lines } = await getSale(s.ctx, sold.sale.id)
+    expect(lines).toMatchObject([
+      { productId: null, catalogItemId: item.id, sku: "FIT", unit: "hour" },
+    ])
+    await setFeatures(s.ctx, { modules: { inventory: true } })
+    const refund = await refundSale(s.ctx, sold.sale.id, {
+      registerId: till.id,
+      tender: "cash",
+      reason: "Cancelled",
+      restock: true,
+      lines: [{ lineId: lines[0]!.id, quantity: "1" }],
+    })
+    expect(refund.restocked).toBe(false)
+    await expect(checkout(s.ctx, sale(s, { registerId: till.id }))).rejects.toThrow(
+      "stock location",
+    )
+  })
+
+  it("only issues and returns tracked lines in a mixed basket", async () => {
+    const s = await setup()
+    await openShift(s.ctx, s.till.id, { openingFloat: "0" })
+    const item = await createCatalogItem(s.ctx, { ...service, kind: "good" })
+    const { sale: sold } = await checkout(
+      s.ctx,
+      sale(s, {
+        lines: [
+          { productId: s.latte.id, quantity: "1" },
+          { catalogItemId: item.id, quantity: "1" },
+        ],
+        payments: [{ tender: "cash", amount: "14.50" }],
+      }),
+    )
+    expect(await onHandAt(s, s.latte.id, s.shop.id)).toBe(99000)
+    const { lines } = await getSale(s.ctx, sold.id)
+    expect(lines).toMatchObject([
+      { productId: s.latte.id, catalogItemId: null },
+      { productId: null, catalogItemId: item.id },
+    ])
+    const refund = await refundSale(s.ctx, sold.id, {
+      registerId: s.till.id,
+      tender: "cash",
+      reason: "Returned",
+      restock: true,
+      lines: lines.map((l) => ({ lineId: l.id, quantity: "1" })),
+    })
+    expect(refund.restocked).toBe(true)
+    expect(await onHandAt(s, s.latte.id, s.shop.id)).toBe(100000)
+  })
+
+  it("rejects another organization's catalog ID and ambiguous stock references", async () => {
+    const a = await setup()
+    const b = await setup()
+    const item = await createCatalogItem(a.ctx, service)
+    for (const line of [
+      { catalogItemId: item.id },
+      { catalogItemId: item.id, productId: b.latte.id },
+    ]) {
+      await expect(
+        checkout(b.ctx, sale(b, { lines: [{ ...line, quantity: "1" }] })),
+      ).rejects.toMatchObject({ status: 400 })
+    }
+    expect((await listSales(b.ctx)).total).toBe(0)
+  })
+})
+
+it("does not offer customer data or accept a clock-in requirement in a POS-only business", async () => {
+  const s = await setup()
+  await setFeatures(s.ctx, { modules: { crm: false, hr: false } })
+  expect((await tillCatalog(s.ctx, s.till.id)).customersEnabled).toBe(false)
+  expect((await listSales(s.ctx)).customersEnabled).toBe(false)
+  await expect(
+    updatePosSettings(s.ctx, {
+      receiptPrefix: "R-",
+      currency: "USD",
+      taxRate: "0",
+      maxDiscount: "10",
+      timeZone: "UTC",
+      requireClockIn: true,
+    }),
+  ).rejects.toMatchObject({
+    fieldErrors: { requireClockIn: "Enable Staff before requiring clock-in." },
   })
 })

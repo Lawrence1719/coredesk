@@ -1,7 +1,7 @@
 /**
  * Booking constants and validation. Safe to import in the browser.
  */
-import { CURRENCIES, formatMoney, parseMoney } from "@templates/crm/definitions"
+import { CURRENCIES, formatMoney, parseMoney } from "@templates/core"
 import { z } from "zod"
 
 import { isValidTimeZone, parseClock } from "./time"

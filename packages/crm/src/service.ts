@@ -1,7 +1,7 @@
 import "server-only"
 
 import { audit } from "@templates/audit"
-import { db } from "@templates/db"
+import { db, type RecordExtension, tableOrder, writeRecord } from "@templates/db"
 import {
   type Customer,
   crmActivity,
@@ -191,14 +191,14 @@ function customerWhere(ctx: Pick<CrmContext, "orgId"> & { userId?: string }, f: 
     )
     if (search) where.push(search)
   }
-  return { where: and(...where), page: filter.page }
+  return { where: and(...where), page: filter.page, sort: filter.sort }
 }
 
 export async function listCustomers(
   ctx: Pick<CrmContext, "orgId"> & { userId?: string },
   f: CustomerFilter = {},
 ) {
-  const { where, page } = customerWhere(ctx, f)
+  const { where, page, sort } = customerWhere(ctx, f)
   const openDeals = db
     .select({ customerId: deal.customerId, n: count().as("n") })
     .from(deal)
@@ -225,7 +225,20 @@ export async function listCustomers(
       .leftJoin(ownerUser, eq(ownerUser.id, customer.ownerId))
       .leftJoin(openDeals, eq(openDeals.customerId, customer.id))
       .where(where)
-      .orderBy(desc(customer.updatedAt), desc(customer.id))
+      .orderBy(
+        ...tableOrder(
+          sort,
+          {
+            name: customer.name,
+            status: customer.status,
+            owner: ownerUser.name,
+            deals: sql`coalesce(${openDeals.n},0)`,
+            updated: customer.updatedAt,
+          },
+          desc(customer.updatedAt),
+          desc(customer.id),
+        ),
+      )
       .limit(PAGE_SIZE)
       .offset((page - 1) * PAGE_SIZE),
     db.select({ n: count() }).from(customer).where(where),
@@ -291,14 +304,21 @@ export async function getCustomer(ctx: Pick<CrmContext, "orgId">, id: string) {
   return { customer: c, owner, contacts, deals, activity }
 }
 
-export async function createCustomer(ctx: CrmContext, input: CustomerInput) {
+export async function createCustomer(
+  ctx: CrmContext,
+  input: CustomerInput,
+  extend?: RecordExtension,
+) {
   const v = parse(customerInputSchema, input)
   await assertMember(ctx, v.ownerId)
-  const [row] = await db
-    .insert(customer)
-    .values({ ...v, orgId: ctx.orgId, createdBy: ctx.user.id })
-    .returning()
-  if (!row) throw new Error("insert failed")
+  const row = await writeRecord(async (conn) => {
+    const [row] = await conn
+      .insert(customer)
+      .values({ ...v, orgId: ctx.orgId, createdBy: ctx.user.id })
+      .returning()
+    if (!row) throw new Error("insert failed")
+    return row
+  }, extend)
   await Promise.all([
     timeline(ctx, row.id, `${ctx.user.name} added ${row.name}`),
     audit(ctx, "customer.created", `Added customer ${row.name}`, {
@@ -321,20 +341,31 @@ const TRACKED: (keyof Customer)[] = [
   "tags",
 ]
 
-export async function updateCustomer(ctx: CrmContext, id: string, input: CustomerInput) {
+export async function updateCustomer(
+  ctx: CrmContext,
+  id: string,
+  input: CustomerInput,
+  extend?: RecordExtension,
+) {
   const before = await ownCustomer(ctx, id)
   const v = parse(customerInputSchema, input)
   if (v.ownerId !== before.ownerId) await assertMember(ctx, v.ownerId)
   const changed = TRACKED.filter(
     (k) => JSON.stringify(before[k]) !== JSON.stringify(v[k as keyof typeof v]),
   )
-  if (!changed.length) return before
-  const [row] = await db
-    .update(customer)
-    .set(v)
-    .where(and(eq(customer.id, id), eq(customer.orgId, ctx.orgId)))
-    .returning()
-  if (!row) throw notFound()
+  if (!changed.length) {
+    if (extend) await db.transaction((tx) => extend(tx, id))
+    return before
+  }
+  const row = await writeRecord(async (conn) => {
+    const [row] = await conn
+      .update(customer)
+      .set(v)
+      .where(and(eq(customer.id, id), eq(customer.orgId, ctx.orgId)))
+      .returning()
+    if (!row) throw notFound()
+    return row
+  }, extend)
 
   const work: Promise<unknown>[] = [
     audit(ctx, "customer.updated", `Updated customer ${row.name}`, {
@@ -734,10 +765,13 @@ export async function pipelineSummary(ctx: Pick<CrmContext, "orgId">) {
 export async function customersCsv(
   ctx: Pick<CrmContext, "orgId"> & { userId?: string },
   f: CustomerFilter = {},
+  ids?: string[],
+  more?: (ids: string[]) => Promise<{ head: string[]; cells: (id: string) => string[] }>,
 ) {
   const { where } = customerWhere(ctx, f)
   const rows = await db
     .select({
+      id: customer.id,
       name: customer.name,
       kind: customer.kind,
       status: customer.status,
@@ -751,7 +785,7 @@ export async function customersCsv(
     })
     .from(customer)
     .leftJoin(ownerUser, eq(ownerUser.id, customer.ownerId))
-    .where(where)
+    .where(and(where, ids ? inArray(customer.id, ids) : undefined))
     .orderBy(asc(customer.name))
     .limit(10_000)
   const cell = (v: string | null) => {
@@ -759,6 +793,7 @@ export async function customersCsv(
     const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s
     return `"${safe.replace(/"/g, '""')}"`
   }
+  const extra = await more?.(rows.map((r) => r.id))
   const head = [
     "name",
     "type",
@@ -770,6 +805,7 @@ export async function customersCsv(
     "tags",
     "owner",
     "created_at",
+    ...(extra?.head ?? []),
   ]
   const lines = rows.map((r) =>
     [
@@ -783,6 +819,7 @@ export async function customersCsv(
       r.tags.join("; "),
       r.owner,
       r.createdAt.toISOString(),
+      ...(extra?.cells(r.id) ?? []),
     ]
       .map(cell)
       .join(","),

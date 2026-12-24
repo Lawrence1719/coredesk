@@ -1,5 +1,9 @@
-import { formatMoney } from "@templates/crm/definitions"
-import { formatQuantity, parseQuantity } from "@templates/inventory/definitions"
+import {
+  formatMoney,
+  formatStockQuantity as formatQuantity,
+  lineAmount,
+  parseStockQuantity as parseQuantity,
+} from "@templates/core"
 import { z } from "zod"
 
 export { formatMoney, formatQuantity }
@@ -150,8 +154,7 @@ export function componentNeed(
 }
 
 /** Cost of a quantity in thousandths at a unit cost, to the cent. */
-export const costOf = (quantityMilli: number, unitCostCents: number) =>
-  Math.round((quantityMilli * unitCostCents) / 1000)
+export const costOf = lineAmount
 
 /** Labour cost of some minutes at an hourly rate. */
 export const labourCost = (minutes: number, ratePerHourCents: number) =>

@@ -12,12 +12,24 @@ import {
 } from "@templates/bookings/definitions"
 import { Button } from "@templates/ui/button"
 import { cn } from "@templates/ui/cn"
-import { confirm, prompt } from "@templates/ui/confirm"
-import { ErrorText, Select } from "@templates/ui/form"
-import { toast } from "@templates/ui/toast"
+import { ConfirmButton, confirm, confirmForm, prompt } from "@templates/ui/confirm"
+import { DatePicker } from "@templates/ui/date-picker"
+import {
+  ActionForm,
+  CancelButton,
+  Choice,
+  control,
+  DateTimeField,
+  ErrorText,
+  FormActions,
+  Input,
+  Labeled,
+  SubmitButton,
+  Textarea,
+} from "@templates/ui/form"
 import { Check, Copy, Plus, X } from "lucide-react"
 import { useRouter } from "next/navigation"
-import { useEffect, useState, useTransition } from "react"
+import { useCallback, useEffect, useState, useTransition } from "react"
 import {
   addTimeOffAction,
   type BookingResult,
@@ -33,37 +45,11 @@ import {
   setServiceStatusAction,
   staffSlotsAction,
 } from "@/app/actions/bookings"
-import { Choice, control, Input, Labeled } from "@/components/fields"
+import { useBookingTimes } from "./booking-times"
+import { EditorCancel } from "./editor-cancel"
+import { useModuleAction } from "./use-module-action"
 
 type Option = { id: string; name: string }
-
-function useBookingAction() {
-  const router = useRouter()
-  const [pending, start] = useTransition()
-  const [result, setResult] = useState<BookingResult | null>(null)
-  const submit = (
-    fn: () => Promise<BookingResult>,
-    onOk?: (r: BookingResult & { ok: true }) => void,
-  ) =>
-    start(async () => {
-      let r: Awaited<ReturnType<typeof fn>>
-      try {
-        r = await fn()
-      } catch (e) {
-        // A crash or a dropped connection: say so instead of breaking the page.
-        toast.error(e)
-        return
-      }
-      setResult(r)
-      if (r.ok) {
-        onOk?.(r)
-        router.refresh()
-      }
-    })
-  const errors = result && !result.ok ? (result.fieldErrors ?? {}) : {}
-  const formError = result && !result.ok && !result.fieldErrors ? result.error : null
-  return { pending, submit, errors, formError, ok: !!result?.ok, reset: () => setResult(null) }
-}
 
 // ---------- Staff booking ----------
 
@@ -81,7 +67,7 @@ export function StaffBookingForm({
   defaultDay: string
 }) {
   const router = useRouter()
-  const { pending, submit, errors, formError } = useBookingAction()
+  const { pending, submit, errors, formError } = useModuleAction<BookingResult>()
   const [serviceId, setServiceId] = useState(services[0]?.id ?? "")
   const svc = services.find((s) => s.id === serviceId)
   const allowed = resources.filter(
@@ -89,25 +75,26 @@ export function StaffBookingForm({
   )
   const [resourceId, setResourceId] = useState(allowed[0]?.id ?? "")
   const [day, setDay] = useState(defaultDay)
-  const [slots, setSlots] = useState<string[] | null>(null)
-  const [startsAt, setStartsAt] = useState("")
-  const [loading, startLoading] = useTransition()
   const [cust, setCust] = useState({ id: "", name: "", email: "", phone: "" })
 
   useEffect(() => {
     if (!allowed.some((r) => r.id === resourceId)) setResourceId(allowed[0]?.id ?? "")
   }, [allowed, resourceId])
-  useEffect(() => {
-    setStartsAt("")
-    if (!serviceId || !resourceId || !day) return setSlots(null)
-    startLoading(async () => setSlots(await staffSlotsAction(serviceId, resourceId, day)))
-  }, [serviceId, resourceId, day])
+  const loadTimes = useCallback(
+    () => staffSlotsAction(serviceId, resourceId, day),
+    [serviceId, resourceId, day],
+  )
+  const { slots, feedback, startsAt, setStartsAt } = useBookingTimes(
+    serviceId && resourceId && day ? loadTimes : null,
+  )
 
   return (
-    <form
+    <ActionForm
+      pending={pending}
+      errors={errors}
       noValidate
       className="grid gap-5"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault()
         const f = new FormData(e.currentTarget)
         const input: StaffBookingInput = {
@@ -120,6 +107,14 @@ export function StaffBookingForm({
           customerPhone: cust.phone,
           notes: String(f.get("notes") ?? ""),
         }
+        if (
+          !(await confirmForm(e.currentTarget, {
+            title: "Create this booking?",
+            description: `Reserve the selected time for ${cust.name || "this customer"}.`,
+            confirmLabel: "Create booking",
+          }))
+        )
+          return
         submit(
           () => createBookingAction(input),
           (r) => r.id && router.push(`/bookings/${r.id}`),
@@ -151,18 +146,24 @@ export function StaffBookingForm({
             </option>
           ))}
         </Choice>
-        <Input label="Day" type="date" value={day} onChange={(e) => setDay(e.target.value)} />
+        <Labeled label="Day">
+          {(id) => (
+            <DatePicker
+              id={id}
+              today={defaultDay}
+              value={day}
+              clearable={false}
+              onChange={(e) => setDay(e.target.value)}
+            />
+          )}
+        </Labeled>
       </div>
 
       <fieldset className="grid gap-2">
         <legend className="mb-1 text-sm font-medium">
           Time <span className="font-normal text-muted-foreground">({timeZone})</span>
         </legend>
-        {loading ? (
-          <p className="text-sm text-muted-foreground">Finding free times…</p>
-        ) : slots && slots.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No free times that day.</p>
-        ) : (
+        {feedback ?? (
           <div className="flex flex-wrap gap-1.5">
             {slots?.map((s) => (
               <button
@@ -231,13 +232,16 @@ export function StaffBookingForm({
           error={errors.customerEmail}
           hint="Optional. Not emailed for staff bookings."
         />
-        <Input label="Notes" name="notes" maxLength={1000} error={errors.notes} />
+        <Input label="Notes" name="notes" maxLength={1000} />
       </div>
-      <div className="flex flex-wrap items-center gap-3">
-        <Button disabled={pending || !startsAt}>{pending ? "Booking…" : "Book"}</Button>
+      <FormActions>
+        <SubmitButton pendingLabel="Booking…" disabled={!startsAt}>
+          Book
+        </SubmitButton>
+        <EditorCancel href="/bookings" />
         <ErrorText>{formError}</ErrorText>
-      </div>
-    </form>
+      </FormActions>
+    </ActionForm>
   )
 }
 
@@ -265,18 +269,35 @@ export function BookingStatusActions({
     <div className="grid justify-items-end gap-2">
       <div className="flex flex-wrap justify-end gap-2">
         {status === "pending" && (
-          <Button disabled={pending} onClick={() => act("confirmed")}>
+          <ConfirmButton
+            confirmation={{ title: "Confirm booking?", confirmLabel: "Confirm booking" }}
+            disabled={pending}
+            onConfirm={() => act("confirmed")}
+          >
             Confirm
-          </Button>
+          </ConfirmButton>
         )}
         {status === "confirmed" && started && (
           <>
-            <Button disabled={pending} onClick={() => act("completed")}>
+            <ConfirmButton
+              confirmation={{ title: "Mark completed?", confirmLabel: "Mark completed" }}
+              disabled={pending}
+              onConfirm={() => act("completed")}
+            >
               Mark completed
-            </Button>
-            <Button variant="ghost" disabled={pending} onClick={() => act("no_show")}>
+            </ConfirmButton>
+            <ConfirmButton
+              confirmation={{
+                title: "Mark as no-show?",
+                confirmLabel: "Mark as no-show",
+                tone: "danger",
+              }}
+              variant="ghost"
+              disabled={pending}
+              onConfirm={() => act("no_show")}
+            >
               No-show
-            </Button>
+            </ConfirmButton>
           </>
         )}
         {live && (
@@ -318,16 +339,26 @@ export function BookingSettingsForm({
   initial: Record<keyof SettingsInput, string | boolean>
   timeZones: string[]
 }) {
-  const { pending, submit, errors, formError } = useBookingAction()
+  const { pending, submit, errors, formError } = useModuleAction<BookingResult>()
   const [saved, setSaved] = useState(false)
   return (
-    <form
+    <ActionForm
+      pending={pending}
+      errors={errors}
       noValidate
       className="grid gap-4 sm:grid-cols-2"
       onChange={() => setSaved(false)}
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault()
         const v = Object.fromEntries(new FormData(e.currentTarget)) as unknown as SettingsInput
+        if (
+          !(await confirmForm(e.currentTarget, {
+            title: "Update booking settings?",
+            description: "This changes how customers can book.",
+            confirmLabel: "Save settings",
+          }))
+        )
+          return
         submit(
           () => saveSettingsAction(v),
           () => setSaved(true),
@@ -338,19 +369,13 @@ export function BookingSettingsForm({
         label="Time zone"
         name="timeZone"
         defaultValue={String(initial.timeZone)}
-        error={errors.timeZone}
         className="sm:col-span-2"
       >
         {timeZones.map((tz) => (
           <option key={tz}>{tz}</option>
         ))}
       </Choice>
-      <Choice
-        label="Slots every"
-        name="slotMinutes"
-        defaultValue={String(initial.slotMinutes)}
-        error={errors.slotMinutes}
-      >
+      <Choice label="Slots every" name="slotMinutes" defaultValue={String(initial.slotMinutes)}>
         {SLOT_STEPS.map((m) => (
           <option key={m} value={m}>
             {m} minutes
@@ -363,7 +388,6 @@ export function BookingSettingsForm({
         type="number"
         min={0}
         defaultValue={String(initial.minNoticeMinutes)}
-        error={errors.minNoticeMinutes}
       />
       <Input
         label="Book up to (days ahead)"
@@ -371,7 +395,6 @@ export function BookingSettingsForm({
         type="number"
         min={1}
         defaultValue={String(initial.maxDaysAhead)}
-        error={errors.maxDaysAhead}
       />
       <Input
         label="Customers can cancel until (minutes before)"
@@ -379,7 +402,6 @@ export function BookingSettingsForm({
         type="number"
         min={0}
         defaultValue={String(initial.cancelNoticeMinutes)}
-        error={errors.cancelNoticeMinutes}
       />
       <label className="flex items-center gap-2 text-sm sm:col-span-2">
         <input
@@ -397,12 +419,12 @@ export function BookingSettingsForm({
         />{" "}
         Approve online bookings before they're confirmed
       </label>
-      <div className="flex items-center gap-3 sm:col-span-2">
-        <Button disabled={pending}>{pending ? "Saving…" : "Save settings"}</Button>
+      <FormActions className="sm:col-span-2">
+        <SubmitButton>Save settings</SubmitButton>
         {saved && <span className="text-sm text-success">Saved</span>}
         <ErrorText>{formError}</ErrorText>
-      </div>
-    </form>
+      </FormActions>
+    </ActionForm>
   )
 }
 
@@ -482,7 +504,7 @@ export function ServiceEditor({
   resources: Option[]
 }) {
   const [open, setOpen] = useState(false)
-  const { pending, submit, errors, formError, reset } = useBookingAction()
+  const { pending, submit, errors, formError, reset } = useModuleAction<BookingResult>()
   const router = useRouter()
   const [busy, start] = useTransition()
   if (!open)
@@ -491,11 +513,16 @@ export function ServiceEditor({
         <Button variant="quiet" size="sm" onClick={() => setOpen(true)}>
           Edit
         </Button>
-        <Button
+        <ConfirmButton
+          confirmation={{
+            title: `${service.status === "active" ? "Archive" : "Restore"} ${service.name}?`,
+            confirmLabel: service.status === "active" ? "Archive" : "Restore",
+            tone: service.status === "active" ? "danger" : "default",
+          }}
           variant="quiet"
           size="sm"
           disabled={busy}
-          onClick={() =>
+          onConfirm={() =>
             start(async () => {
               await setServiceStatusAction(service.id, service.status === "active")
               router.refresh()
@@ -503,7 +530,7 @@ export function ServiceEditor({
           }
         >
           {service.status === "active" ? "Archive" : "Restore"}
-        </Button>
+        </ConfirmButton>
       </div>
     ) : (
       <Button size="sm" variant="ghost" onClick={() => setOpen(true)}>
@@ -511,7 +538,9 @@ export function ServiceEditor({
       </Button>
     )
   return (
-    <form
+    <ActionForm
+      pending={pending}
+      errors={errors}
       noValidate
       className="grid w-full gap-3 rounded-lg border p-4 sm:grid-cols-2"
       onSubmit={(e) => {
@@ -532,7 +561,6 @@ export function ServiceEditor({
         name="name"
         defaultValue={service?.name}
         maxLength={120}
-        error={errors.name}
         autoFocus
         className="sm:col-span-2"
       />
@@ -542,7 +570,6 @@ export function ServiceEditor({
         type="number"
         min={5}
         defaultValue={service?.durationMinutes ?? 60}
-        error={errors.durationMinutes}
       />
       <Input
         label="Gap after (minutes)"
@@ -550,7 +577,6 @@ export function ServiceEditor({
         type="number"
         min={0}
         defaultValue={service?.bufferMinutes ?? 0}
-        error={errors.bufferMinutes}
         hint="Clean-up or travel time."
       />
       <Input
@@ -558,7 +584,6 @@ export function ServiceEditor({
         name="price"
         inputMode="decimal"
         defaultValue={service ? (service.priceCents / 100).toFixed(2) : ""}
-        error={errors.price}
       />
       <Choice label="Currency" name="currency" defaultValue={service?.currency ?? "USD"}>
         {CURRENCIES.map((c) => (
@@ -583,37 +608,26 @@ export function ServiceEditor({
         </div>
         {errors.resourceIds && <span className="text-xs text-danger">{errors.resourceIds}</span>}
       </fieldset>
-      <Labeled label="Description" error={errors.description} className="sm:col-span-2">
-        {(fid, d) => (
-          <textarea
-            id={fid}
-            name="description"
-            rows={2}
-            maxLength={1000}
-            defaultValue={service?.description ?? ""}
-            aria-describedby={d}
-            className={cn(control, "py-2")}
-          />
-        )}
-      </Labeled>
+      <Textarea
+        label="Description"
+        className="sm:col-span-2"
+        name="description"
+        rows={2}
+        maxLength={1000}
+        defaultValue={service?.description ?? ""}
+      />
       <ErrorText>{formError}</ErrorText>
       <div className="flex gap-2 sm:col-span-2">
-        <Button size="sm" disabled={pending}>
-          {pending ? "Saving…" : "Save"}
-        </Button>
-        <Button
-          type="button"
+        <SubmitButton size="sm">Save</SubmitButton>
+        <CancelButton
           size="sm"
-          variant="quiet"
           onClick={() => {
             reset()
             setOpen(false)
           }}
-        >
-          Cancel
-        </Button>
+        />
       </div>
-    </form>
+    </ActionForm>
   )
 }
 
@@ -629,8 +643,8 @@ export function ResourceEditor({
 }) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
-  const save = useBookingAction()
-  const hoursSave = useBookingAction()
+  const save = useModuleAction<BookingResult>()
+  const hoursSave = useModuleAction<BookingResult>()
   const [rows, setRows] = useState(
     (resource?.hours ?? []).map((h) => ({
       weekday: h.weekday,
@@ -651,7 +665,9 @@ export function ResourceEditor({
   return (
     <div className="grid gap-3">
       {(open || !resource) && (
-        <form
+        <ActionForm
+          pending={save.pending}
+          errors={save.errors}
           noValidate
           className="grid gap-3 rounded-lg border p-4 sm:grid-cols-2"
           onSubmit={(e) => {
@@ -690,14 +706,10 @@ export function ResourceEditor({
           </Choice>
           <ErrorText>{save.formError}</ErrorText>
           <div className="flex gap-2 sm:col-span-2">
-            <Button size="sm" disabled={save.pending}>
-              Save
-            </Button>
-            <Button type="button" size="sm" variant="quiet" onClick={() => setOpen(false)}>
-              Cancel
-            </Button>
+            <SubmitButton size="sm">Save</SubmitButton>
+            <CancelButton size="sm" onClick={() => setOpen(false)} />
           </div>
-        </form>
+        </ActionForm>
       )}
       {resource && (
         <>
@@ -714,11 +726,16 @@ export function ResourceEditor({
               <Button variant="quiet" size="sm" onClick={() => setOpen(true)}>
                 Edit
               </Button>
-              <Button
+              <ConfirmButton
+                confirmation={{
+                  title: `${resource.status === "active" ? "Archive" : "Restore"} ${resource.name}?`,
+                  confirmLabel: resource.status === "active" ? "Archive" : "Restore",
+                  tone: resource.status === "active" ? "danger" : "default",
+                }}
                 variant="quiet"
                 size="sm"
                 disabled={busy}
-                onClick={() =>
+                onConfirm={() =>
                   start(async () => {
                     await setResourceStatusAction(resource.id, resource.status === "active")
                     router.refresh()
@@ -726,7 +743,7 @@ export function ResourceEditor({
                 }
               >
                 {resource.status === "active" ? "Archive" : "Restore"}
-              </Button>
+              </ConfirmButton>
             </div>
           </div>
           <div className="grid gap-1.5">
@@ -787,11 +804,16 @@ export function ResourceEditor({
             })}
           </div>
           <div className="flex items-center gap-3">
-            <Button
+            <ConfirmButton
+              confirmation={{
+                title: `Change booking hours for ${resource.name}?`,
+                description: "These hours determine which time slots are available.",
+                confirmLabel: "Save hours",
+              }}
               size="sm"
               variant="ghost"
               disabled={hoursSave.pending}
-              onClick={() =>
+              onConfirm={() =>
                 hoursSave.submit(
                   () => setHoursAction(resource.id, rows),
                   () => setSavedHours(true),
@@ -799,7 +821,7 @@ export function ResourceEditor({
               }
             >
               Save hours
-            </Button>
+            </ConfirmButton>
             {savedHours && hoursSave.ok && <span className="text-xs text-success">Saved</span>}
             {Object.values(hoursSave.errors)[0] && (
               <span className="text-xs text-danger">{Object.values(hoursSave.errors)[0]}</span>
@@ -812,16 +834,26 @@ export function ResourceEditor({
 }
 
 export function TimeOffForm({ resources }: { resources: Option[] }) {
-  const { pending, submit, errors, formError } = useBookingAction()
+  const { pending, submit, errors, formError } = useModuleAction<BookingResult>()
   const [key, setKey] = useState(0)
   return (
-    <form
+    <ActionForm
+      pending={pending}
+      errors={errors}
       key={key}
       noValidate
       className="grid gap-3 sm:grid-cols-2"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault()
         const f = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>
+        if (
+          !(await confirmForm(e.currentTarget, {
+            title: "Block this time off?",
+            description: `${f.startsAt?.replace("T", " ")} to ${f.endsAt?.replace("T", " ")}`,
+            confirmLabel: "Block time",
+          }))
+        )
+          return
         submit(
           () =>
             addTimeOffAction({
@@ -834,29 +866,23 @@ export function TimeOffForm({ resources }: { resources: Option[] }) {
         )
       }}
     >
-      <Choice label="Who" name="resourceId" error={errors.resourceId}>
+      <Choice label="Who" name="resourceId">
         {resources.map((r) => (
           <option key={r.id} value={r.id}>
             {r.name}
           </option>
         ))}
       </Choice>
-      <Input
-        label="Reason"
-        name="reason"
-        maxLength={200}
-        placeholder="Holiday, training…"
-        error={errors.reason}
-      />
-      <Input label="From" name="startsAt" type="datetime-local" error={errors.startsAt} />
-      <Input label="Until" name="endsAt" type="datetime-local" error={errors.endsAt} />
+      <Input label="Reason" name="reason" maxLength={200} placeholder="Holiday, training…" />
+      <DateTimeField label="From" name="startsAt" />
+      <DateTimeField label="Until" name="endsAt" />
       <ErrorText>{formError}</ErrorText>
       <div className="sm:col-span-2">
-        <Button size="sm" variant="ghost" disabled={pending}>
+        <SubmitButton size="sm" variant="ghost">
           Add time off
-        </Button>
+        </SubmitButton>
       </div>
-    </form>
+    </ActionForm>
   )
 }
 
@@ -870,6 +896,15 @@ export function DeleteTimeOffButton({ id }: { id: string }) {
       disabled={pending}
       onClick={() =>
         start(async () => {
+          if (
+            !(await confirm({
+              title: "Remove this time off?",
+              description: "This time may become available for bookings again.",
+              tone: "danger",
+              confirmLabel: "Remove time off",
+            }))
+          )
+            return
           await deleteTimeOffAction(id)
           router.refresh()
         })

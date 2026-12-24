@@ -7,14 +7,16 @@ import {
   MOVEMENT_KINDS,
   REASON_LABELS,
 } from "@templates/inventory"
-import { Card, PageHeader } from "@templates/ui/card"
+import { PageHeader } from "@templates/ui/card"
 import { cn } from "@templates/ui/cn"
 import { DatePicker } from "@templates/ui/date-picker"
+import { ExportMenu } from "@templates/ui/export-menu"
 import { Select } from "@templates/ui/form"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { redirect } from "next/navigation"
 import { InventoryTabs } from "@/components/inventory-shared"
+import { RecordTable } from "@/components/record-table"
 
 export const metadata: Metadata = { title: "Stock movements" }
 
@@ -22,7 +24,7 @@ const when = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "sh
 const field = "h-9 rounded-md border bg-transparent px-2 text-sm"
 
 export default async function MovementsPage({ searchParams }: PageProps<"/inventory/movements">) {
-  const { orgId } = await requirePermission({ inventory: ["read"] }).catch(() =>
+  const { orgId, user } = await requirePermission({ inventory: ["read"] }).catch(() =>
     redirect("/dashboard"),
   )
   const raw = Object.fromEntries(
@@ -32,10 +34,9 @@ export default async function MovementsPage({ searchParams }: PageProps<"/invent
     ]),
   )
   const [{ rows, total, page, pageSize, filter }, locations] = await Promise.all([
-    listMovements({ orgId }, raw),
-    listLocations({ orgId }, { includeArchived: true }),
+    listMovements({ orgId, user }, raw),
+    listLocations({ orgId, user }, { includeArchived: true }),
   ])
-  const pages = Math.max(1, Math.ceil(total / pageSize))
   const qs = (
     patch: Record<string, string | number | undefined>,
     base = "/inventory/movements",
@@ -52,18 +53,21 @@ export default async function MovementsPage({ searchParams }: PageProps<"/invent
       <PageHeader
         title="Inventory"
         description="Every change to stock, in order. Entries can't be edited; corrections are new entries."
-        actions={
-          <a
-            href={qs({ page: undefined }, "/inventory/movements/export")}
-            className="inline-flex h-9 items-center rounded-md border px-4 text-sm font-medium hover:bg-accent"
-          >
-            Export CSV
-          </a>
-        }
+        actions={<ExportMenu href={qs({ page: undefined }, "/inventory/movements/export")} />}
       />
       <InventoryTabs current="/inventory/movements" />
 
       <form action="/inventory/movements" className="flex flex-wrap gap-2 [&>*]:min-w-0">
+        {filter.sort && <input type="hidden" name="sort" value={filter.sort} />}
+        <input
+          type="search"
+          name="q"
+          aria-label="Search stock movements"
+          maxLength={100}
+          placeholder="Product, SKU or reference…"
+          className={field}
+          defaultValue={filter.q ?? ""}
+        />
         {filter.product && <input type="hidden" name="product" value={filter.product} />}
         <Select
           name="location"
@@ -103,7 +107,12 @@ export default async function MovementsPage({ searchParams }: PageProps<"/invent
         <button type="submit" className="h-9 rounded-md border px-4 text-sm hover:bg-accent">
           Filter
         </button>
-        {(filter.product || filter.location || filter.kind || filter.from || filter.to) && (
+        {(filter.q ||
+          filter.product ||
+          filter.location ||
+          filter.kind ||
+          filter.from ||
+          filter.to) && (
           <Link
             href="/inventory/movements"
             className="inline-flex h-9 items-center px-2 text-sm text-muted-foreground hover:text-foreground"
@@ -113,98 +122,79 @@ export default async function MovementsPage({ searchParams }: PageProps<"/invent
         )}
       </form>
 
-      <Card className="overflow-hidden p-0">
-        {rows.length === 0 ? (
-          <p className="p-10 text-center text-sm text-muted-foreground">No movements match.</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="border-b bg-muted text-left text-xs text-muted-foreground">
-                <tr>
-                  <th className="px-4 py-2.5 font-medium">When</th>
-                  <th className="px-4 py-2.5 font-medium">Product</th>
-                  <th className="hidden px-4 py-2.5 font-medium md:table-cell">Location</th>
-                  <th className="px-4 py-2.5 font-medium">Type</th>
-                  <th className="px-4 py-2.5 text-right font-medium">Change</th>
-                  <th className="hidden px-4 py-2.5 text-right font-medium sm:table-cell">After</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {rows.map((m) => (
-                  <tr key={m.id} className="align-top">
-                    <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
-                      <time dateTime={m.createdAt.toISOString()}>{when.format(m.createdAt)}</time>
-                      {m.byName && <span className="block text-xs">{m.byName}</span>}
-                    </td>
-                    <td className="px-4 py-3">
-                      <Link
-                        href={`/inventory/${m.productId}`}
-                        className="font-medium hover:underline"
-                      >
-                        {m.productName}
-                      </Link>
-                      <span className="block font-mono text-xs text-muted-foreground">{m.sku}</span>
-                    </td>
-                    <td className="hidden px-4 py-3 md:table-cell">{m.locationName}</td>
-                    <td className="px-4 py-3">
-                      {KIND_LABELS[m.kind]}
-                      {m.reason && (
-                        <span className="block text-xs text-muted-foreground">
-                          {REASON_LABELS[m.reason as keyof typeof REASON_LABELS] ?? m.reason}
-                        </span>
-                      )}
-                      {m.reference && (
-                        <span className="block font-mono text-xs text-muted-foreground">
-                          {m.reference}
-                        </span>
-                      )}
-                    </td>
-                    <td
-                      className={cn(
-                        "whitespace-nowrap px-4 py-3 text-right font-medium tabular-nums",
-                        m.quantityMilli > 0 && "text-success",
-                        m.quantityMilli < 0 && "text-danger",
-                      )}
-                    >
-                      {m.quantityMilli > 0 ? "+" : m.quantityMilli < 0 ? "−" : "±"}
-                      {formatQuantity(Math.abs(m.quantityMilli), m.unit)}
-                    </td>
-                    <td className="hidden whitespace-nowrap px-4 py-3 text-right tabular-nums text-muted-foreground sm:table-cell">
-                      {formatQuantity(m.balanceAfterMilli, m.unit)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Card>
-
-      {total > pageSize && (
-        <nav className="flex items-center justify-between text-sm" aria-label="Pagination">
-          <span className="text-muted-foreground">
-            {total} movements · page {page} of {pages}
-          </span>
-          <div className="flex gap-2">
-            {page > 1 && (
-              <Link
-                className="rounded-md border px-3 py-1.5 hover:bg-accent"
-                href={qs({ page: page - 1 })}
-              >
-                Previous
-              </Link>
-            )}
-            {page < pages && (
-              <Link
-                className="rounded-md border px-3 py-1.5 hover:bg-accent"
-                href={qs({ page: page + 1 })}
-              >
-                Next
-              </Link>
-            )}
-          </div>
-        </nav>
-      )}
+      <RecordTable
+        extraFilters={["product", "location", "kind", "from", "to", "q"]}
+        scope={orgId}
+        label="Stock movements"
+        page={page}
+        pageSize={pageSize}
+        total={total}
+        empty="No stock movements in this view."
+        columns={[
+          { key: "when", label: "When", sortable: true },
+          { key: "product", label: "Product", sortable: true },
+          { key: "location", label: "Location", sortable: true, secondary: true },
+          { key: "kind", label: "Type", sortable: true, secondary: true },
+          { key: "change", label: "Change", sortable: true, numeric: true },
+          { key: "after", label: "After", sortable: true, numeric: true, secondary: true },
+        ]}
+        rows={rows.map((m) => {
+          return {
+            id: m.id,
+            label: m.productName,
+            links: [{ label: "Open product", href: `/inventory/${m.productId}` }],
+            cells: {
+              when: (
+                <div className="whitespace-nowrap text-muted-foreground">
+                  <time dateTime={m.createdAt.toISOString()}>{when.format(m.createdAt)}</time>
+                  {m.byName && <span className="block text-xs">{m.byName}</span>}
+                </div>
+              ),
+              product: (
+                <>
+                  <Link href={`/inventory/${m.productId}`} className="font-medium hover:underline">
+                    {m.productName}
+                  </Link>
+                  <span className="block font-mono text-xs text-muted-foreground">{m.sku}</span>
+                </>
+              ),
+              location: m.locationName,
+              kind: (
+                <>
+                  {KIND_LABELS[m.kind]}
+                  {m.reason && (
+                    <span className="block text-xs text-muted-foreground">
+                      {REASON_LABELS[m.reason as keyof typeof REASON_LABELS] ?? m.reason}
+                    </span>
+                  )}
+                  {m.reference && (
+                    <span className="block font-mono text-xs text-muted-foreground">
+                      {m.reference}
+                    </span>
+                  )}
+                </>
+              ),
+              change: (
+                <div
+                  className={cn(
+                    "whitespace-nowrap text-right font-medium tabular-nums",
+                    m.quantityMilli > 0 && "text-success",
+                    m.quantityMilli < 0 && "text-danger",
+                  )}
+                >
+                  {m.quantityMilli > 0 ? "+" : m.quantityMilli < 0 ? "−" : "±"}
+                  {formatQuantity(Math.abs(m.quantityMilli), m.unit)}
+                </div>
+              ),
+              after: (
+                <div className="whitespace-nowrap text-right tabular-nums text-muted-foreground">
+                  {formatQuantity(m.balanceAfterMilli, m.unit)}
+                </div>
+              ),
+            },
+          }
+        })}
+      />
     </div>
   )
 }

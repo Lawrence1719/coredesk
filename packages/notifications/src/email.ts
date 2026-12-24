@@ -8,7 +8,7 @@ const env = () =>
   z
     .object({
       RESEND_API_KEY: z.string().min(1).optional(),
-      EMAIL_FROM: z.string().default("Starter <onboarding@resend.dev>"),
+      EMAIL_FROM: z.string().default("CoreDesk <onboarding@resend.dev>"),
       BETTER_AUTH_URL: z.url().default("http://localhost:3000"),
     })
     .parse(process.env)

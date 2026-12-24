@@ -2,6 +2,7 @@ import { can, requirePermission } from "@templates/auth/guards"
 import { listProjects } from "@templates/tasks"
 import { PageHeader } from "@templates/ui/card"
 import { cn } from "@templates/ui/cn"
+import { EmptyState } from "@templates/ui/states"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { redirect } from "next/navigation"
@@ -45,9 +46,10 @@ export default async function ProjectsPage({ searchParams }: PageProps<"/project
         </Link>
       </div>
       {projects.length === 0 ? (
-        <p className="rounded-xl border p-10 text-center text-sm text-muted-foreground">
-          {archived ? "No archived projects." : "No projects yet."}
-        </p>
+        <EmptyState
+          className="rounded-xl border"
+          title={archived ? "No archived projects." : "No projects yet."}
+        />
       ) : (
         <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {projects.map((p) => {

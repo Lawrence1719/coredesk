@@ -1,9 +1,10 @@
 "use client"
 
 import { signIn, signUp } from "@templates/auth/client"
-import { Button } from "@templates/ui/button"
 import { Card } from "@templates/ui/card"
-import { ErrorText, Field } from "@templates/ui/form"
+import { friendlyError } from "@templates/ui/errors"
+import { ActionForm, ErrorText, Field, SubmitButton } from "@templates/ui/form"
+import Image from "next/image"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useState } from "react"
@@ -17,26 +18,36 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     setPending(true)
-    setError(null)
-    const form = new FormData(e.currentTarget)
-    const email = String(form.get("email"))
-    const password = String(form.get("password"))
-    const { error } =
-      mode === "sign-in"
-        ? await signIn.email({ email, password })
-        : await signUp.email({ email, password, name: String(form.get("name")) })
-    setPending(false)
-    if (error) return setError(error.message ?? "Something went wrong")
-    // Only allow internal redirects.
-    router.replace(next.startsWith("/") && !next.startsWith("//") ? next : "/dashboard")
-    router.refresh()
+    try {
+      setError(null)
+      const form = new FormData(e.currentTarget)
+      const email = String(form.get("email"))
+      const password = String(form.get("password"))
+      const { error } =
+        mode === "sign-in"
+          ? await signIn.email({ email, password })
+          : await signUp.email({ email, password, name: String(form.get("name")) })
+
+      if (error) return setError(error.message ?? "Something went wrong")
+      // Only allow internal redirects.
+      router.replace(next.startsWith("/") && !next.startsWith("//") ? next : "/dashboard")
+      router.refresh()
+    } catch (error) {
+      setError(friendlyError(error))
+    } finally {
+      setPending(false)
+    }
   }
 
   const isSignUp = mode === "sign-up"
   return (
     <Card className="w-full max-w-sm">
+      <div className="mb-6 flex items-center gap-2 text-lg font-semibold tracking-tight">
+        <Image src="/icon.svg" width={26} height={26} alt="" unoptimized />
+        CoreDesk
+      </div>
       <h1 className="text-xl font-semibold">{isSignUp ? "Create an account" : "Sign in"}</h1>
-      <form onSubmit={onSubmit} className="mt-6 grid gap-4">
+      <ActionForm pending={pending} onSubmit={onSubmit} className="mt-6 grid gap-4">
         {isSignUp && <Field label="Name" name="name" required autoComplete="name" />}
         <Field label="Email" name="email" type="email" required autoComplete="email" />
         <Field
@@ -48,10 +59,10 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
           autoComplete={isSignUp ? "new-password" : "current-password"}
         />
         <ErrorText>{error}</ErrorText>
-        <Button disabled={pending}>
-          {pending ? "Please wait…" : isSignUp ? "Create account" : "Sign in"}
-        </Button>
-      </form>
+        <SubmitButton pendingLabel="Please wait…">
+          {isSignUp ? "Create account" : "Sign in"}
+        </SubmitButton>
+      </ActionForm>
       <p className="mt-4 text-sm text-muted-foreground">
         {isSignUp ? "Already have an account? " : "No account yet? "}
         <Link

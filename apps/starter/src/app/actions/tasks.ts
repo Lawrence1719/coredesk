@@ -1,6 +1,6 @@
 "use server"
 
-import { AuthError, can, requirePermission } from "@templates/auth/guards"
+import { AuthError, can } from "@templates/auth/guards"
 import type { Permissions } from "@templates/auth/permissions"
 import {
   addChecklistItem,
@@ -24,15 +24,19 @@ import {
 } from "@templates/tasks"
 import { redirect } from "next/navigation"
 import { z } from "zod"
-
 import { flushEventsLater } from "@/lib/events"
+import { requireModulePermission } from "@/lib/module-access"
 
 export type TaskResult =
   | { ok: true; id?: string }
   | { ok: false; error: string; fieldErrors?: Record<string, string> }
 
-async function ctxWith(permission: Permissions) {
-  const { user, orgId } = await requirePermission(permission)
+async function ctxWith(permission: Permissions, expectedOrgId?: string) {
+  const { user, orgId } = await requireModulePermission(
+    permission.project ? "projects" : "tasks",
+    permission,
+    expectedOrgId,
+  )
   // Whatever this action announces runs after the response.
   flushEventsLater(orgId)
   return { orgId, user: { id: user.id, name: user.name, email: user.email } }
@@ -54,8 +58,10 @@ const manage = { project: ["manage"] } satisfies Permissions
 
 // ---------- Tasks ----------
 
-export async function createTaskAction(input: TaskInput) {
-  return run(async () => ({ id: (await createTask(await ctxWith(write), input)).id }))
+export async function createTaskAction(input: TaskInput, expectedOrgId?: string) {
+  return run(async () => ({
+    id: (await createTask(await ctxWith(write, expectedOrgId), input)).id,
+  }))
 }
 
 export async function updateTaskAction(id: string, input: TaskInput) {
@@ -149,7 +155,7 @@ export async function setTaskRoutingAction(
   collectionsAssigneeId: string,
 ) {
   try {
-    const { orgId } = await requirePermission({ project: ["manage"] })
+    const { orgId } = await requireModulePermission("tasks", { project: ["manage"] })
     await setTaskRouting(orgId, {
       reordersAssigneeId: reordersAssigneeId || null,
       collectionsAssigneeId: collectionsAssigneeId || null,

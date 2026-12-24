@@ -1,7 +1,7 @@
 import "server-only"
 
 import { audit } from "@templates/audit"
-import { db } from "@templates/db"
+import { db, type TableParams, tableWindow } from "@templates/db"
 import {
   customer,
   purchaseReturn,
@@ -92,6 +92,10 @@ export async function payBill(ctx: PayablesContext, billId: string, input: Payme
   const result = await db.transaction(async (tx) => {
     const b = await lockBill(tx, ctx.orgId, billId)
     if (v.idempotencyKey) {
+      // Different bills have different row locks but share the business key space.
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(hashtext(${ctx.orgId}),hashtext(${"bill-payment:" + v.idempotencyKey}))`,
+      )
       const [dup] = await tx
         .select()
         .from(supplierPayment)
@@ -101,13 +105,29 @@ export async function payBill(ctx: PayablesContext, billId: string, input: Payme
             eq(supplierPayment.idempotencyKey, v.idempotencyKey),
           ),
         )
-      if (dup) return { payment: dup, bill: b, replay: true as const }
+      if (dup) {
+        if (
+          dup.billId !== b.id ||
+          dup.amountCents !== v.amount ||
+          dup.paidOn !== v.paidOn ||
+          dup.method !== v.method ||
+          dup.reference !== v.reference
+        )
+          throw conflict(
+            "This payment was already submitted with different details. Refresh and check the payment history.",
+          )
+        return { payment: dup, bill: b, replay: true as const }
+      }
     }
     if (!PAYABLE.includes(b.status))
       throw conflict(
         b.status === "paid" ? "This bill is already paid." : "Only an approved bill can be paid.",
       )
     const owed = due(b)
+    if (v.expectedDueCents !== undefined && v.expectedDueCents !== owed)
+      throw conflict(
+        "The balance changed. Refresh and check payments and credits before recording another payment.",
+      )
     if (v.amount > owed) throw invalid({ amount: `Only ${formatMoney(owed, b.currency)} is owed` })
     const [p] = await tx
       .insert(supplierPayment)
@@ -176,7 +196,11 @@ export async function deleteSupplierPayment(ctx: PayablesContext, paymentId: str
     if (!p) throw notFound()
     const b = await lockBill(tx, ctx.orgId, p.billId)
     if (b.status === "void") throw conflict("This bill is void.")
-    await tx.delete(supplierPayment).where(eq(supplierPayment.id, p.id))
+    const [removed] = await tx
+      .delete(supplierPayment)
+      .where(eq(supplierPayment.id, p.id))
+      .returning({ id: supplierPayment.id })
+    if (!removed) throw conflict("That payment was already removed. Refresh the bill.")
     await recordMoney(tx, {
       orgId: ctx.orgId,
       amountCents: p.amountCents,
@@ -322,23 +346,48 @@ export async function applyCredit(
 
 export async function listPayments(
   orgId: string,
-  opts: { supplierId?: string; limit?: number } = {},
+  opts: { table?: TableParams; supplierId?: string; limit?: number } = {},
 ) {
+  const pagination = tableWindow(
+    opts.table,
+    {
+      paid: supplierPayment.paidOn,
+      supplier: customer.name,
+      bill: supplierBill.number,
+      method: supplierPayment.method,
+      amount: supplierPayment.amountCents,
+    },
+    [supplierPayment.reference, customer.name, supplierBill.number],
+    opts.limit,
+  )
   return db
-    .select({ p: supplierPayment, supplierName: customer.name, billNumber: supplierBill.number })
+    .select({
+      ...pagination.count,
+      p: supplierPayment,
+      supplierName: customer.name,
+      billNumber: supplierBill.number,
+    })
     .from(supplierPayment)
     .innerJoin(customer, eq(customer.id, supplierPayment.supplierId))
     .innerJoin(supplierBill, eq(supplierBill.id, supplierPayment.billId))
     .where(
       and(
+        pagination.search,
         eq(supplierPayment.orgId, orgId),
         opts.supplierId && isUuid(opts.supplierId)
           ? eq(supplierPayment.supplierId, opts.supplierId)
           : undefined,
       ),
     )
-    .orderBy(desc(supplierPayment.paidOn), desc(supplierPayment.createdAt))
-    .limit(Math.min(Math.max(opts.limit ?? 100, 1), 500))
+    .orderBy(
+      ...pagination.order(
+        desc(supplierPayment.paidOn),
+        desc(supplierPayment.createdAt),
+        desc(supplierPayment.id),
+      ),
+    )
+    .limit(pagination.limit)
+    .offset(pagination.offset)
 }
 
 /** Credits with what's left of each. */

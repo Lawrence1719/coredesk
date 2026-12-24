@@ -1,8 +1,9 @@
 import { requirePermission } from "@templates/auth/guards"
-import { CURRENCIES } from "@templates/crm/definitions"
-import { getFeatures, MODULE_LABELS, MODULES } from "@templates/features"
+import { CURRENCIES } from "@templates/core"
+import { getFeatures } from "@templates/features"
 import { Card, PageHeader } from "@templates/ui/card"
 import type { Metadata } from "next"
+import Link from "next/link"
 import { redirect } from "next/navigation"
 
 import { FeaturesForm } from "@/components/features"
@@ -18,14 +19,16 @@ export default async function FeaturesPage() {
     <div className="mx-auto grid w-full max-w-3xl gap-6">
       <PageHeader
         title="Features"
-        description="Choose what this business uses and how. Switched-off modules leave the menu; their data stays."
+        description="Set business defaults and policies for your active modules."
       />
+      <Link
+        className="text-sm font-medium text-primary underline underline-offset-4"
+        href="/settings/modules"
+      >
+        Choose which modules this business uses
+      </Link>
       <Card className="p-5">
-        <FeaturesForm
-          initial={features}
-          modules={MODULES.map((key) => ({ key, ...MODULE_LABELS[key] }))}
-          currencies={[...CURRENCIES]}
-        />
+        <FeaturesForm key={orgId} orgId={orgId} initial={features} currencies={[...CURRENCIES]} />
       </Card>
     </div>
   )

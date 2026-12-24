@@ -2,10 +2,42 @@
  * Invoicing constants, money math and validation. Safe to import in the browser:
  * the editor shows totals with the exact functions the server stores.
  */
-import { CURRENCIES, formatMoney } from "@templates/crm/definitions"
+import {
+  addDays,
+  CURRENCIES,
+  centsToInput,
+  computeTotals,
+  formatMoney,
+  formatPercent,
+  formatQuantity,
+  isDay,
+  type LineValues,
+  lineAmount,
+  lineTax,
+  parsePercent,
+  parseQuantity,
+  parseSignedMoney,
+  today,
+} from "@templates/core"
 import { z } from "zod"
 
-export { CURRENCIES, formatMoney }
+export {
+  addDays,
+  CURRENCIES,
+  centsToInput,
+  computeTotals,
+  formatMoney,
+  formatPercent,
+  formatQuantity,
+  isDay,
+  type LineValues,
+  lineAmount,
+  lineTax,
+  parsePercent,
+  parseQuantity,
+  parseSignedMoney,
+  today,
+}
 
 export const INVOICE_KINDS = ["quote", "invoice"] as const
 export const INVOICE_STATUSES = ["draft", "sent", "accepted", "declined", "void"] as const
@@ -52,7 +84,7 @@ export const STATE_LABELS: Record<InvoiceState, string> = {
   expired: "Expired",
 }
 
-export const INVOICE_FILTER_STATES = ["draft", "open", "overdue", "paid", "void"] as const
+export const INVOICE_FILTER_STATES = ["draft", "unpaid", "open", "overdue", "paid", "void"] as const
 export const QUOTE_FILTER_STATES = ["draft", "sent", "accepted", "declined", "void"] as const
 
 export function invoiceState(
@@ -73,87 +105,6 @@ export function invoiceState(
   if (inv.amountPaidCents >= inv.totalCents) return "paid"
   if (inv.dueOn && inv.dueOn < todayStr) return "overdue"
   return inv.amountPaidCents > 0 ? "partial" : "open"
-}
-
-// ---------- Dates ----------
-
-/** Today in a timezone (default: the runtime's), as YYYY-MM-DD. */
-export function today(timeZone?: string, now = new Date()) {
-  return new Intl.DateTimeFormat("en-CA", { timeZone, dateStyle: "short" }).format(now)
-}
-
-export function addDays(day: string, n: number) {
-  const d = new Date(`${day}T00:00:00Z`)
-  d.setUTCDate(d.getUTCDate() + n)
-  return d.toISOString().slice(0, 10)
-}
-
-export function isDay(s: string) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s)
-  if (!m) return false
-  return new Date(Date.UTC(+m[1]!, +m[2]! - 1, +m[3]!)).toISOString().slice(0, 10) === s
-}
-
-// ---------- Money math (integers only) ----------
-
-/** "-1,250.5" → -125050. Negative prices are allowed for discount lines. */
-export function parseSignedMoney(input: string): number | null {
-  const s = input.replace(/[\s,]/g, "")
-  const m = /^(-)?(\d{1,11})(?:\.(\d{1,2}))?$/.exec(s)
-  if (!m) return null
-  const cents = Number(m[2]) * 100 + Number((m[3] ?? "").padEnd(2, "0"))
-  return m[1] && cents !== 0 ? -cents : cents
-}
-
-/** "1.5" → 1500 (thousandths). Must be more than zero. */
-export function parseQuantity(input: string): number | null {
-  const m = /^(\d{1,7})(?:\.(\d{1,3}))?$/.exec(input.replace(/[\s,]/g, ""))
-  if (!m) return null
-  const milli = Number(m[1]) * 1000 + Number((m[2] ?? "").padEnd(3, "0"))
-  return milli > 0 ? milli : null
-}
-
-/** "12" or "12.5" (percent) → 1200 or 1250 basis points. 0–100%. */
-export function parsePercent(input: string): number | null {
-  const s = input.replace(/[\s%]/g, "") || "0"
-  const m = /^(\d{1,3})(?:\.(\d{1,2}))?$/.exec(s)
-  if (!m) return null
-  const bp = Number(m[1]) * 100 + Number((m[2] ?? "").padEnd(2, "0"))
-  return bp <= 10_000 ? bp : null
-}
-
-export const formatQuantity = (milli: number) =>
-  (milli / 1000).toLocaleString("en", { maximumFractionDigits: 3 })
-export const formatPercent = (bp: number) =>
-  `${(bp / 100).toLocaleString("en", { maximumFractionDigits: 2 })}%`
-/** Cents as a plain editable string: 125050 → "1250.50". */
-export const centsToInput = (cents: number) => (cents / 100).toFixed(2)
-
-/** a × b ÷ d, rounded half away from zero, in exact integer arithmetic. */
-function mulDivRound(a: number, b: number, d: number) {
-  const n = BigInt(a) * BigInt(b)
-  const neg = n < 0n
-  const abs = neg ? -n : n
-  const q = (abs * 2n + BigInt(d)) / (2n * BigInt(d))
-  return Number(neg ? -q : q)
-}
-
-export const lineAmount = (quantityMilli: number, unitPriceCents: number) =>
-  mulDivRound(quantityMilli, unitPriceCents, 1000)
-export const lineTax = (amountCents: number, taxRateBp: number) =>
-  mulDivRound(amountCents, taxRateBp, 10_000)
-
-export type LineValues = { quantityMilli: number; unitPriceCents: number; taxRateBp: number }
-
-/** Per-line amounts and document totals. Tax is rounded per line, then summed. */
-export function computeTotals<L extends LineValues>(lines: L[]) {
-  const computed = lines.map((l) => {
-    const amountCents = lineAmount(l.quantityMilli, l.unitPriceCents)
-    return { ...l, amountCents, taxCents: lineTax(amountCents, l.taxRateBp) }
-  })
-  const subtotalCents = computed.reduce((s, l) => s + l.amountCents, 0)
-  const taxCents = computed.reduce((s, l) => s + l.taxCents, 0)
-  return { lines: computed, subtotalCents, taxCents, totalCents: subtotalCents + taxCents }
 }
 
 // ---------- Inputs ----------
@@ -234,6 +185,9 @@ export const invoiceInputSchema = z
 export type InvoiceInput = z.input<typeof invoiceInputSchema>
 
 export const paymentInputSchema = z.object({
+  /** The form owns one payment UUID across retries. API callers may omit it. */
+  paymentId: z.uuid().toLowerCase().optional(),
+  expectedBalanceCents: z.int().nonnegative().optional(),
   amount: parsed((s) => {
     const n = parseSignedMoney(s)
     return n !== null && n > 0 ? n : null
@@ -271,6 +225,7 @@ export const settingsInputSchema = z.object({
 export type SettingsInput = z.input<typeof settingsInputSchema>
 
 export const invoiceFilterSchema = z.object({
+  sort: z.string().max(40).optional().catch(undefined),
   kind: z.enum(INVOICE_KINDS).catch("invoice").default("invoice"),
   state: z
     .enum([...new Set([...INVOICE_FILTER_STATES, ...QUOTE_FILTER_STATES])] as [string, ...string[]])

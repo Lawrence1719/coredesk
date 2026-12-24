@@ -1,11 +1,12 @@
 import "server-only"
 
-import { db } from "@templates/db"
+import { db, tableOrder } from "@templates/db"
 import { auditLog } from "@templates/db/schema"
 import { and, count, desc, eq, gte, ilike, lt, or, type SQL } from "drizzle-orm"
 import { z } from "zod"
 
 export const auditFilterSchema = z.object({
+  sort: z.string().max(40).optional().catch(undefined),
   action: z.string().max(100).optional(),
   actor: z.uuid().optional(),
   q: z.string().trim().max(100).optional(),
@@ -45,7 +46,19 @@ export async function listAuditLog(orgId: string, filter: AuditFilter) {
       .select()
       .from(auditLog)
       .where(w)
-      .orderBy(desc(auditLog.createdAt), desc(auditLog.id))
+      .orderBy(
+        ...tableOrder(
+          filter.sort,
+          {
+            when: auditLog.createdAt,
+            who: auditLog.actorName,
+            what: auditLog.summary,
+            action: auditLog.action,
+          },
+          desc(auditLog.createdAt),
+          desc(auditLog.id),
+        ),
+      )
       .limit(PAGE_SIZE)
       .offset((filter.page - 1) * PAGE_SIZE),
     db.select({ n: count() }).from(auditLog).where(w),
@@ -114,4 +127,25 @@ export async function exportAuditCsv(orgId: string, filter: Omit<AuditFilter, "p
       .join(","),
   )
   return [head.join(","), ...lines].join("\n")
+}
+
+/** Exact record history. Never return request IPs, user agents or arbitrary metadata to a panel. */
+export async function recordHistory(orgId: string, target: { type: string; id: string }) {
+  return db
+    .select({
+      id: auditLog.id,
+      actorName: auditLog.actorName,
+      summary: auditLog.summary,
+      createdAt: auditLog.createdAt,
+    })
+    .from(auditLog)
+    .where(
+      and(
+        eq(auditLog.orgId, orgId),
+        eq(auditLog.targetType, target.type),
+        eq(auditLog.targetId, target.id),
+      ),
+    )
+    .orderBy(desc(auditLog.createdAt), desc(auditLog.id))
+    .limit(50)
 }

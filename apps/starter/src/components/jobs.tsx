@@ -3,11 +3,9 @@
 import { CURRENCIES, type JobStatus, STATUS_LABELS } from "@templates/jobs/definitions"
 import { Button } from "@templates/ui/button"
 import { cn } from "@templates/ui/cn"
-import { confirm, prompt } from "@templates/ui/confirm"
-import { ErrorText } from "@templates/ui/form"
-import { toast } from "@templates/ui/toast"
-import { useRouter } from "next/navigation"
-import { useState, useTransition } from "react"
+import { ConfirmButton, confirm, confirmForm, prompt } from "@templates/ui/confirm"
+import { ActionForm, Choice, ErrorText, FormActions, Input, SubmitButton } from "@templates/ui/form"
+import { useState } from "react"
 import {
   addOtherCostAction,
   advanceStageAction,
@@ -25,57 +23,17 @@ import {
   updateJobAction,
   useMaterialAction,
 } from "@/app/actions/jobs"
-import { Choice, Input } from "./fields"
+import { BusinessStatus } from "@/components/business-status"
+import { EditorCancel } from "./editor-cancel"
+import { useModuleAction } from "./use-module-action"
 
 type Option = { id: string; name: string }
 type Currency = (typeof CURRENCIES)[number]
 
-function useAction() {
-  const router = useRouter()
-  const [pending, start] = useTransition()
-  const [result, setResult] = useState<JobResult | null>(null)
-  const submit = (fn: () => Promise<JobResult>, onOk?: () => void) =>
-    start(async () => {
-      let r: Awaited<ReturnType<typeof fn>>
-      try {
-        r = await fn()
-      } catch (e) {
-        // A crash or a dropped connection: say so instead of breaking the page.
-        toast.error(e)
-        return
-      }
-      setResult(r)
-      if (r.ok) {
-        onOk?.()
-        router.refresh()
-      }
-    })
-  const errors = result && !result.ok ? (result.fieldErrors ?? {}) : {}
-  const formError = result && !result.ok ? result.error : null
-  return { pending, submit, errors, formError, ok: !!result?.ok }
-}
-
 const todayLocal = () => new Intl.DateTimeFormat("en-CA", { dateStyle: "short" }).format(new Date())
 
-const TONE: Record<JobStatus, string> = {
-  draft: "bg-muted text-muted-foreground",
-  in_progress: "bg-primary/10 text-primary",
-  awaiting_signoff: "bg-warning/15 text-warning-foreground",
-  completed: "bg-success/15 text-success",
-  cancelled: "bg-muted text-muted-foreground",
-}
-
 export function JobStatusBadge({ status }: { status: JobStatus }) {
-  return (
-    <span
-      className={cn(
-        "inline-flex rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap",
-        TONE[status],
-      )}
-    >
-      {STATUS_LABELS[status]}
-    </span>
-  )
+  return <BusinessStatus status={status}>{STATUS_LABELS[status]}</BusinessStatus>
 }
 
 /** Stage progress: done, current, still to come. */
@@ -134,10 +92,12 @@ export function JobForm({
   people: Option[]
   priceLocked?: boolean
 }) {
-  const { pending, submit, errors, formError, ok } = useAction()
+  const { pending, submit, errors, formError, ok } = useModuleAction<JobResult>()
   const [pricing, setPricing] = useState(initial.pricing)
   return (
-    <form
+    <ActionForm
+      pending={pending}
+      errors={errors}
       noValidate
       className="grid gap-5"
       onSubmit={(e) => {
@@ -170,14 +130,12 @@ export function JobForm({
           name="title"
           defaultValue={initial.title}
           maxLength={200}
-          error={errors.title}
           className="sm:col-span-2"
         />
         <Choice
           label="Customer"
           name="customerId"
           defaultValue={initial.customerId}
-          error={errors.customerId}
           className="sm:col-span-2"
         >
           <option value="">Choose a customer…</option>
@@ -198,19 +156,8 @@ export function JobForm({
             className="rounded-md border bg-transparent px-3 py-2 text-sm"
           />
         </label>
-        <Input
-          label="Due"
-          name="dueOn"
-          type="date"
-          defaultValue={initial.dueOn}
-          error={errors.dueOn}
-        />
-        <Choice
-          label="Materials from"
-          name="locationId"
-          defaultValue={initial.locationId}
-          error={errors.locationId}
-        >
+        <Input label="Due" name="dueOn" type="date" defaultValue={initial.dueOn} />
+        <Choice label="Materials from" name="locationId" defaultValue={initial.locationId}>
           <option value="">Not from stock</option>
           {locations.map((l) => (
             <option key={l.id} value={l.id}>
@@ -222,7 +169,6 @@ export function JobForm({
           label="Led by"
           name="assignedTo"
           defaultValue={initial.assignedTo}
-          error={errors.assignedTo}
           className="sm:col-span-2"
         >
           <option value="">No one yet</option>
@@ -253,14 +199,12 @@ export function JobForm({
                 name="quotedPrice"
                 inputMode="decimal"
                 defaultValue={initial.quotedPrice}
-                error={errors.quotedPrice}
               />
               <Input
                 label="Deposit (%)"
                 name="depositPercent"
                 inputMode="numeric"
                 defaultValue={initial.depositPercent}
-                error={errors.depositPercent}
               />
             </>
           ) : (
@@ -269,7 +213,6 @@ export function JobForm({
               name="markupPercent"
               inputMode="numeric"
               defaultValue={initial.markupPercent}
-              error={errors.markupPercent}
             />
           )}
           <Choice label="Currency" name="currency" defaultValue={initial.currency}>
@@ -287,39 +230,36 @@ export function JobForm({
             name="estMaterials"
             inputMode="decimal"
             defaultValue={initial.estMaterials}
-            error={errors.estMaterials}
           />
           <Input
             label="Labour (hours)"
             name="estLabourHours"
             inputMode="decimal"
             defaultValue={initial.estLabourHours}
-            error={errors.estLabourHours}
           />
           <Input
             label="Labour per hour"
             name="labourRate"
             inputMode="decimal"
             defaultValue={initial.labourRate}
-            error={errors.labourRate}
           />
           <Input
             label="Other"
             name="estOther"
             inputMode="decimal"
             defaultValue={initial.estOther}
-            error={errors.estOther}
           />
         </div>
       </fieldset>
       <ErrorText>
         {Object.keys(errors).length ? "Please fix the highlighted fields." : formError}
       </ErrorText>
-      <div className="flex items-center gap-3">
-        <Button disabled={pending}>{id ? "Save" : "Create job"}</Button>
+      <FormActions>
+        <SubmitButton>{id ? "Save" : "Create job"}</SubmitButton>
+        {!id && <EditorCancel href="/jobs" />}
         {ok && id && <span className="text-sm text-success">Saved</span>}
-      </div>
-    </form>
+      </FormActions>
+    </ActionForm>
   )
 }
 
@@ -342,27 +282,42 @@ export function JobActions({
   invoiced: boolean
   needsSignOff: boolean
 }) {
-  const { pending, submit, formError } = useAction()
+  const { pending, submit, formError } = useModuleAction<JobResult>()
   return (
     <div className="grid justify-items-end gap-1">
       <div className="flex flex-wrap justify-end gap-2">
         {canWrite && status === "draft" && (
-          <Button disabled={pending} onClick={() => submit(() => startJobAction(id))}>
+          <ConfirmButton
+            confirmation={{ title: "Start this job?", confirmLabel: "Start job" }}
+            disabled={pending}
+            onConfirm={() => submit(() => startJobAction(id))}
+          >
             Start the job
-          </Button>
+          </ConfirmButton>
         )}
         {canWrite &&
           (status === "in_progress" || status === "awaiting_signoff") &&
           stagesLeft === 0 &&
           !needsSignOff && (
-            <Button disabled={pending} onClick={() => submit(() => completeJobAction(id))}>
+            <ConfirmButton
+              confirmation={{ title: "Mark this job complete?", confirmLabel: "Complete job" }}
+              disabled={pending}
+              onConfirm={() => submit(() => completeJobAction(id))}
+            >
               Complete
-            </Button>
+            </ConfirmButton>
           )}
         {canInvoice && status === "completed" && !invoiced && (
-          <Button disabled={pending} onClick={() => submit(() => invoiceJobAction(id))}>
+          <ConfirmButton
+            confirmation={{
+              title: "Create an invoice for this job?",
+              confirmLabel: "Create invoice",
+            }}
+            disabled={pending}
+            onConfirm={() => submit(() => invoiceJobAction(id))}
+          >
             Make the final invoice
-          </Button>
+          </ConfirmButton>
         )}
         {canManage && !["completed", "cancelled"].includes(status) && (
           <Button
@@ -403,7 +358,7 @@ export function JobActions({
 }
 
 export function NextStage({ id, stage }: { id: string; stage: string }) {
-  const { pending, submit, formError } = useAction()
+  const { pending, submit, formError } = useModuleAction<JobResult>()
   const [note, setNote] = useState("")
   return (
     <div className="grid gap-2">
@@ -415,9 +370,14 @@ export function NextStage({ id, stage }: { id: string; stage: string }) {
           onChange={(e) => setNote(e.target.value)}
           className="min-w-0 flex-1"
         />
-        <Button
+        <ConfirmButton
+          confirmation={{
+            title: `Mark “${stage}” done?`,
+            description: note,
+            confirmLabel: "Complete stage",
+          }}
           disabled={pending}
-          onClick={() =>
+          onConfirm={() =>
             submit(
               () => advanceStageAction(id, note),
               () => setNote(""),
@@ -425,7 +385,7 @@ export function NextStage({ id, stage }: { id: string; stage: string }) {
           }
         >
           Mark &ldquo;{stage}&rdquo; done
-        </Button>
+        </ConfirmButton>
       </div>
       <ErrorText>{formError}</ErrorText>
     </div>
@@ -433,14 +393,24 @@ export function NextStage({ id, stage }: { id: string; stage: string }) {
 }
 
 export function SignOffForm({ id, customerName }: { id: string; customerName: string }) {
-  const { pending, submit, errors, formError } = useAction()
+  const { pending, submit, errors, formError } = useModuleAction<JobResult>()
   return (
-    <form
+    <ActionForm
+      pending={pending}
+      errors={errors}
       noValidate
       className="grid gap-2"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault()
         const f = new FormData(e.currentTarget)
+        if (
+          !(await confirmForm(e.currentTarget, {
+            title: "Record customer sign-off?",
+            description: `Signed off by ${f.get("name")}.`,
+            confirmLabel: "Record sign-off",
+          }))
+        )
+          return
         submit(() =>
           signOffAction(id, {
             name: String(f.get("name") ?? ""),
@@ -450,18 +420,12 @@ export function SignOffForm({ id, customerName }: { id: string; customerName: st
       }}
     >
       <div className="grid gap-2 sm:grid-cols-[14rem_1fr_auto] sm:items-end">
-        <Input
-          label="Signed off by"
-          name="name"
-          defaultValue={customerName}
-          maxLength={120}
-          error={errors.name}
-        />
+        <Input label="Signed off by" name="name" defaultValue={customerName} maxLength={120} />
         <Input label="Their comments" name="note" maxLength={1000} />
-        <Button disabled={pending}>Record sign-off</Button>
+        <SubmitButton>Record sign-off</SubmitButton>
       </div>
-      <ErrorText>{Object.keys(errors).length ? null : formError}</ErrorText>
-    </form>
+      <ErrorText>{formError}</ErrorText>
+    </ActionForm>
   )
 }
 
@@ -479,7 +443,7 @@ export function LogWork({
   canOther: boolean
 }) {
   const [tab, setTab] = useState<"labour" | "material" | "other">("labour")
-  const { pending, submit, errors, formError, ok } = useAction()
+  const { pending, submit, errors, formError, ok } = useModuleAction<JobResult>()
   return (
     <div className="grid gap-3">
       <div className="flex gap-1 text-sm" role="tablist">
@@ -501,16 +465,36 @@ export function LogWork({
             </button>
           ))}
       </div>
-      <form
+      <ActionForm
+        pending={pending}
+        errors={errors}
         key={tab}
         noValidate
         className="grid gap-2"
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault()
           const form = e.currentTarget
           const f = new FormData(form)
           const s = (k: string) => String(f.get(k) ?? "")
           const reset = () => form.reset()
+          if (
+            !(await confirmForm(e.currentTarget, {
+              title:
+                tab === "material"
+                  ? "Use materials on this job?"
+                  : tab === "labour"
+                    ? "Record labour?"
+                    : "Add this job cost?",
+              description:
+                tab === "material"
+                  ? `This will take ${s("quantity")} out of stock.`
+                  : tab === "labour"
+                    ? `${s("minutes")} minutes · ${s("description")}`
+                    : `${s("amount")} · ${s("description")}`,
+              confirmLabel: tab === "material" ? "Use materials" : "Record cost",
+            }))
+          )
+            return
           if (tab === "labour")
             submit(
               () =>
@@ -547,13 +531,8 @@ export function LogWork({
       >
         {tab === "labour" && (
           <div className="grid gap-2 sm:grid-cols-[1fr_6rem_10rem_7rem]">
-            <Input
-              label="What was done"
-              name="description"
-              maxLength={300}
-              error={errors.description}
-            />
-            <Input label="Minutes" name="minutes" inputMode="numeric" error={errors.minutes} />
+            <Input label="What was done" name="description" maxLength={300} />
+            <Input label="Minutes" name="minutes" inputMode="numeric" />
             <Choice label="Who" name="workerId" defaultValue="">
               <option value="">Me</option>
               {people.map((p) => (
@@ -562,18 +541,12 @@ export function LogWork({
                 </option>
               ))}
             </Choice>
-            <Input
-              label="Rate / hour"
-              name="rate"
-              inputMode="decimal"
-              placeholder="Job's rate"
-              error={errors.rate}
-            />
+            <Input label="Rate / hour" name="rate" inputMode="decimal" placeholder="Job's rate" />
           </div>
         )}
         {tab === "material" && (
           <div className="grid gap-2 sm:grid-cols-[1fr_8rem]">
-            <Choice label="Material" name="productId" defaultValue="" error={errors.productId}>
+            <Choice label="Material" name="productId" defaultValue="">
               <option value="">Choose…</option>
               {materials.map((m) => (
                 <option key={m.id} value={m.id}>
@@ -581,7 +554,7 @@ export function LogWork({
                 </option>
               ))}
             </Choice>
-            <Input label="Quantity" name="quantity" inputMode="decimal" error={errors.quantity} />
+            <Input label="Quantity" name="quantity" inputMode="decimal" />
           </div>
         )}
         {tab === "other" && (
@@ -591,9 +564,8 @@ export function LogWork({
               name="description"
               maxLength={300}
               placeholder="e.g. Powder coating, delivery"
-              error={errors.description}
             />
-            <Input label="Amount" name="amount" inputMode="decimal" error={errors.amount} />
+            <Input label="Amount" name="amount" inputMode="decimal" />
           </div>
         )}
         <div className="flex flex-wrap items-end gap-3">
@@ -604,19 +576,19 @@ export function LogWork({
             defaultValue={todayLocal()}
             className="w-40"
           />
-          <Button disabled={pending}>Add to the job</Button>
+          <SubmitButton>Add to the job</SubmitButton>
           {ok && <span className="text-sm text-success">Added</span>}
         </div>
         <ErrorText>
           {Object.keys(errors).length ? (errors.locationId ?? null) : formError}
         </ErrorText>
-      </form>
+      </ActionForm>
     </div>
   )
 }
 
 export function RemoveCost({ id }: { id: string }) {
-  const { pending, submit, formError } = useAction()
+  const { pending, submit, formError } = useModuleAction<JobResult>()
   return (
     <>
       <Button
@@ -643,16 +615,17 @@ export function RemoveCost({ id }: { id: string }) {
 }
 
 export function JobFromQuote({ quoteId }: { quoteId: string }) {
-  const { pending, submit, formError } = useAction()
+  const { pending, submit, formError } = useModuleAction<JobResult>()
   return (
     <span className="inline-grid gap-1">
-      <Button
+      <ConfirmButton
+        confirmation={{ title: "Create a job from this quote?", confirmLabel: "Create job" }}
         variant="ghost"
         disabled={pending}
-        onClick={() => submit(() => jobFromQuoteAction(quoteId))}
+        onConfirm={() => submit(() => jobFromQuoteAction(quoteId))}
       >
         Make it a job
-      </Button>
+      </ConfirmButton>
       {formError && <span className="text-xs text-danger">{formError}</span>}
     </span>
   )

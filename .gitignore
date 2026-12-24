@@ -4,7 +4,10 @@ dist
 .turbo
 coverage
 .env
+.env.*
+!.env.example
 .env*.local
+.vercel
 *.tsbuildinfo
 .DS_Store
 next-env.d.ts

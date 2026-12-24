@@ -4,13 +4,14 @@ import { supplierOptions } from "@templates/purchasing"
 import { Card, PageHeader } from "@templates/ui/card"
 import type { Metadata } from "next"
 import { redirect } from "next/navigation"
-
 import { CreditForm } from "@/components/payables"
+import { RecordTable } from "@/components/record-table"
 import { currentFeatures } from "@/lib/features"
+import { calculatedPage, tableParams } from "@/lib/table"
 
 export const metadata: Metadata = { title: "Supplier credits" }
 
-export default async function CreditsPage() {
+export default async function CreditsPage({ searchParams }: PageProps<"/payables/credits">) {
   const { orgId } = await requirePermission({ payable: ["read"] }).catch(() =>
     redirect("/dashboard"),
   )
@@ -21,6 +22,17 @@ export default async function CreditsPage() {
     can({ payable: ["write"] }),
     currentFeatures(),
   ])
+  const { rows: visible, pagination } = calculatedPage(
+    credits,
+    tableParams(await searchParams),
+    (c) => [c.number, c.supplierName, c.reason, c.returnNumber].join(" "),
+    {
+      number: (c) => c.number,
+      supplier: (c) => c.supplierName,
+      amount: (c) => c.amountCents,
+      left: (c) => c.leftCents,
+    },
+  )
   return (
     <>
       <PageHeader
@@ -28,42 +40,47 @@ export default async function CreditsPage() {
         description="What suppliers owe back, usually for returned goods. Use a credit on one of their bills to pay less."
       />
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
-        <Card className="overflow-x-auto p-0">
-          {credits.length === 0 ? (
-            <p className="p-5 text-sm text-muted-foreground">No credits yet.</p>
-          ) : (
-            <table className="w-full text-sm">
-              <thead className="border-b text-left text-xs text-muted-foreground">
-                <tr>
-                  <th className="px-4 py-2 font-medium">Credit</th>
-                  <th className="px-4 py-2 font-medium">Supplier</th>
-                  <th className="px-4 py-2 text-right font-medium">Amount</th>
-                  <th className="px-4 py-2 text-right font-medium">Left</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {credits.map((c) => (
-                  <tr key={c.id}>
-                    <td className="px-4 py-2.5">
-                      <span className="font-medium">{c.number}</span>
-                      <span className="block text-xs text-muted-foreground">
-                        {c.creditedOn} · {c.reason}
-                        {c.returnNumber && ` · for ${c.returnNumber}`}
-                      </span>
-                    </td>
-                    <td className="px-4 py-2.5">{c.supplierName}</td>
-                    <td className="px-4 py-2.5 text-right tabular-nums">
-                      {formatMoney(c.amountCents, c.currency)}
-                    </td>
-                    <td className="px-4 py-2.5 text-right tabular-nums">
-                      {formatMoney(c.leftCents, c.currency)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </Card>
+        <RecordTable
+          scope={orgId}
+          label="Credits"
+          {...pagination}
+          search="Credit, reason or supplier…"
+          empty="No credits yet."
+          columns={[
+            { key: "number", label: "Credit", sortable: true },
+            { key: "supplier", label: "Supplier", sortable: true },
+            { key: "amount", label: "Amount", sortable: true, numeric: true, secondary: true },
+            { key: "left", label: "Left", sortable: true, numeric: true },
+          ]}
+          rows={visible.map((c) => {
+            return {
+              id: c.id,
+              label: c.number,
+              cells: {
+                number: (
+                  <>
+                    <span className="font-medium">{c.number}</span>
+                    <span className="block text-xs text-muted-foreground">
+                      {c.creditedOn} · {c.reason}
+                      {c.returnNumber && ` · for ${c.returnNumber}`}
+                    </span>
+                  </>
+                ),
+                supplier: c.supplierName,
+                amount: (
+                  <div className="text-right tabular-nums">
+                    {formatMoney(c.amountCents, c.currency)}
+                  </div>
+                ),
+                left: (
+                  <div className="text-right tabular-nums">
+                    {formatMoney(c.leftCents, c.currency)}
+                  </div>
+                ),
+              },
+            }
+          })}
+        />
         {canWrite && (
           <Card className="grid content-start gap-4 p-5">
             <div>

@@ -1,0 +1,838 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>CoreDesk Manual</title>
+  <link rel="stylesheet" href="manual.css">
+  <script src="manual.js" defer></script>
+</head>
+<body>
+<a href="#content" class="skip">Skip to content</a>
+<header>
+  <div class="bar">
+    <button id="menu" aria-label="Browse chapters" aria-expanded="false" aria-controls="chapters">
+      <svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+    </button>
+    <a class="brand" href="#start" aria-label="CoreDesk Manual home">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path fill="#255bdc" d="M1 8 16 1l15 7-15 7z"/><path fill="#5387ff" d="m1 11 15 7 15-7v6l-15 7-15-7z"/><path fill="#255bdc" d="m1 20 15 7 15-7v5l-15 7-15-7z"/></svg>
+      CoreDesk<span>Manual</span>
+    </a>
+    <button id="find" aria-label="Search manual" aria-haspopup="dialog">
+      <svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+      <span>Search the manual</span><kbd>/</kbd>
+    </button>
+    <button id="print-page" aria-label="Print page">
+      <svg viewBox="0 0 24 24"><path d="M6 9V3h12v6M6 17H2V9h20v8h-4M6 14h12v7H6zM18 11.5h.1"/></svg>
+      <span>Print page</span>
+    </button>
+  </div>
+</header>
+<div class="layout">
+  <nav aria-label="Manual chapters" id="chapters"></nav>
+  <main id="content" tabindex="-1">
+    <div id="crumb"></div>
+    <noscript>Browse all topics below or use your browser’s Find command.</noscript>
+    <article id="start" data-group="Getting started" data-nav="Introduction" data-keys="home help training guide erp">
+      <h1>CoreDesk Manual</h1>
+      <p>CoreDesk is a modular business management system. Start with the work your team needs to do. A shop can run Inventory and Point of sale together, a service business can take bookings, and both can add other modules later.</p>
+      <h2>Where to start</h2>
+      <table>
+        <tr><th>I want to…</th><th>Follow this guide</th></tr>
+        <tr><th>Set up a business</th><td><a href="#modules">Choose modules</a> and <a href="#roles">invite the team</a></td></tr>
+        <tr><th>Run a shop</th><td><a href="#shop">Make your first sale</a>, from opening stock to closing the till</td></tr>
+        <tr><th>Work through my day</th><td><a href="#desk">Find records and assignments</a> or <a href="#approvals">review approvals</a></td></tr>
+        <tr><th>Follow the money</th><td><a href="#invoices">Collect an invoice</a>, <a href="#bills">pay a bill</a> or <a href="#finance">check balances</a></td></tr>
+        <tr><th>Prepare a release</th><td><a href="#install">Run locally</a> and <a href="#launch">check deployment readiness</a></td></tr>
+      </table>
+      <h2>How Desk fits together</h2>
+      <p>The first sidebar switches workspaces. Buying opens Purchasing, Services contains Bookings, Memberships and Jobs, and Work groups Tasks, Projects, Files and Forms. The second sidebar lists the pages you can use there. If two people see different menus, check the active business, modules, role and site assignments before changing permissions.</p>
+      <figure><a href="../design/desk/dashboard-owner.png"><img loading="lazy" width="1360" height="900" src="../design/desk/dashboard-owner.png" alt="Desk dashboard in a demo business. Your metrics depend on your access."></a><figcaption>Desk dashboard in a demo business. Your metrics depend on your access.</figcaption></figure>
+      <h2>Using this manual</h2>
+      <p>Search by action, such as “refund” or “clock in”. Select a screenshot to enlarge it. Copy the address of a page or section to share within the same installation. Print page prints the current topic, not the entire manual.</p>
+      <p><strong>Edition: 24 December 2026.</strong> Screenshots show demo records, not your company’s settings.</p>
+    </article>
+
+    <article id="account" data-group="Getting started" data-nav="Account and business" data-keys="onboarding sign up sign in notifications preferences profile reminders settings password email switch organization">
+      <h1>Join or create a business</h1>
+      <p>If you’re joining an existing team, use its invitation. Creating a new organization gives you a separate business, not access to the team’s existing records.</p>
+      <h2>Start as an owner</h2>
+      <p>Sign up with your name, email and a password of at least 10 characters. Create the organization during onboarding. Check the business name, <a href="#modules">select modules</a> and invite colleagues using their own accounts. Use separate organizations for unrelated businesses, not one account shared among staff.</p>
+      <h2>Join an existing team</h2>
+      <p>Open the invitation using the address it was sent to. Sign in or create that account, then accept. If the invitation has expired or the email is wrong, ask the owner to <a href="#roles">issue a new invitation</a>. Switch to the invited organization and confirm its name before entering data.</p>
+      <h2>Manage your profile</h2>
+      <p>In <strong>Settings → Profile</strong>, edit your name and save. The email is read-only here. Changing a profile name does not change the organization name, role or staff record. Use <strong>Settings → Organization</strong> for permitted business changes. Sign out when leaving a shared device.</p>
+      <h2>Choose reminders and delivery</h2>
+      <p>Use <strong>Settings → Notification settings</strong>. Business reminders can be paused until midnight on the selected day in the business time zone. Account-level in-app and email preferences are separate. Required notices cannot be switched off. Marking a message read does not approve, pay or complete its source record.</p>
+      <figure><a href="../design/desk/notifications-settings.png"><img loading="lazy" width="1360" height="1000" src="../design/desk/notifications-settings.png" alt="Check whether a setting affects reminders for this business or delivery for your account."></a><figcaption>Check whether a setting affects reminders for this business or delivery for your account.</figcaption></figure>
+    </article>
+
+    <article id="shop" data-group="Getting started" data-nav="Your first retail sale" data-keys="walkthrough quickstart shop cashier opening balance tutorial">
+      <h1>Run your first retail sale</h1>
+      <p>Use a test business for this exercise. You’ll receive 11 bags, sell one for 24.50, and check that 10 remain. You don’t need to activate HR, CRM or Invoices.</p>
+      <h2>Set up the counter</h2>
+      <ol>
+        <li>As owner, open <strong>Settings → Modules</strong>. Choose <strong>Retail shop</strong>, review the changes and apply them. Select <strong>Continue to setup</strong>.</li>
+        <li>Check the currency and time zone. Add a location called Front shop and a product called Coffee bag with a unique SKU and a selling price of 24.50. Use a zero tax rate for this example.</li>
+        <li>Link a register to Front shop. Check that the cashier can sell there. If you use site assignments, check the cashier’s register access and the stock keeper’s location access separately.</li>
+        <li>In <strong>Inventory → Products &amp; stock</strong>, receive 11 bags at Front shop. Check the movement and on-hand quantity. Creating a product alone does not receive stock.</li>
+      </ol>
+      <figure><a href="../design/desk/business-setup.png"><img loading="lazy" width="1360" height="900" src="../design/desk/business-setup.png" alt="Business setup tracks configuration. Stock must still be received separately."></a><figcaption>Business setup tracks configuration. Stock must still be received separately.</figcaption></figure>
+      <h2>Sell one bag</h2>
+      <ol>
+        <li>Open <strong>POS → Registers</strong>, choose that register and start a shift with 100.00 in cash.</li>
+        <li>Scan or select one Coffee bag. Check the price, quantity and total. Split the payment into 10.00 cash and 14.50 card. Confirm once.</li>
+        <li>Find the receipt in <strong>Sales &amp; receipts</strong>. Verify the two payments and check Front shop’s stock. It should now be 10, with one sale movement.</li>
+      </ol>
+      <h2>Close and reconcile</h2>
+      <p>Count the drawer before checking the report. With no other activity and no change given, the drawer should contain <strong>110.00</strong>, not 124.50. Close the shift and compare the cash, card and stock records.</p>
+      <p>If the sale is missing or stock stayed at 11, <a href="#till">check the register and catalog</a> before retrying. To practice a reversal, use a new test shift and follow <a href="#refunds">Refunds and counts</a>.</p>
+    </article>
+
+    <article id="desk" data-group="Getting started" data-nav="Navigate Desk" data-keys="dashboard workspace navigation shortcuts search quick create my work notifications reminders">
+      <h1>Find your work in Desk</h1>
+      <p>Check the active organization first. Switching businesses changes the records, permissions and workspaces available to you.</p>
+      <h2>Open a workspace</h2>
+      <p>Select a workspace in the main rail, then a page in its sidebar. <strong>Desk → Dashboard</strong> shows allowed metrics, work and alerts. Pick a metric and compare 7, 30 or 90 days. The dashboard export can include authorized metrics under <strong>Show all</strong>.</p>
+      <p>On the Inventory, POS, Sales, Purchasing, HR and Finance overviews, choose <strong>Customize</strong>. Move or hide sections, set the trend period and choose <strong>Save layout</strong>. To undo, choose <strong>Restore defaults → Save layout</strong>. Layouts follow your membership, not everyone in the business.</p>
+      <figure><a href="../design/desk/workspace-editor.png"><img loading="lazy" width="1360" height="960" src="../design/desk/workspace-editor.png" alt="Change the order of overview sections without changing anyone’s permissions."></a><figcaption>Change the order of overview sections without changing anyone’s permissions.</figcaption></figure>
+      <h2>Find or create a record</h2>
+      <p>Press <strong>⌘K</strong> on Mac or <strong>Ctrl+K</strong> elsewhere. Type at least two characters, use the arrows and press Enter. Check the result group: a page opens a workspace, a record opens its details, and a file may download.</p>
+      <p>Choose <strong>+ New</strong> to create an available customer, product, invoice draft, expense or task. Mobile uses the plus button. Choose <strong>View</strong> to check the saved record or <strong>Done</strong> to return. If a form has changed in another tab, reload and review before saving.</p>
+      <h2>Track handovers</h2>
+      <p><strong>My Work</strong> gathers work for you. Open an item for the actual action. <strong>Workflow map → My access</strong> shows which steps you can perform. Previewing another role does not give you that role.</p>
+      <figure><a href="../design/desk/my-work-owner.png"><img loading="lazy" width="1360" height="1000" src="../design/desk/my-work-owner.png" alt="My Work links to the source records that need attention."></a><figcaption>My Work links to the source records that need attention.</figcaption></figure>
+      <h2>Manage notifications</h2>
+      <p>Open the bell or <strong>Notifications</strong>. Snooze a reminder until tomorrow or for seven days to revisit it. Snoozing does not change the source deadline. Use <strong>Settings → Notification settings</strong> for delivery preferences. Check the current business when investigating a missing reminder.</p>
+    </article>
+
+    <article id="modules" data-group="Getting started" data-nav="Choose modules" data-keys="features install presets onboarding switches enable disable">
+      <h1>Choose modules for a business</h1>
+      <p>Use <strong>Settings → Modules</strong> to decide what this organization runs. Use <strong>Settings → Features</strong> to decide how those modules behave. Both require organization update access.</p>
+      <h2>Choose a starting point</h2>
+      <table>
+        <tr><th>Preset key</th><th>Starting selection</th></tr>
+        <tr><th><code>inventory</code></th><td>Products, locations and movements without a till</td></tr>
+        <tr><th><code>pos</code></th><td>Point of sale without stock tracking</td></tr>
+        <tr><th><code>shop</code></th><td>Inventory and Point of sale</td></tr>
+        <tr><th><code>services</code></th><td>CRM, Bookings, Invoices and Tasks</td></tr>
+        <tr><th><code>distribution</code></th><td>CRM, Inventory, Orders, Purchasing, Bills to pay, Invoices and Tasks</td></tr>
+        <tr><th><code>full</code></th><td>All available business modules</td></tr>
+      </table>
+      <ol>
+        <li>Choose a preset or individual modules. Select <strong>Review changes</strong>. Check what will disappear as well as what will be added.</li>
+        <li>Resolve blockers in the original workspaces. Close affected shifts, complete or cancel outstanding retail requests and check required POS clock-in before removing HR. Refresh if another administrator changed the selection.</li>
+        <li>Choose <strong>Apply changes</strong>. Check the navigation as a normal user. The host’s <a href="#configuration">deployment selection</a> limits what a business can enable.</li>
+      </ol>
+      <figure><a href="../design/desk/modules-review.png"><img loading="lazy" width="1360" height="930" src="../design/desk/modules-review.png" alt="Review the business selection before applying the change."></a><figcaption>Review the business selection before applying the change.</figcaption></figure>
+      <aside><strong>Switching off is not deletion.</strong> Pages can return “not found” and menu entries disappear. Data stays in the business. Re-enable the module to use it again.</aside>
+      <h2>Finish setup</h2>
+      <p>Owners can select <strong>Continue to setup</strong> or open <strong>Settings → Business setup</strong>. Check defaults and follow the steps shown for the enabled modules. For a shop, follow <a href="#shop">Your first retail sale</a>. For other modules, open each linked setup page and review its settings.</p>
+      <p><strong>Do later</strong> skips a step without completing it. <strong>Finish later</strong> lets you return to unfinished steps. Saved reviews belong to the organization; unsaved input is not stored.</p>
+      <h2>Decide operating policies</h2>
+      <p>Review approvals, purchasing quotes and tolerances, bill matching, production costing, job billing and automations before entering live records. A module switch is not a role grant. Test the resulting workflow with the people who actually perform each step.</p>
+    </article>
+
+    <article id="roles" data-group="Access &amp; approvals" data-nav="People and roles" data-keys="invite users password permissions member organization owner viewer cashier">
+      <h1>Invite people and assign roles</h1>
+      <p>An account signs a person in. An organization membership lets that account work in one business. A staff record is separate: link it to the account for time, leave and manager-based routing.</p>
+      <h2>Invite a teammate</h2>
+      <ol>
+        <li>Open <strong>Settings → Organization</strong> in the intended business. Check the email and choose the narrowest suitable role before sending an invitation.</li>
+        <li>Ask the recipient to accept within 48 hours with the invited address. For a new account use a password of at least 10 characters. If the invitation expires, send a new one.</li>
+        <li>Have the person open the correct organization. Test one expected action and one action that should be unavailable. Configure <a href="#sites">site access</a> separately for retail.</li>
+      </ol>
+      <h2>Choose the right starting role</h2>
+      <table>
+        <tr><th>Role</th><th>Use it for</th></tr>
+        <tr><th>Owner</th><td>Business setup, site assignments and overall responsibility</td></tr>
+        <tr><th>Admin</th><td>Broad day-to-day administration, not owner-only controls</td></tr>
+        <tr><th>Member</th><td>Operational work, not read-only access</td></tr>
+        <tr><th>Manager, Cashier, Accountant, Warehouse, Viewer</th><td>Editable job roles. Inspect their actual permissions before use.</td></tr>
+      </table>
+      <p>A default Member can sell on a shift, move stock, prepare invoices, work on orders, request purchases, receive deliveries and submit their own expenses. This does not include managing payroll, paying supplier bills, issuing refunds or correcting counts by default.</p>
+      <h2>Maintain permissions</h2>
+      <p>In <strong>Settings → Roles</strong>, inspect the actions for every resource. Create a custom role for a recurring job rather than giving everyone Admin. You cannot grant permissions you do not hold. Check who shares a role before editing it.</p>
+      <p>For a transfer or departure, review open shifts, assigned reviews, employee links and active site grants. Reassign responsibilities and update or remove the membership. Changing a job title alone does not revoke access.</p>
+    </article>
+
+    <article id="sites" data-group="Access &amp; approvals" data-nav="Retail site access" data-keys="branch register location grant cashier supervisor operator inventory controller revoke">
+      <h1>Limit retail work by site</h1>
+      <p>Owners use <strong>Settings → Site access</strong> to separate the people who request, review and complete retail actions. This is different from editing a job role. For instance, the default Cashier account role is not the Cashier site preset below.</p>
+      <h2>Define the boundary</h2>
+      <ol>
+        <li>Create a branch and map its registers and stock locations. A branch assignment follows changes to that mapping. For a fixed boundary, select individual sites.</li>
+        <li>Select a member. Choose and customize a preset. Preview the assignments, then save. Check the resulting access at an allowed site and a different site.</li>
+      </ol>
+      <figure><a href="../design/desk/site-access.png"><img loading="lazy" width="1350" height="1250" src="../design/desk/site-access.png" alt="Compare the member, assigned sites and permitted actions before saving."></a><figcaption>Compare the member, assigned sites and permitted actions before saving.</figcaption></figure>
+      <aside><strong>Replacement, not addition.</strong> Saved assignments replace the member’s account-level retail and approval administration rights. Empty assignments deny scoped work. Only <strong>Restore account roles</strong> returns to ordinary rights. Unrelated modules are not restricted by this setting.</aside>
+      <h2>Separate duties</h2>
+      <table>
+        <tr><th>Site preset</th><th>Typical rights at the assigned site</th></tr>
+        <tr><th>Cashier</th><td>Read, sell, request and complete approved refunds</td></tr>
+        <tr><th>Shift supervisor</th><td>Read and review refunds</td></tr>
+        <tr><th>Refund operator</th><td>Read and complete approved refunds</td></tr>
+        <tr><th>Stock clerk</th><td>Read, move stock and request a count adjustment</td></tr>
+        <tr><th>Inventory controller</th><td>Read and review count variances</td></tr>
+        <tr><th>Count operator</th><td>Read and complete approved adjustments</td></tr>
+      </table>
+      <p>For a three-person refund, remove completion from the cashier, give review to the supervisor and completion to the operator at the same register. Configure <strong>Assigned site reviewer</strong> in <a href="#approvals">Approval rules</a>. An owner without the assignment cannot act as a fallback for this step.</p>
+    </article>
+
+    <article id="approvals" data-group="Access &amp; approvals" data-nav="Approval rules and Inbox" data-keys="approve reject withdraw review request manager department threshold sign off policy">
+      <h1>Review and route approvals</h1>
+      <p>A confirmation dialog checks your intent. An approval is a saved request for a decision. Some approved requests still need someone to complete the transaction.</p>
+      <h2>Configure a rule</h2>
+      <ol>
+        <li>In <strong>Settings → Features</strong>, check whether approvals and self-approval are enabled. In <strong>Settings → Approval rules</strong>, select the document type. For example, route equipment expenses from 5,000 to an owner.</li>
+        <li>Set an amount, department or category where applicable. Blank conditions apply broadly. More specific department and category matches take priority, then the highest matching amount threshold.</li>
+        <li>Add one to five steps in order. Choose a role (owner only or admin/owner), a named member, the requester’s manager or the department head. For retail, use an assigned site reviewer when needed.</li>
+        <li>Test a request below, at and above the threshold. Check the reviewer and final result. Existing requests retain their submitted steps when you edit the rule.</li>
+      </ol>
+      <h2>Make a decision</h2>
+      <p>Open <strong>Approvals</strong> in the Inbox. Check the business, requester, amount, supporting evidence and earlier decisions. Approve only the current step or reject and explain the issue. You may be assigned a review without access to the entire source workspace.</p>
+      <figure><a href="../design/desk/workflow-refund.png"><img loading="lazy" width="1360" height="980" src="../design/desk/workflow-refund.png" alt="A refund can pass from a requester to a reviewer and then to an operator."></a><figcaption>A refund can pass from a requester to a reviewer and then to an operator.</figcaption></figure>
+      <h2>Check what happens next</h2>
+      <table>
+        <tr><th>Request</th><th>After the final review</th></tr>
+        <tr><th><a href="#expenses">Expense</a></th><td>Check the approved expense and outgoing entry.</td></tr>
+        <tr><th><a href="#purchasing">Purchase request or order</a></th><td>Continue sourcing or sending the order. Approval is not receipt.</td></tr>
+        <tr><th><a href="#bills">Supplier bill</a></th><td>Resolve holds and record payment separately.</td></tr>
+        <tr><th><a href="#refunds">Refund or count variance</a></th><td>An authorized person must complete it. Approval alone changes neither cash nor stock.</td></tr>
+        <tr><th><a href="#leave">Leave</a> or <a href="#payroll">payroll</a></th><td>Use HR’s own review screens and separation rules.</td></tr>
+      </table>
+      <h2>If nobody can approve</h2>
+      <p>Check the current step, manager link, department head, active membership and site. Ordinary unfilled steps may fall back to eligible owners. With self-approval off, even a sole owner cannot decide their own request. Leave and payroll have separate no-self-approval rules.</p>
+      <p>Without a matching rule or with approvals off, ordinary submissions such as expenses may post immediately. A request-only retail worker cannot bypass review this way. Check the rule and direct rights. For a till discount, check the cashier’s discount limit rather than expecting an Inbox request.</p>
+    </article>
+
+    <article id="inventory" data-group="Inventory &amp; point of sale" data-nav="Products and stock" data-keys="sku barcode warehouse transfer receive issue count low reorder movements locations">
+      <h1>Manage products and stock</h1>
+      <p>Use Inventory when you need quantities by location. For a service or an item sold without quantities, use the <a href="#catalog">POS catalog</a> instead.</p>
+      <h2>Set up a product</h2>
+      <ol>
+        <li>Open <strong>Inventory → Locations</strong> and create a store, shelf, warehouse or van. Give it a name staff will recognize.</li>
+        <li>In <strong>Products &amp; stock</strong>, create a product. Enter a unique SKU, name, unit, cost and selling price. Add a barcode, category, reorder point and reorder quantity where needed. SKU matching ignores case.</li>
+        <li>Save. Receive the opening quantity at the correct location. For a purchase order, <a href="#purchasing">receive through the order</a> instead. Do not receive the same delivery twice.</li>
+      </ol>
+      <figure><a href="../design/desk/retail-stock.png"><img loading="lazy" width="1360" height="860" src="../design/desk/retail-stock.png" alt="Review the selected location and stock before posting a movement."></a><figcaption>Review the selected location and stock before posting a movement.</figcaption></figure>
+      <h2>Choose the correct stock action</h2>
+      <table>
+        <tr><th>Action</th><th>What to enter</th></tr>
+        <tr><th>Receive</th><td>Quantity coming in, unit cost and reference</td></tr>
+        <tr><th>Issue</th><td>Quantity going out and reason, such as damage or use</td></tr>
+        <tr><th>Transfer</th><td>Source, destination and quantity. Both locations change together.</td></tr>
+        <tr><th>Count</th><td>The quantity physically present, not the difference. See <a href="#refunds">count review</a>.</td></tr>
+      </table>
+      <p>Quantities support thousandths. To move 2.5 kg from a 10 kg balance, transfer 2.5; the source should read 7.5. A transfer does not change the overall quantity. If stock is insufficient, verify the location, unit and recent movements.</p>
+      <h2>Investigate and reorder</h2>
+      <p>Open <strong>Stock movements</strong>. Filter by location, date and movement type. Match the running balance to the original receipt, order or count. Correct mistakes with a new documented movement, never by erasing history.</p>
+      <p>Review the reorder list when stock reaches its threshold. Check open purchases and automatic requests before ordering more. Empty a location before archiving it.</p>
+    </article>
+
+    <article id="catalog" data-group="Inventory &amp; point of sale" data-nav="POS item catalog" data-keys="untracked goods services convert start stock tracking shelf price barcode">
+      <h1>Choose what the till sells</h1>
+      <p>Choose whether each sale should change stock. A tracked product, a non-stock item and a one-off line do not have the same return behavior.</p>
+      <h2>Choose the item type</h2>
+      <ul>
+        <li><strong>Tracked product:</strong> create it in Inventory and link the register to its stock location. Sales issue stock there.</li>
+        <li><strong>Untracked good or service:</strong> use <strong>POS → Item catalog</strong> or the items without stock tracking in register setup. Check the till currency, selling price and identifier. A sale records money without issuing stock.</li>
+        <li><strong>Custom line:</strong> use for an authorized one-off sale. It does not create an inventory product.</li>
+      </ul>
+      <figure><a href="../design/desk/retail-catalog.png"><img loading="lazy" width="1280" height="830" src="../design/desk/retail-catalog.png" alt="Identify the item and tracking type before changing the catalog."></a><figcaption>Identify the item and tracking type before changing the catalog.</figcaption></figure>
+      <h2>Start tracking an existing good</h2>
+      <ol>
+        <li>Enable Inventory and POS, create a location and close open shifts. The operator needs POS management plus inventory management and adjustment access.</li>
+        <li>Open <strong>POS → Register setup → Start stock tracking</strong>. Select an untracked good and the location. Enter a verified opening count, even if zero, and cost per unit. Complete product-specific fields.</li>
+        <li>Confirm and verify the product, opening movement and retired non-stock listing. Link the register to the intended location before selling tracked goods.</li>
+      </ol>
+      <aside><strong>One way only.</strong> Services cannot be converted. Historical sales are not reissued from stock, and refunds of those older lines do not put quantities back. Resolve conflicting SKUs before retrying.</aside>
+    </article>
+
+    <article id="till" data-group="Inventory &amp; point of sale" data-nav="Sales and shifts" data-keys="point of sale pos till checkout cash change drawer card split discount receipt close">
+      <h1>Run the till and close a shift</h1>
+      <p>A manager configures the register. A cashier opens a shift, takes payment and counts the drawer. Start with <a href="#shop">Your first retail sale</a> for a worked example.</p>
+      <h2>Prepare the register</h2>
+      <p>In <strong>POS → Register setup</strong>, check currency, tax treatment, discount limit and receipt details. Choose a stock location or <strong>No stock tracking</strong>. If clock-in is required, link the staff account and <a href="#time">clock in</a> first.</p>
+      <p>Open <strong>Registers</strong>, select the till and enter the actual opening float. Check for a previous open shift if the register is unavailable.</p>
+      <h2>Take payment</h2>
+      <ol>
+        <li>Scan a barcode or SKU and press Enter, or search the catalog. If a scan matches multiple entries, choose the right SKU and stock type. Verify quantity, tax and discounts. Use a walk-in sale or select an available customer.</li>
+        <li>If a price changed, choose <strong>Refresh till</strong>. Check each changed price with the customer and select <strong>Use</strong> beside the item. Remove unavailable lines. Review the new total.</li>
+        <li>Enter cash, card, other tender or a split. Check change and confirm once. Verify the receipt and any tracked stock movements. If the connection drops, check <strong>Sales &amp; receipts</strong> before taking money again.</li>
+      </ol>
+      <figure class="phone"><a href="../design/desk/detail-salemobile.png"><img loading="lazy" width="390" height="844" src="../design/desk/detail-salemobile.png" alt="Use the saved sale to check payments and find available follow-up actions."></a><figcaption>Use the saved sale to check payments and find available follow-up actions.</figcaption></figure>
+      <h2>Reconcile the shift</h2>
+      <p>Record cash movements with a reason. Count the actual drawer before closing. Compare the shift report with opening cash plus net cash sales and cash in, less cash refunds and cash out. Exclude card tender. Investigate differences rather than changing the count to match.</p>
+      <p>Closed shifts are historical records. Review them in <strong>Shifts</strong>. Reprint a <a href="#print">receipt</a> from the sale, or start a <a href="#refunds">refund</a> rather than deleting a sale.</p>
+    </article>
+
+    <article id="refunds" data-group="Inventory &amp; point of sale" data-nav="Refunds and stock counts" data-keys="return variance restock stale count adjustment execute approval">
+      <h1>Complete refunds and stock counts</h1>
+      <p>Before confirming, check the original record and site. A direct action can post immediately. A reviewed action stops at a request until an authorized operator completes it.</p>
+      <h2>Refund all or part of a sale</h2>
+      <ol>
+        <li>Use an authorized register with an open shift. Find the original receipt in <strong>POS → Sales &amp; receipts</strong>. Check earlier refunds, eligible quantities, amount and where the return belongs.</li>
+        <li>Check the cash or card refund method. Choose the lines to refund and enter the reason. Restock only eligible tracked goods actually returned to usable stock. Check how the funds will be returned.</li>
+        <li>Review the confirmation. If a request was created, wait for the assigned reviewer. After approval, a person with completion rights opens the approved item in Inbox and completes the refund.</li>
+        <li>Check the receipt’s remaining refundable amount, refund entry and any stock return. Reconcile the actual tender with the customer. A refund record alone is not evidence of an external card reversal.</li>
+      </ol>
+      <figure><a href="../design/desk/confirm-refund.png"><img loading="lazy" width="1280" height="900" src="../design/desk/confirm-refund.png" alt="Read the refund confirmation before committing the action."></a><figcaption>Read the refund confirmation before committing the action.</figcaption></figure>
+      <h2>Count a location</h2>
+      <p>Open the product and choose <strong>Count</strong>. Select the location. If the system says 12 and the shelf holds 10, enter <strong>10</strong>, not −2. Check the variance and submit. A matching count can be recorded without changing stock.</p>
+      <p>If routed for review, complete the approved variance from Inbox. Confirm a single adjustment and the new balance in Stock movements.</p>
+      <h2>Recover from a stale count</h2>
+      <p>A sale or transfer between counting and completion can make an approved difference wrong. Don’t reuse the old number. Check recent movements, recount the shelf and submit the fresh result under the applicable rule.</p>
+      <figure><a href="../design/desk/retail-stale-count.png"><img loading="lazy" width="1280" height="830" src="../design/desk/retail-stale-count.png" alt="A changed stock balance requires a fresh check, not a repeated confirmation."></a><figcaption>A changed stock balance requires a fresh check, not a repeated confirmation.</figcaption></figure>
+    </article>
+
+    <article id="crm" data-group="Sales &amp; purchasing" data-nav="Customers and deals" data-keys="crm sales pipeline new qualified won lost contact lead">
+      <h1>Manage customers and deals</h1>
+      <p>Use Customers for the person or company you work with. Use Deals for the individual opportunities you want to win. One customer can have several deals.</p>
+      <h2>Add a customer</h2>
+      <ol>
+        <li>In <strong>Sales → Customers</strong>, search by name or email first. Check similar names before creating a duplicate.</li>
+        <li>Create the customer, enter contact details and assign an owner where appropriate. Complete any <a href="#fields">required fields</a>. For many records, use <a href="#sheets">spreadsheet import</a>.</li>
+        <li>Open the saved customer. Check contact details and use the activity history for follow-up. Avoid storing confidential notes in shared fields.</li>
+      </ol>
+      <h2>Move a deal through the pipeline</h2>
+      <p>In <strong>Deals</strong>, select the customer, enter the opportunity and expected value and assign responsibility. Move from New to Qualified and Proposal as work progresses. Mark Won or Lost when the outcome is known.</p>
+      <p>When won-deal automation is enabled, look for a draft order before making another one. If it is missing, ask an administrator to check the module selection and <a href="#support">Event log</a>. Winning a deal is not a payment or a stock movement.</p>
+    </article>
+
+    <article id="orders" data-group="Sales &amp; purchasing" data-nav="Sales orders" data-keys="confirm ship fulfillment fulfil order sales delivery cancel backorder">
+      <h1>Confirm, fulfill and invoice an order</h1>
+      <p>Use a sales order when goods will be supplied to a customer. A confirmed order records the commitment; fulfillment removes the goods from stock.</p>
+      <h2>Prepare and confirm</h2>
+      <ol>
+        <li>In <strong>Sales → Orders</strong>, create a draft. Choose the customer, product quantities, prices and applicable taxes. Add fees or services as free-text lines, not stock products.</li>
+        <li>Check the promised date and total. Confirm the order. If it won’t proceed, cancel before fulfillment and give a reason.</li>
+      </ol>
+      <h2>Fulfill from one location</h2>
+      <p>Choose a location that can supply every product line. Check quantities and confirm fulfillment. A shortage blocks the whole issue. Transfer or receive the missing units, then recheck before retrying. Do not manually issue the same goods as well.</p>
+      <figure><a href="../design/desk/sales-shipping.png"><img loading="lazy" width="1280" height="900" src="../design/desk/sales-shipping.png" alt="Review the source location and all product lines before fulfillment."></a><figcaption>Review the source location and all product lines before fulfillment.</figcaption></figure>
+      <h2>Bill the customer</h2>
+      <p>Choose <strong>Create invoice</strong>. Open the linked draft rather than recreating it. Verify totals, finalize and <a href="#invoices">record payment</a> when money arrives. Check the order history for the person, time, notes and linked document.</p>
+      <p><strong>Example:</strong> shipping two units at 20 each from five leaves three. With 10% tax on those units and an untaxed delivery fee of 6, the invoice totals 50. A payment of 15 leaves 35 due.</p>
+    </article>
+
+    <article id="invoices" data-group="Sales &amp; purchasing" data-nav="Quotes and invoices" data-keys="invoicing receivable partial payment overdue send void duplicate reminder">
+      <h1>Send an invoice and collect payment</h1>
+      <p>A quote offers a price. An invoice records what a customer owes. Neither records cash until you enter a payment.</p>
+      <h2>Prepare the document</h2>
+      <p>Before the first issue, open <strong>Invoice settings</strong> from Invoices. Check invoice and quote prefixes, next numbers, default due days, currency, taxes, business details, payment instructions and footer. Coordinate numbering with the finance owner before changing an existing series.</p>
+      <ol>
+        <li>In <strong>Finance → Invoices</strong>, create a quote or invoice for the customer. Check currency, dates, descriptions, quantities, tax per line, discounts and notes.</li>
+        <li>Review the draft and payment instructions. Finalize to share the link yourself or send by email. Numbering occurs on sending or finalizing, not drafting.</li>
+        <li>Track the quote’s status. Use its conversion action once to create a linked invoice. Check for an existing draft before starting over.</li>
+      </ol>
+      <h2>Share and collect</h2>
+      <p>The customer link at <code>/i/&lt;token&gt;</code> can open without an account. Send it only to the intended recipient. The recipient can <a href="#print">print or download a PDF</a>. For overdue invoices, check reminder settings and any recent payments before following up.</p>
+      <p>Open the invoice and record the actual amount and method: cash, transfer, card or check. Review the new balance. Partial payments leave a balance; payments above the outstanding amount are refused.</p>
+      <figure><a href="../design/desk/sales-partial.png"><img loading="lazy" width="1280" height="900" src="../design/desk/sales-partial.png" alt="Check the amount received and the remaining balance on the invoice."></a><figcaption>Check the amount received and the remaining balance on the invoice.</figcaption></figure>
+      <h2>Correct a mistake</h2>
+      <p>If the document is still a draft, edit it. For a locked document, review existing payments and use the permitted void and copy actions instead of overwriting history. For an incorrectly recorded payment, verify the bank or till first, then use the payment correction action and check the new balance and cash entry.</p>
+    </article>
+
+    <article id="purchasing" data-group="Sales &amp; purchasing" data-nav="Requests and purchase orders" data-keys="buying supplier quotation procurement PO receive quality returns rejected">
+      <h1>Buy and receive goods</h1>
+      <p>Use Purchasing to agree on quantities and cost with a supplier. Record physical delivery here, then use <a href="#bills">Bills to pay</a> to handle the supplier’s invoice.</p>
+      <h2>Request and source</h2>
+      <ol>
+        <li>In the <strong>Buying</strong> workspace, open <strong>Suppliers</strong> and create or check the supplier and price list. Review request, quotation, partial delivery and quality policies in <strong>Settings → Features</strong>.</li>
+        <li>In <strong>Requests</strong>, list stocked products or one-off items and estimated quantities. Check for existing low-stock requests first. Submit and follow the <a href="#approvals">approval trail</a>.</li>
+        <li>If quotes are required, record competing prices on the approved request and choose a supplier. Create the draft purchase order or orders. Check the supplier, cost, quantity and delivery details on each.</li>
+      </ol>
+      <h2>Send and receive</h2>
+      <p>Submit the purchase order for its own approval. Send the approved order. For each delivery, record the destination and what actually passed inspection. Enter rejected units separately when quality checks are enabled. Check the remaining quantity and the matching stock movement.</p>
+      <figure><a href="../design/desk/buying-order.png"><img loading="lazy" width="1280" height="860" src="../design/desk/buying-order.png" alt="Use the purchase order to track deliveries and the quantity still due."></a><figcaption>Use the purchase order to track deliveries and the quantity still due.</figcaption></figure>
+      <p><strong>Example:</strong> order ten at 5. Accept six and reject one. Six enter stock, four are still due and the accepted goods are worth 30. Under three-way matching, bill those six first. A payment of 10 leaves 20 due on that bill.</p>
+      <h2>Return goods</h2>
+      <p>Record the return against the original delivery. Returning previously accepted stock removes it from inventory. Do not issue the same goods manually. If using Payables, check the linked credit and review affected bills.</p>
+    </article>
+
+    <article id="bills" data-group="Finance" data-nav="Bills to pay" data-keys="ap supplier invoice payable two way three way matching hold mismatch credit aging">
+      <h1>Match and pay supplier bills</h1>
+      <p>In <strong>Finance → Bills to pay</strong>, use Bills to see obligations, Payments to verify money sent and Credits to check amounts available to apply.</p>
+      <h2>Enter and match a bill</h2>
+      <p>Create the bill from the purchase order for delivered, unbilled items, or enter a standalone obligation such as rent. Check supplier, invoice reference, currency, terms, quantities and prices. Avoid entering the same cost in Expenses.</p>
+      <table>
+        <tr><th>Match policy</th><th>What is compared</th></tr>
+        <tr><th>None</th><td>No order matching</td></tr>
+        <tr><th>Two-way</th><td>Order quantities and prices against the bill</td></tr>
+        <tr><th>Three-way</th><td>Also limits quantities to accepted deliveries less returns</td></tr>
+      </table>
+      <p>Existing live bills count against the remaining quantity. The business can allow percentage tolerances and choose to hold or refuse mismatches.</p>
+      <h2>Resolve a hold</h2>
+      <p>If a supplier billed three and you accepted two, check whether there is a missing delivery or an incorrect invoice. Only record the third receipt if it arrived. Correct the source and recheck. A manager can release a permitted exception with a recorded reason.</p>
+      <figure><a href="../design/desk/buying-hold.png"><img loading="lazy" width="1280" height="860" src="../design/desk/buying-hold.png" alt="Read the listed differences before rechecking a held supplier bill."></a><figcaption>Read the listed differences before rechecking a held supplier bill.</figcaption></figure>
+      <h2>Settle the balance</h2>
+      <ol>
+        <li>Follow the approval trail. Check unused supplier credits and apply the agreed amount to an open bill for that supplier. A return can generate credit only once, up to its value.</li>
+        <li>When payment is made, record the actual full or partial amount. Check the payment history, balance and outgoing entry. Use the aging view to plan follow-up.</li>
+        <li>For a mistaken payment record, verify what actually happened and use the correction action. Confirm the balancing entry. Removing a record does not reverse a bank transfer.</li>
+      </ol>
+    </article>
+
+    <article id="expenses" data-group="Finance" data-nav="Expenses" data-keys="spending expense claim reimburse approval cancel category">
+      <h1>Submit an expense</h1>
+      <p>Use Expenses for spending outside a purchase or supplier bill, such as a taxi fare. An approved expense is recorded as money out. Do not duplicate supplier payments or payroll here.</p>
+      <h2>Record the cost</h2>
+      <ol>
+        <li>Open <strong>Finance → Expenses</strong> or choose an expense from <strong>+ New</strong>. Enter the amount, currency, category and details. Check the department when routing depends on it.</li>
+        <li>Review the confirmation. With no matching rule or with approvals off, submission can approve and post immediately.</li>
+        <li>Open the expense and inspect its status and approval progress. Members normally see their own expenses. A reviewer uses <a href="#approvals">Approvals</a> for assigned decisions.</li>
+      </ol>
+      <figure><a href="../design/desk/progress-expense.png"><img loading="lazy" width="1400" height="930" src="../design/desk/progress-expense.png" alt="Check the current step on a submitted expense."></a><figcaption>Check the current step on a submitted expense.</figcaption></figure>
+      <h2>Withdraw or follow up</h2>
+      <p>The submitter or an expense manager can cancel a waiting expense. If rejected, read the decision and correct the underlying issue. If approved but missing from Finance, check the currency, posting date, permissions and <a href="#support">event processing</a> before submitting anything again.</p>
+    </article>
+
+    <article id="finance" data-group="Finance" data-nav="Balances and cash flow" data-keys="ledger reporting payments money in out net outstanding overdue amounts currency dashboard">
+      <h1>Read balances and cash flow</h1>
+      <p>Open <strong>Finance → Overview</strong>. Balances answer “What is still owed?” Cash flow answers “What money was recorded during this period?” The numbers will often differ.</p>
+      <h2>Read outstanding balances</h2>
+      <p>An unpaid invoice contributes its remaining balance, not its original total. Overdue amounts are part of the unpaid amount, not extra. Supplier balances reflect payments and applied credits. Pending reviews are not equivalent to settled payments.</p>
+      <figure><a href="../design/desk/finance-balances.png"><img loading="lazy" width="1366" height="950" src="../design/desk/finance-balances.png" alt="Use the linked records to check the balances for a single currency."></a><figcaption>Use the linked records to check the balances for a single currency.</figcaption></figure>
+      <h2>Reconcile cash flow</h2>
+      <ol>
+        <li>Select a period and currency. Work by posting date in the business time zone. Compare with receipts, payment records and the drawer or bank for that period.</li>
+        <li>Trace inflows to POS sales, invoice payments, paid visits and membership payments. Check refunds, supplier payments, approved expenses and recorded payroll payments on the outgoing side. Include signed corrections instead of adding absolute values.</li>
+        <li>Export the allowed rows or totals and compare like for like. A payment made today against last month’s invoice affects today’s cash even if the invoice is older.</li>
+      </ol>
+      <figure><a href="../design/desk/finance-cash-flow.png"><img loading="lazy" width="1366" height="950" src="../design/desk/finance-cash-flow.png" alt="Review inflows and outflows without combining different currencies."></a><figcaption>Review inflows and outflows without combining different currencies.</figcaption></figure>
+      <h2>Explain a difference</h2>
+      <p>Organization-wide reporting requires both invoice and POS read access. Only enabled sources you may read are included; payroll requires HR management rights. A POS manager without invoice access can see a POS-only report. A site-restricted worker should not expect an organization-wide cash report. Dashboard record counts can use UTC boundaries rather than local posting days. Verify business, period, currency and access before investigating a missing posting.</p>
+      <aside><strong>Net cash is not profit.</strong> There is no currency conversion implied by these totals. This report is not a general ledger, a bank statement or a tax calculation.</aside>
+    </article>
+
+    <article id="close" data-group="Finance" data-nav="End-of-day review" data-keys="reconciliation reconcile cash drawer reports close of business audit discrepancies">
+      <h1>Reconcile a day of trading</h1>
+      <p>This is a review procedure, not a system-wide day lock. Closing a register shift and reviewing Finance are separate actions. Reconcile each currency independently.</p>
+      <h2>Collect the evidence</h2>
+      <ol>
+        <li>Have each cashier <a href="#till">count and close</a> their own shift. Compare each drawer count with opening float, net cash tender, cash movements and refunds. Compare card and other tenders with their own external records.</li>
+        <li>Check <a href="#orders">orders</a> fulfilled and <a href="#purchasing">deliveries</a> accepted against Stock movements. A confirmed order without fulfillment should not reduce stock. Compare adjustments with completed reviews, not just approvals.</li>
+        <li>Check recorded customer payments, paid bookings and plan payments against evidence of receipt. Compare supplier payments, expenses and payroll postings with their supporting records. Separate outstanding invoices from cash received.</li>
+      </ol>
+      <h2>Read the dashboard</h2>
+      <p>Pick the period and metric in <strong>Desk → Dashboard</strong>. Compare with the preceding period of equal length. Use the table view where available for exact values. Export the filtered data and keep it with the review. Check the business time zone for cash dates before comparing a near-midnight transaction with a UTC activity count.</p>
+      <h2>Investigate a mismatch</h2>
+      <p>Open the original record and <a href="#support">audit log</a>. Record the site, time, currency and difference, and assign an owner. Do not make a balancing sale, issue stock twice or repeat a payment to make a total match. Document any authorized correction and compare the revised balance with the external evidence.</p>
+    </article>
+
+    <article id="time" data-group="Staff &amp; HR" data-nav="Staff and attendance" data-keys="timesheets employee clock in out attendance rates overtime private staff hr setup">
+      <h1>Set up staff and track time</h1>
+      <p>Staff profiles describe employment. Organization roles grant app access. Link the two records so staff can use <strong>My time &amp; leave</strong> and managers can review their team.</p>
+      <h2>Prepare HR</h2>
+      <ol>
+        <li>In <strong>HR → HR setup</strong>, confirm the time zone, workdays, weekly hours, holidays and leave types. Set up departments and their heads.</li>
+        <li>In <strong>Staff</strong>, create the employee with employment dates, type, department and manager. Link the correct account. Check the employee is active.</li>
+        <li>HR managers enter pay type, rate and currency privately. Check what an ordinary teammate sees in the directory. Do not put pay or emergency contacts in shared fields.</li>
+      </ol>
+      <h2>Clock in and out</h2>
+      <p>Open <strong>My time &amp; leave</strong>. Clock in when work starts. Return to the same page to clock out, adding a note if needed. Ask HR to correct a missed entry rather than creating an overlapping shift. The attendance clock is distinct from opening and closing the cash drawer.</p>
+      <h2>Review the week</h2>
+      <p>In <strong>Attendance</strong>, select the week and employee. Check daily totals, unresolved entries and overtime. An overnight shift belongs to its local start day. HR can correct entries; the audit trail retains the earlier times.</p>
+      <figure><a href="../design/desk/hr-timesheets.png"><img loading="lazy" width="1366" height="950" src="../design/desk/hr-timesheets.png" alt="Review the weekly timesheet before using it for payroll."></a><figcaption>Review the weekly timesheet before using it for payroll.</figcaption></figure>
+      <p>Use CSV or Excel for a restricted review copy. Follow <a href="#leave">Leave requests</a> before <a href="#payroll">preparing payroll</a> if a shift conflicts with leave.</p>
+    </article>
+
+    <article id="leave" data-group="Staff &amp; HR" data-nav="Leave requests" data-keys="pto vacation holiday time off balance manager half day absence">
+      <h1>Request and review leave</h1>
+      <p>Employees submit requests in <strong>My time &amp; leave</strong>. Managers and authorized HR reviewers decide them in <strong>Leave requests</strong>, not the general approval queue.</p>
+      <h2>Request time off</h2>
+      <p>Choose the leave type, dates and any applicable half day. Check remaining days, overlapping shifts and other requests before submitting. Pending requests can affect availability. Holidays and non-working days do not use leave.</p>
+      <p><strong>Example:</strong> Monday through Friday off on a five-day schedule with one holiday uses four leave days. Check whether the selected type is paid or unpaid.</p>
+      <h2>Review a request</h2>
+      <ol>
+        <li>Check the employee, period, availability, balance and coverage. Resolve work or booking conflicts rather than recording both activities at once.</li>
+        <li>Approve or decline with an explanatory note. A person cannot approve their own leave, including through direct entry. Ask another eligible reviewer.</li>
+        <li>Verify the resulting status and balance. Check <strong>Who’s off</strong> for coverage. It shows names and dates without disclosing reasons.</li>
+      </ol>
+      <figure><a href="../design/desk/hr-leave-review.png"><img loading="lazy" width="1366" height="950" src="../design/desk/hr-leave-review.png" alt="Review the requested days and employee before deciding."></a><figcaption>Review the requested days and employee before deciding.</figcaption></figure>
+      <h2>Correct a balance</h2>
+      <p>HR can record authorized leave and adjust balances for carry-over or corrections. Review the year, leave type and reason. Recheck any payroll draft affected by the change. Approved payroll does not recalculate automatically.</p>
+    </article>
+
+    <article id="payroll" data-group="Staff &amp; HR" data-nav="Weekly payroll" data-keys="salary wages gross overtime payslip pay run hr manage payment">
+      <h1>Review and record weekly payroll</h1>
+      <p>Payroll calculates <strong>gross pay</strong>. It does not transfer money, calculate deductions or process partial payroll payments. Arrange two different authorized HR managers for submission and approval.</p>
+      <h2>Prepare the week</h2>
+      <p>In <strong>HR → Payroll</strong> or <strong>Attendance → Review payroll</strong>, choose any day of the target Monday–Sunday week in the HR time zone. The default is the last completed week. Check the dates carefully: even an older draft uses current rates and setup.</p>
+      <ul>
+        <li><strong>Hourly:</strong> completed shift minutes count toward the weekly threshold. Choose 1×, 1.25×, 1.5× or 2× for overtime. A paid leave day adds weekly hours divided by workdays; leave itself does not create overtime.</li>
+        <li><strong>Salary:</strong> annual salary divided by 52, prorated for scheduled days employed, less unpaid leave. Paid leave is already included.</li>
+      </ul>
+      <p>For a 40-hour, five-day week, 32 worked hours plus one paid day at ₱185 gives ₱7,400. At ₱220, 45 worked hours with a 1.5× multiplier give ₱10,450. Review currencies separately.</p>
+      <h2>Resolve holds and submit</h2>
+      <p>Fix open shifts, missing rates, pending leave, work outside employment or conflicting shifts and leave. Held employees appear in exports with blank gross pay, not zero. Refresh the draft. Only a completed week with positive pay and no unresolved employees can be submitted.</p>
+      <h2>Review independently</h2>
+      <p>The second manager checks the saved figures, employee breakdown and overtime. Return with a reason if wrong or stale. The submitter can withdraw a pending run. Correct the underlying records and submit again. Approval permanently locks the snapshot but posts no money.</p>
+      <figure><a href="../design/desk/payroll-approval.png"><img loading="lazy" width="1366" height="950" src="../design/desk/payroll-approval.png" alt="A second HR manager checks the saved run before approving it."></a><figcaption>A second HR manager checks the saved run before approving it.</figcaption></figure>
+      <h2>Record payment once</h2>
+      <p>Pay the full approved amounts outside Desk first. Then choose <strong>Record payment</strong>, verify totals and enter the payment reference. Check Paid status, the audit entry and one Finance outflow per nonzero currency on the posting date. Never enter the same payroll as an expense.</p>
+      <figure><a href="../design/desk/payroll-payment.png"><img loading="lazy" width="1366" height="950" src="../design/desk/payroll-payment.png" alt="Record the external payment reference only after payment is complete."></a><figcaption>Record the external payment reference only after payment is complete.</figcaption></figure>
+      <p>If a locked week is wrong, preserve the run and escalate to the payroll owner for a documented correction. Editing a timesheet will not rewrite an approved week.</p>
+    </article>
+
+    <article id="bookings" data-group="Services &amp; operations" data-nav="Bookings" data-keys="appointments schedule availability gap public calendar service no show">
+      <h1>Schedule appointments</h1>
+      <p>Set the service, who can provide it and when. The booking calendar uses availability, not simply empty space on a calendar.</p>
+      <h2>Set up availability</h2>
+      <ol>
+        <li>Open <strong>Bookings → Setup</strong>. Check the business time zone, service duration, price, cleanup or travel gap and eligible staff or rooms.</li>
+        <li>Set weekly hours and time off. Check minimum notice, advance window, approval policy and cancellation cutoff.</li>
+        <li>Test the public booking page at <code>/book/&lt;slug&gt;</code> in a signed-out browser. Pick a service, person or available provider, date and time. Verify the result in the agenda.</li>
+      </ol>
+      <figure class="phone"><a href="../design/desk/calendar-booking.png"><img loading="lazy" width="360" height="800" src="../design/desk/calendar-booking.png" alt="Select the appointment date and check available times for that service."></a><figcaption>Select the appointment date and check available times for that service.</figcaption></figure>
+      <h2>Run an appointment</h2>
+      <p>Use the agenda for walk-ins and existing customers. Confirm waiting bookings. After the appointment, mark it completed or a no-show. Record a reason for cancellation. When invoicing is available, check the linked invoice before billing again. Completed does not mean paid.</p>
+      <h2>Investigate unavailable times</h2>
+      <p>Check hours, existing bookings including their gaps, time off, notice rules and time zone. A 45-minute appointment with a 15-minute gap needs room for the gap as well. A slot can be taken while the calendar is open. Refresh before retrying.</p>
+      <p>Treat the customer’s <code>/book/manage/&lt;token&gt;</code> link as private. It allows viewing or cancellation until the configured cutoff.</p>
+    </article>
+
+    <article id="memberships" data-group="Services &amp; operations" data-nav="Memberships" data-keys="subscription member card scan visits check in renewal club plan pause">
+      <h1>Enroll and check in members</h1>
+      <p>A club or plan membership is a customer relationship, not a user’s permission to enter Desk.</p>
+      <h2>Create a plan and enroll</h2>
+      <p>In <strong>Memberships → Plans</strong>, choose the price, period and unlimited or limited visits. Sign up the correct customer. Record cash, card, other or free as applicable, or create a draft invoice. If using an invoice, collect against it instead of recording the same payment twice.</p>
+      <p>Share the member’s <code>/m/&lt;token&gt;</code> card privately. Replace a lost card and verify the previous one no longer works.</p>
+      <h2>Check in</h2>
+      <p>At the check-in desk, scan or type the card code or search by name. Check the result before trying again. For a refusal, check the current period, remaining visits and paused or cancelled status. Undo mistaken entries in today’s visits.</p>
+      <h2>Renew, pause or cancel</h2>
+      <p>Renewals start after the existing period ends or today for a lapsed plan. A price change applies at the next renewal. Pause and resume to add paused days to the end. For cancellation, record the reason and verify the history. Check scheduled processing before duplicating an expected renewal.</p>
+    </article>
+
+    <article id="jobs" data-group="Services &amp; operations" data-nav="Customer jobs" data-keys="job costing custom work stage labor labour markup fixed price deposit sign off">
+      <h1>Deliver a custom job</h1>
+      <p>Use Jobs when a customer has commissioned work with stages and a final bill. Use <a href="#production">Production</a> to manufacture stock from a repeatable recipe.</p>
+      <h2>Agree on scope</h2>
+      <p>Configure stages, labor rates, billing basis, markup, deposit and sign-off in <strong>Settings → Features</strong>. Create a job or start from a sent or accepted quote. Check the customer and scope. Quote conversion uses the quoted total as the fixed price.</p>
+      <p>For fixed billing, starting a job with a deposit can draft a deposit invoice. For cost-plus, check the actual costs and agreed markup. A draft deposit invoice is not proof of payment.</p>
+      <h2>Log work</h2>
+      <p>Complete the copied stages in order and leave handover notes. Record minutes against the worker, materials taken from the right stock location and other costs. Compare actuals to estimates. Do not issue the same materials independently in Inventory.</p>
+      <h2>Close and invoice</h2>
+      <p>Record customer sign-off when required. Complete the job and create the final invoice once. For a fixed price of 1,000 and an invoiced deposit of 200, expect 800 before any other adjustments. Check the status of both invoices to see what was actually paid.</p>
+    </article>
+
+    <article id="production" data-group="Services &amp; operations" data-nav="Production" data-keys="manufacturing bom recipes work orders planning material scrap backflush">
+      <h1>Make stock from a recipe</h1>
+      <p>Production turns materials into finished inventory. Set up the input and output products and check units, locations and costs before starting.</p>
+      <h2>Define the recipe</h2>
+      <p>In <strong>Production → Recipes</strong>, select the output product. Define a batch size, materials, scrap allowance and work steps with time and rates. Check the active version and unit cost. Made inputs use their recipes and bought inputs use their product cost.</p>
+      <h2>Plan and release</h2>
+      <p>Create a draft under <strong>Work orders</strong>. Verify quantity, copied requirements, planned labor and locations. In <strong>Planning</strong>, compare remaining demand with on-hand stock, inbound purchases and other work orders. Request missing bought parts or plan made parts.</p>
+      <p>When releasing, check whether automatic requests for shortages are enabled before raising another <a href="#purchasing">purchase request</a>.</p>
+      <h2>Issue, report and finish</h2>
+      <ol>
+        <li>With manual issue, record actual material usage. With backflush, materials are consumed when reporting output. Do not issue them twice.</li>
+        <li>Record good units, scrap and labor. Verify the good units entered stock and inspect material, labor and overhead cost. Check whether settings update the product’s cost.</li>
+        <li>Finish once complete, or review the shortfall before finishing early. Cancellation is available only before consumption. Check remaining commitments and movements before starting another batch.</li>
+      </ol>
+    </article>
+
+    <article id="records" data-group="Everyday tools" data-nav="Working with records" data-keys="filters search columns sort select dropdown date picker forms edit save toast validation confirmation drawer attachment">
+      <h1>Find, edit and check a record</h1>
+      <p>Most pages use the same list, editor and detail controls. Actions depend on the module, your permissions and the record’s status.</p>
+      <h2>Narrow a list</h2>
+      <p>Search by a name or identifier. Apply available date, status, owner or site filters. If a result disappears, clear filters before creating another record. Choose visible columns where available. Before a bulk action or export, check the selected count and whether the action affects the selection or the filtered list.</p>
+      <h2>Save changes</h2>
+      <p>Open the record. Select the intended option from a dropdown, using search for long lists. Check the full date in the date picker and review the applicable time zone for appointments. Correct errors beside a field before saving. A confirmation describes what the current action does; cancelling it should leave the action unsubmitted.</p>
+      <p>If the app reports a stale record, keep a copy of your intended changes, reopen the latest version and compare. Do not repeat a money or stock action merely because the success message disappeared.</p>
+      <h2>Verify the result</h2>
+      <p>Check the status, activity, linked records, history or attachments offered on the detail screen. For a submitted document, use its progress display to distinguish waiting, rejected, approved and completed actions. Follow <a href="#approvals">Approval rules and Inbox</a> if another person needs to act.</p>
+    </article>
+
+    <article id="tasks" data-group="Everyday tools" data-nav="Tasks and projects" data-keys="kanban board checklists recurring assignments comments due dates">
+      <h1>Organize tasks and projects</h1>
+      <p>Use Tasks for work with an owner and a due date. Use Projects to group tasks on a board. These have separate module switches.</p>
+      <h2>Assign and follow up</h2>
+      <p>Open <strong>Tasks</strong>, check whose list is selected, enter a title and date and press Enter. Open the task to check assignee, priority, status, description, project and checklist. Leave comments for handovers. Use filters for unassigned work, overdue items or a teammate’s list.</p>
+      <h2>Run a project</h2>
+      <p>Open <strong>Projects</strong> and create a board. Assign tasks to it and update each status using To do, In progress or Done. Review overdue counts alongside completion. Archive a finished project rather than deleting it if the team may need to restore it.</p>
+      <h2>Schedule repeats</h2>
+      <p>Choose a daily, weekly or monthly interval. Completing a repeating task creates the next one with a fresh checklist. For a weekly stock check, complete this week’s task and verify next week’s due date instead of manually copying it.</p>
+    </article>
+
+    <article id="files" data-group="Everyday tools" data-nav="Files and forms" data-keys="upload attachments documents surveys response intake public publish">
+      <h1>Collect files and form responses</h1>
+      <p>Use Files for shared business documents. Use Forms when you need structured answers from staff or the public.</p>
+      <h2>Share a file internally</h2>
+      <p>Open <strong>Files</strong>, choose or drop a supported file and wait for upload to finish. Check the preview or download. Supported formats include common images, PDF, Office documents, ZIP, plain text, CSV and Markdown. The default limit is 10 MiB per file. Renaming an extension does not change the file type.</p>
+      <p>Members normally read and upload and can remove their own uploads. Administrators can have broader deletion rights. Confirm the business and retention requirements first. Do not use shared uploads for credentials or confidential payroll records.</p>
+      <h2>Publish a form</h2>
+      <ol>
+        <li>In <strong>Forms</strong>, create a draft. Enter the title, instructions, confirmation and respondent access. Add questions and check required fields, options and numeric limits.</li>
+        <li>Preview and publish. Share <code>/f/&lt;slug&gt;</code> only with the intended audience. Test the link signed out: public forms accept outside responses, members-only forms require a business account.</li>
+        <li>Check <strong>Responses</strong>, confirm a sample reached the right business and export only what you need. Close intake when finished. Reopen the form to accept more responses.</li>
+      </ol>
+      <h2>If an upload fails</h2>
+      <p>Check size, allowed type and upload rights. If multiple people cannot download known files, ask the operator to verify storage configuration and availability before uploading duplicates.</p>
+    </article>
+
+    <article id="fields" data-group="Everyday tools" data-nav="Custom fields" data-keys="customer product dropdown boolean yes no required archive restore">
+      <h1>Add business-specific fields</h1>
+      <p>An administrator with organization update access can extend customers, inventory products and untracked POS items independently. Record readers can see these answers. Do not store secrets here.</p>
+      <h2>Add a field</h2>
+      <p>Open <strong>Settings → Custom fields</strong>. Select the record type and choose text, number, date, dropdown or Yes / No. For example, add a dropdown called Roast with Light, Medium and Dark choices. Save and check a new record.</p>
+      <figure><a href="../design/desk/fields-settings.png"><img loading="lazy" width="1280" height="880" src="../design/desk/fields-settings.png" alt="Configure the field for the intended record type and business."></a><figcaption>Configure the field for the intended record type and business.</figcaption></figure>
+      <h2>Change or retire a field</h2>
+      <p>Required fields are checked on the next create or edit, not backfilled. Rename, reorder or add dropdown choices as needed. Archive to hide a field from forms, records and exports. Restore to recover earlier answers. Each record type supports 20 active fields and 50 including archived ones.</p>
+      <p>Download a new <a href="#sheets">import template</a> after changing fields. When converting a POS good into a product, enter product answers separately. The original catalog answers stay with the old record.</p>
+    </article>
+
+    <article id="sheets" data-group="Everyday tools" data-nav="Excel and CSV" data-keys="spreadsheets xlsx bulk import export uploads template duplicate">
+      <h1>Import and export spreadsheets</h1>
+      <p>Import creates new customers, inventory products or untracked POS items. It does not update existing records, approve transactions or create opening stock.</p>
+      <h2>Prepare the file</h2>
+      <ol>
+        <li>Open the destination list and choose <strong>Import</strong>. Download the current template. Use one worksheet or a UTF-8 CSV, one header row, up to 250 records and no more than 512 KB.</li>
+        <li>Format SKUs, barcodes and phone numbers as text so leading zeroes survive. Use decimal points for prices and paste results as values instead of formulas. Use the till currency for POS items.</li>
+        <li>Keep <code>field:Label</code> headings. Use YYYY-MM-DD as text for dates, exact dropdown choices and Yes or No for booleans.</li>
+      </ol>
+      <h2>Preview and confirm</h2>
+      <p>Select the file and check destination, rows and prices. A single invalid or duplicate row blocks the batch. Correct the indicated source row and select the corrected file again. Check customer names and emails, or SKUs and barcodes, including case-only differences.</p>
+      <figure><a href="../design/desk/sheet-excel-preview.png"><img loading="lazy" width="1280" height="880" src="../design/desk/sheet-excel-preview.png" alt="Inspect the preview and identifiers before confirming the whole batch."></a><figcaption>Inspect the preview and identifiers before confirming the whole batch.</figcaption></figure>
+      <p>After confirmation, search for one imported row. Ownership and creation dates are not copied for customers. <a href="#inventory">Receive opening stock</a> separately for products.</p>
+      <h2>Export a working copy</h2>
+      <p>Set filters and confirm the scope in the export menu. Choose Excel or CSV where available. For customers and products check whether you selected specific rows. Compare identifiers and totals after opening the file. Keep exports restricted: changes to Desk permissions cannot recall a downloaded copy.</p>
+    </article>
+
+    <article id="print" data-group="Everyday tools" data-nav="Printing and PDFs" data-keys="printer receipt download A4 80mm branding logo footer quote print">
+      <h1>Print receipts and business documents</h1>
+      <p>Use <strong>Print / PDF</strong> on invoices, quotes, sales orders, purchase orders, POS sales and shifts. The manual’s own Print page button prints instructions, not a transaction.</p>
+      <h2>Preview and print</h2>
+      <p>Open the record and check its status. Select <strong>Print / PDF</strong>, then <strong>Print</strong> for a printer or <strong>Download PDF</strong> for a file. Receipt downloads use an 80 mm roll; the other downloads use A4. Choose the matching paper in the printer dialog. At checkout <strong>Print receipt</strong> opens the preview and initiates printing once.</p>
+      <figure><a href="../design/desk/print-preview.png"><img loading="lazy" width="1280" height="950" src="../design/desk/print-preview.png" alt="Check document status, totals and customer-facing text in the preview."></a><figcaption>Check document status, totals and customer-facing text in the preview.</figcaption></figure>
+      <h2>Configure branding</h2>
+      <p>In <strong>Settings → Features → Document branding</strong>, check the display name, contact details, PNG or JPEG logo and footer. Branding is read at preview time, so a reprint can show newer branding. Preserve the issued PDF if you need an exact historical copy.</p>
+      <p>Check private previews while signed in. Only share intended customer links, not internal preview URLs. If characters are missing from a download, try the browser’s <strong>Print → Save as PDF</strong>. Test actual paper width and margins on the intended hardware before launch.</p>
+    </article>
+
+    <article id="install" data-group="Implementation" data-nav="Local installation" data-keys="setup developer pnpm node docker orbstack postgres seed demo database quickstart">
+      <h1>Run CoreDesk locally</h1>
+      <p>Use the complete CoreDesk application for a working Desk interface. Choose the <a href="#architecture">service generator</a> only if you plan to provide your own application around the selected modules.</p>
+      <h2>OrbStack on macOS</h2>
+      <p>Start OrbStack. With Node 24 and pnpm 11.10.0 installed, run these commands from the repository root:</p>
+      <pre><code>pnpm install --frozen-lockfile
+    pnpm dev:orb</code></pre>
+      <p>On later starts, run only <code>pnpm dev:orb</code>. It creates a private environment file if missing, checks the local target, waits for PostgreSQL 17 on <code>127.0.0.1:5432</code>, applies migrations and starts Desk. It does not replace existing settings or add demo records.</p>
+      <p>Open <code>http://localhost:3000</code> and sign in or sign up. New owners create a business, <a href="#modules">select modules</a> and continue with Business setup. Stop the app with Ctrl+C. To stop the database and keep its volume, run <code>docker --context orbstack compose stop postgres</code>.</p>
+      <h2>Alternative: another Docker context or development database</h2>
+      <p>Use Node 24 to match CI, pnpm 11.10.0 and Docker with Compose or a separate development PostgreSQL instance. The repository stack uses PostgreSQL 17. Ensure migrations can enable <code>btree_gist</code>. Run commands from the repository root.</p>
+      <pre><code>test -f .env || cp .env.example .env
+    openssl rand -hex 32</code></pre>
+      <p>Place the generated value in <code>BETTER_AUTH_SECRET</code> in the local environment. Verify <code>DATABASE_URL</code> points to development, not a production or test database. Check <code>BETTER_AUTH_URL</code> matches the local origin, including the port. Keep this file private.</p>
+      <h2>Start the application</h2>
+      <pre><code>docker compose up -d --wait postgres
+    pnpm install --frozen-lockfile
+    pnpm --filter @templates/db db:migrate
+    pnpm dev</code></pre>
+      <p>Skip Compose if using a separate database. Wait for PostgreSQL to accept connections before migrating. Open the printed local address, sign up, create an organization and <a href="#modules">choose modules</a>. Verify the dashboard loads after signing back in.</p>
+      <h2>Optional demo business</h2>
+      <p>After creating a local account, run the following in a second terminal with that account’s email. Each run creates another demo organization with sample history. Select the demo organization before practicing.</p>
+      <pre><code>pnpm --filter @templates/starter seed:demo -- you@example.test</code></pre>
+      <aside><strong>Keep demo and test data separate.</strong> Do not seed real businesses. The automated test suite recreates its own database. Read <a href="#testing">Testing and release checks</a> before running it.</aside>
+    </article>
+
+    <article id="configuration" data-group="Implementation" data-nav="Environment and jobs" data-keys="env variables secrets s3 resend email cron scheduler database url allowlist">
+      <h1>Configure the host</h1>
+      <p>Set values in the runtime’s private environment. Use the repository’s <code>.env.example</code> for variable names, not production credentials. Keep development, staging and production separate.</p>
+      <h2>Application settings</h2>
+      <table>
+        <tr><th>Variable</th><th>Purpose</th></tr>
+        <tr><th><code>DATABASE_URL</code></th><td>PostgreSQL connection for this environment. Confirm the database and migration permissions.</td></tr>
+        <tr><th><code>BETTER_AUTH_URL</code></th><td>Canonical application origin. Use the actual HTTPS hostname for live links and origin checks.</td></tr>
+        <tr><th><code>BETTER_AUTH_SECRET</code></th><td>Stable private auth secret. Generate independently for each environment.</td></tr>
+        <tr><th><code>RESEND_API_KEY</code> and <code>EMAIL_FROM</code></th><td>Outbound email and sender. Local development can log messages when the key is absent. Protect logs containing private links.</td></tr>
+        <tr><th><code>S3_BUCKET</code>, <code>S3_REGION</code>, <code>S3_ENDPOINT</code></th><td>Private object storage. Set region and endpoint to match the provider.</td></tr>
+        <tr><th><code>S3_ACCESS_KEY_ID</code> and <code>S3_SECRET_ACCESS_KEY</code></th><td>Storage credentials restricted to the intended bucket and actions.</td></tr>
+        <tr><th><code>FILES_DIR</code> and <code>MAX_FILE_BYTES</code></th><td>Development disk fallback without a bucket, and upload limit in bytes. Default limit: 10485760.</td></tr>
+        <tr><th><code>CRON_SECRET</code></th><td>Independent bearer secret, at least 16 characters. Generate a fresh random value, not the auth secret.</td></tr>
+      </table>
+      <h2>Limit installed features</h2>
+      <p>Set at most one of <code>TEMPLATES_PRESET</code> and <code>TEMPLATES_MODULES</code>. For a shop use <code>TEMPLATES_PRESET=shop</code> or <code>TEMPLATES_MODULES=inventory,pos</code>. Omit both to make the full starter available. An unknown preset is a configuration error.</p>
+      <p>Available keys: <code>crm</code>, <code>orders</code>, <code>purchasing</code>, <code>payables</code>, <code>production</code>, <code>jobs</code>, <code>pos</code>, <code>invoicing</code>, <code>bookings</code>, <code>memberships</code>, <code>hr</code>, <code>inventory</code>, <code>tasks</code>, <code>projects</code>, <code>files</code>, <code>forms</code> and <code>expenses</code>. The host limits availability. It neither rewrites <a href="#modules">business choices</a> nor grants permissions.</p>
+      <h2>Schedule work</h2>
+      <p>Configure one scheduler to send an authenticated <code>GET /api/cron/daily</code>, for example hourly. Use <code>Authorization: Bearer &lt;CRON_SECRET&gt;</code> in the header over HTTPS, never a URL parameter. The job handles membership processing, overdue invoice follow-ups and pending event deliveries. Avoid a duplicate membership schedule.</p>
+      <p>A missing or short server secret returns 503. A wrong bearer returns 401. In staging, verify a successful response with memberships, invoices and events, then verify the expected business effects. Monitor failures without logging headers.</p>
+    </article>
+
+    <article id="developer" data-group="Implementation" data-nav="Developer guide" data-keys="tech stack versions framework Next.js React TypeScript Drizzle ORM PostgreSQL integrations add module architecture developer">
+      <h1>Developer guide</h1>
+      <p>Desk is a Next.js application built from reusable business packages. Start with <a href="#install">local installation</a>, then follow a transaction from the screen to the database. For source links and the module checklist, open <code>docs/DEVELOPER.md</code> in the project.</p>
+      <h2>Technology stack</h2>
+      <p>This is the 24 December 2026 baseline. Check <code>pnpm-workspace.yaml</code> for current direct versions and <code>pnpm-lock.yaml</code> for the exact dependency graph.</p>
+      <table>
+        <thead><tr><th>Layer</th><th>What it does</th></tr></thead>
+        <tbody>
+          <tr><th>Runtime</th><td>Node 24, pnpm 11.10.0 and Turborepo 2.11.10 run the workspaces. OrbStack runs the local PostgreSQL container on macOS.</td></tr>
+          <tr><th>Application</th><td>Next.js 16.4.6 routes requests and runs server actions. React 19.3.0 renders the UI. TypeScript 5.9.3 checks the interfaces.</td></tr>
+          <tr><th>Interface</th><td>Tailwind CSS 4.3.5, Radix primitives and Lucide icons support the <a href="#components">shared controls</a> and role-aware Desk.</td></tr>
+          <tr><th>Access and validation</th><td>Better Auth 1.7.19 handles identity and membership. Server guards check permissions and scope. Zod 4.6.7 validates inputs.</td></tr>
+          <tr><th>Storage</th><td>PostgreSQL 17 stores records. Drizzle ORM 0.45.4 uses Postgres.js 4.1.0. Drizzle Kit 0.31.11 manages schema migrations.</td></tr>
+          <tr><th>Checks</th><td>Biome 2.6.6 checks source files. Vitest 5.1.0 runs integration tests. CI also builds the app and tests standalone retail services.</td></tr>
+        </tbody>
+      </table>
+      <h2>Follow an expense from approval to cash</h2>
+      <ol>
+        <li>The server checks the active business, module and permission. An ID sent from an old tab cannot authorize a write in another business.</li>
+        <li>The service records the expense and requests approval in one transaction. A pending expense does not yet affect cash.</li>
+        <li>After a decision, the expense connection verifies the request and current document. An approved USD 49.95 expense posts −4,995 cents once, even if the delivery is retried.</li>
+      </ol>
+      <p>To add a feature, follow <a href="#architecture">Architecture and reuse</a>. Test an allowed user, a denied user, a different business, the module switched off and a repeated submission. Use the <a href="#upgrades">upgrade process</a> for changes to shared dependencies.</p>
+    </article>
+
+    <article id="architecture" data-group="Implementation" data-nav="Architecture and reuse" data-keys="developer source packages standalone generator APIs integration module system security database">
+      <h1>Extend the modular system</h1>
+      <p>The starter hosts Desk. Business packages provide server-side operations. The database keeps durable records and enforces critical constraints. The manual is static and needs none of those services to open.</p>
+      <h2>Follow a request</h2>
+      <ol>
+        <li>The shell presents relevant workspace links. The server resolves the user and active organization and checks the effective module, action permission, site and record state. Hiding a button is not authorization.</li>
+        <li>A business service validates input and writes the record with its related movements, postings, approval state or audit entries as appropriate. Use existing services rather than editing historical rows.</li>
+        <li>Events connect follow-up work across packages. Handle delivery as at least once: a retry must not create a second invoice, task or money movement.</li>
+      </ol>
+      <h2>Reuse only retail services</h2>
+      <p>Use one command, substituting an unused destination under an existing parent directory. The following produces a new source workspace, not a running Desk site.</p>
+      <pre><code>pnpm modules:create shop ../my-shop</code></pre>
+      <p>Replace <code>shop</code> with <code>inventory</code> or <code>pos</code> for a single service. Follow the generated README against a <strong>fresh, empty</strong> database. Supply your own UI and authenticated server context. Never bootstrap over a starter database.</p>
+      <h2>Add or change a module</h2>
+      <p>Update the catalog and page permissions in <code>packages/core/src/modules.ts</code>. Keep package dependencies distinct from business switches: including a package does not activate its screens. For example, Tasks and Projects share a package but have separate keys.</p>
+      <p>Add schema changes through reviewed migrations. Keep organization references consistent and scope every read, mutation, export and background operation. Wire authorized pages and menu entries, source links, policies and subscribers. Cover the disabled case, another organization, denied roles and duplicate submission before shipping. Update the relevant guide and package documentation.</p>
+    </article>
+
+    <article id="components" data-group="Implementation" data-nav="Reusable interface" data-keys="ui kit design system components dropdown date picker confirm dialog prompt toast tables drawer modal status">
+      <h1>Use shared interface components</h1>
+      <p>Open <strong>Settings → UI kit</strong> where available. Use the existing controls in <code>packages/ui</code> and the host examples rather than creating a different interaction for each module.</p>
+      <h2>Choose a control</h2>
+      <table>
+        <tr><th>Need</th><th>Use</th></tr>
+        <tr><th>A list of actions</th><td>Action menu. Only show allowed actions.</td></tr>
+        <tr><th>A stored value</th><td>Select or editable select for searchable choices. Keep the value separate from the label.</td></tr>
+        <tr><th>A calendar date</th><td>DatePicker. Use the date and time controls for appointments; do not shift a date-only value through UTC.</td></tr>
+        <tr><th>A record editor</th><td>Shared form fields, validation, action controls and pending state. Retain input after a failed save.</td></tr>
+        <tr><th>An important decision</th><td>Confirm for a consequence, prompt for a required reason. Cancel must not mutate data.</td></tr>
+        <tr><th>A long list or record</th><td>Data table, column controls, mobile layout, record details and workflow status.</td></tr>
+        <tr><th>Feedback</th><td>Toasts for short outcomes, an inline error for a field and distinct loading, empty and error states.</td></tr>
+      </table>
+      <figure><a href="../design/desk/table-columns.png"><img loading="lazy" width="1280" height="900" src="../design/desk/table-columns.png" alt="Let people choose the columns needed for the current task."></a><figcaption>Let people choose the columns needed for the current task.</figcaption></figure>
+      <h2>Confirm without bypassing approval</h2>
+      <p>For a refund, show the amount, site and effect on stock. Label the action according to whether it requests or executes. Keep cancellation available before submission. Recheck the session, business, access and record version on the server. Show the saved status rather than assuming approval.</p>
+      <h2>Check the interaction</h2>
+      <p>Test keyboard navigation, Escape, focus return, narrow screens, dark mode, long labels, double clicks and interrupted saves. Recheck the screen with a restricted role. Use the shared document and sheet utilities for printing and exports so their data checks match the underlying records.</p>
+    </article>
+
+    <article id="upgrades" data-group="Operations" data-nav="Upgrades and rollback" data-keys="versions dependencies maintenance pnpm catalog audit security Dependabot compatibility CI migration rollback updates">
+      <h1>Review and release a stack update</h1>
+      <p>Updates are proposals. A new package release does not install itself into a running business. The project’s upgrade policy and dated version history are in <code>docs/UPGRADES.md</code>.</p>
+      <h2>Choose what to review</h2>
+      <p>Check Dependabot proposals and the Dependency review workflow on GitHub. The workflow runs weekly, on demand and on pull requests that change dependency files or the review workflow. Moderate or higher advisories fail the check. Run <code>pnpm -r outdated</code> for available versions and <code>pnpm audit</code> for security advisories. These answer different questions. Triage high and critical findings promptly.</p>
+      <ol>
+        <li><strong>Patch:</strong> read the release notes and verify the targeted change. For a minor release, check changed defaults and test the affected workflows. Give major releases and data changes their own rehearsal.</li>
+        <li><strong>Isolate:</strong> use a branch and disposable database. Update the catalog, regenerate the lockfile and inspect the dependency changes. Keep React and React DOM aligned. Do not edit the installed packages.</li>
+        <li><strong>Verify:</strong> run <code>pnpm check:stack</code> and the <a href="#testing">release checks</a>. In GitHub Actions, run CI on the branch with the current Node and PostgreSQL versions, then change one runtime at a time. A fresh database test is not proof of an upgrade from existing data.</li>
+        <li><strong>Rehearse:</strong> restore a backup into isolation. Test sign-in, business switching, revoked access, approvals, stock, sales, refunds and enabled integrations. Compare balances by source, currency and business day.</li>
+        <li><strong>Approve:</strong> record versions, test evidence, reviewer and recovery point. Deploy only after staging approval. Check jobs, errors and sample transactions after release.</li>
+      </ol>
+      <h2>If the database changes</h2>
+      <p>Schema migrations change tables. A PostgreSQL major upgrade changes the database server and may change its storage format. Never attach the new major to the old data volume. Rehearse a supported upgrade or restore to a separate database first.</p>
+      <h2>If the release fails</h2>
+      <p>Pause affected writes and jobs. Preserve new transactions. Roll back the application only if its previous version can use the current schema. Otherwise follow <a href="#launch">Deployment and recovery</a> to restore and reconcile in isolation before switching traffic.</p>
+    </article>
+
+    <article id="testing" data-group="Operations" data-nav="Testing and release checks" data-keys="quality assurance CI tests build automated regression pilot">
+      <h1>Verify a release candidate</h1>
+      <p>Record the revision, enabled modules, environment, person running each check and result. Prior results in the repository’s verification notes describe earlier local runs, not this deployment.</p>
+      <h2>Run the automated checks</h2>
+      <aside><strong>Destructive test setup.</strong> The integration suite force-drops and recreates its target. Use only an isolated disposable local PostgreSQL instance with database creation rights and a dedicated name ending in <code>_test</code>. Never use live credentials. The examples below assume the unmodified local Compose service.</aside>
+      <pre><code>pnpm lint
+    pnpm typecheck
+    export TEST_DATABASE_URL=postgres://templates:templates@localhost:5432/templates_test
+    pnpm test
+    export TEST_DATABASE_URL=postgres://templates:templates@localhost:5432/pilots_test
+    node --experimental-strip-types tests/scripts/check-pilots.mjs --standalone --workflows
+    unset TEST_DATABASE_URL
+    pnpm build</code></pre>
+      <p>Stop if a check fails. Verify the actual host and port before running tests. The pilot checks exercise separate Inventory, POS and combined shop installations. For the complete starter, use the build from the same revision as the migrations.</p>
+      <h2>Exercise workflows in staging</h2>
+      <table>
+        <tr><th>Who</th><th>Scenario and expected evidence</th></tr>
+        <tr><th>Owner</th><td>Enable a shop, then switch business. Settings stay isolated. Disabled pages cannot be opened directly.</td></tr>
+        <tr><th>Cashier and stock keeper</th><td>Run the <a href="#shop">sample sale</a>. Check receipt, tender split, one movement and closing cash. Test a register outside the assigned site.</td></tr>
+        <tr><th>Reviewer and operator</th><td>Request, review and complete a <a href="#refunds">refund</a>. Approval alone does not post. A stale count cannot overwrite newer stock.</td></tr>
+        <tr><th>Sales and purchasing</th><td>Fulfill an order, take partial payment, receive a partial delivery and resolve a bill hold. Reconcile stock and cash.</td></tr>
+        <tr><th>HR reviewers</th><td>Resolve a payroll hold, return a run, resubmit and have a different reviewer approve it. Check payment recording with synthetic data only.</td></tr>
+        <tr><th>Service and project leads</th><td>Test available slots, a renewal, work completion, a repeating task, an upload and form access with real role settings.</td></tr>
+      </table>
+      <h2>Capture exceptions</h2>
+      <p>Mark unrelated modules not applicable only when they are genuinely unavailable in the target. Attach sanitized evidence and identify an owner for each issue. Recheck affected workflows after a fix. A successful build does not replace acceptance testing or recovery checks.</p>
+    </article>
+
+    <article id="launch" data-group="Operations" data-nav="Deployment and recovery" data-keys="production checklist staging go live runbook restore backup rollback release">
+      <h1>Prepare deployment and recovery</h1>
+      <p>This is an operator checklist, not a deployment record. No live environment is implied. Assign a release owner, business approver and recovery contact before cutover.</p>
+      <h2>Before cutover</h2>
+      <ol>
+        <li>Record the exact revision, current running version, database migration level and enabled business modules. Review all pending migrations against a restored staging copy. This edition includes migrations through <code>0043_payroll_runs.sql</code>.</li>
+        <li>Complete <a href="#testing">release checks</a>. Ask the business owner to review roles, sites, approval thresholds, currencies, time zones, numbering and opening balances. Test external links, mail, storage, physical printers and payment handling in the target environment.</li>
+        <li>Verify private <a href="#configuration">configuration</a>, HTTPS, database access, runtime logs, scheduler ownership and alerts. Keep secrets out of build output and client variables. Confirm the live origin and storage bucket are not staging values.</li>
+        <li>Back up PostgreSQL and uploaded objects consistently. Preserve the deployment artifact and configuration reference. Restore into an isolated environment, check sample balances and open a saved attachment. Record restore time and the latest recoverable point.</li>
+      </ol>
+      <h2>Release sequence</h2>
+      <p>Use the tested build and the host’s release procedure. Pause affected writes and scheduled work where necessary. With the intended database confirmed, run migrations once from the matching revision before serving code requiring the new schema.</p>
+      <pre><code>pnpm --filter @templates/db db:migrate</code></pre>
+      <p>For a self-hosted Node installation, the repository build command is <code>pnpm build</code> and the production start command is <code>pnpm --filter @templates/starter start</code>. Do not run the development server, tests or demo seed in production.</p>
+      <p>Check sign-in, organization switching, restricted access, a known record, print preview and a file download. Resume one scheduler and monitor responses, event failures and application errors. Reconcile the totals from before cutover. Record sign-off and the release time.</p>
+      <h2>If the release fails</h2>
+      <p>Stop affected writes and jobs. Preserve logs, the failed version and a snapshot of any new transactions. Identify the last known good version. Roll back application code only if compatible with the current schema. Do not blindly reverse migrations.</p>
+      <p>For an incompatible schema, restore the verified database and object snapshot into isolation first. Reconcile intervening sales, external payments, payroll and stock movements with the business owner before switching traffic. Verify permissions, balances and attachments, then re-enable jobs once. Record any lost interval and decisions.</p>
+    </article>
+
+    <article id="support" data-group="Operations" data-nav="Troubleshooting and logs" data-keys="audit event log notifications retry failure 401 404 missing page access support issues">
+      <h1>Troubleshoot a problem</h1>
+      <p>Start with the business, role, site, record number, exact action and time with time zone. Check the saved outcome before repeating anything that could charge, post or issue stock.</p>
+      <h2>Find the cause</h2>
+      <table>
+        <tr><th>Symptom</th><th>First checks</th></tr>
+        <tr><th>Missing page or 404</th><td>Correct organization, host limit, module selection, role and site. Refresh after a change.</td></tr>
+        <tr><th>Missing button</th><td>Record status, ownership, approval step, direct or completion right. A role preview does not grant access.</td></tr>
+        <tr><th>Invite did not arrive</th><td>Recipient address, expiry, delivery settings, sender and mail logs. Development may print mail to the console.</td></tr>
+        <tr><th>Stuck approval</th><td>Current reviewer, manager link, department head, self-review setting and assigned site reviewer. Check HR separately.</td></tr>
+        <tr><th>Sale did not reduce stock</th><td>Tracked item, location, original movement and receipt. A non-stock sale should not reduce inventory.</td></tr>
+        <tr><th>Money seems missing</th><td>Check final status, payment vs approval, posting date, currency, source access and <a href="#finance">cash flow</a>.</td></tr>
+        <tr><th>Spreadsheet rejected</th><td>Download the latest template, correct each indicated row and reselect the file.</td></tr>
+      </table>
+      <h2>Inspect logs</h2>
+      <p>Use <strong>Settings → Audit log</strong> to check recorded changes, actor and time for the active business. Use <strong>Settings → Event log</strong> for downstream deliveries such as automated follow-up work. A successful source action can have a failed subscriber.</p>
+      <h3>Recover a failed connection</h3>
+      <ol>
+        <li>In <strong>Settings → Event log</strong>, select <strong>Needs attention</strong>. Check the business, original record and affected connection. A failed delivery or expired run can appear here even after the 14-day automatic window.</li>
+        <li>Check the destination before trying again. For example, if an expense was approved, check whether it was already posted. Do not submit the expense again. If a retry is scheduled or a run is still active, wait and refresh.</li>
+        <li>Fix the cause. An owner, admin or role with both log access and retry permission can select <strong>Retry</strong> and confirm <strong>Retry delivery</strong>. Only that connection runs, not every step in the transaction.</li>
+        <li>Return to <strong>All deliveries</strong> and verify the destination and audit log. If the connection is disabled, unavailable or fails again, give the administrator the event time, connection name and error. If many events are waiting, check <a href="#configuration">scheduled work</a>.</li>
+      </ol>
+      <h2>Escalate safely</h2>
+      <p>Send the support owner a sanitized record reference, steps, expected and actual result, timestamp, environment and any recent change. Redact payroll, personal details, secrets and private links. For unexpected access or duplicate payments, stop the affected workflow, preserve evidence and contact the responsible owner immediately.</p>
+    </article>
+    <nav id="pager" aria-label="Adjacent chapters"></nav>
+  </main>
+  <nav id="outline" aria-label="On this page"></nav>
+</div>
+<dialog id="search" aria-label="Search manual">
+  <div class="query">
+    <svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+    <input type="search" id="term" autocomplete="off" placeholder="Search by task or topic…" aria-label="Search by task or topic" aria-controls="results">
+    <button aria-label="Close search">Close</button>
+  </div>
+  <div id="status" role="status"></div>
+  <div id="results"></div>
+</dialog>
+<dialog id="zoom" aria-label="Enlarged screenshot">
+  <form method="dialog"><span></span><button>Close</button></form>
+  <img alt="">
+</dialog>
+</body>
+</html>
