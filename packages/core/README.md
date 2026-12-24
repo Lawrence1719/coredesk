@@ -67,7 +67,7 @@ node --experimental-strip-types tests/scripts/check-pilots.mjs
 node --experimental-strip-types tests/scripts/check-pilots.mjs --standalone
 ```
 
-The first checks each pilot with its planned business dependencies. The second generates and checks Inventory, POS and shop workspaces without unrelated business packages. Both install offline and type-check the selected dependency tree. To also run the real services against separate databases, set `TEST_DATABASE_URL` to a disposable local PostgreSQL test URL ending in `_test` with permission to create databases, then run:
+The first checks each pilot with its planned business dependencies. The second generates and checks Inventory, POS and shop workspaces without unrelated business packages. Both type-check the selected dependency tree. Local checks install offline and require a populated pnpm cache. In CI, pnpm prefers cached packages but can fetch missing registry metadata and packages. To also run the real services against separate databases, set `TEST_DATABASE_URL` to a disposable local PostgreSQL test URL ending in `_test` with permission to create databases, then run:
 
 ```sh
 node --experimental-strip-types tests/scripts/check-pilots.mjs --standalone --workflows

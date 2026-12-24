@@ -21,6 +21,9 @@ const shared = [
   "features",
 ]
 const standalone = process.argv.includes("--standalone")
+// Generated manifests differ from the root lockfile. A fresh CI runner can have
+// all the packages from the frozen install but still lack resolution metadata.
+const installMode = process.env.CI ? "--prefer-offline" : "--offline"
 
 const workflows = process.argv.includes("--workflows")
 for (const pilot of standalone || workflows ? ["inventory", "pos", "shop"] : ["inventory", "pos"]) {
@@ -52,7 +55,7 @@ for (const pilot of standalone || workflows ? ["inventory", "pos", "shop"] : ["i
           "Unexpected package: " + name,
         )
       const run = (...args) => execFileSync("pnpm", args, { cwd: target, stdio: "inherit" })
-      run("install", "--offline", "--ignore-scripts", "--no-frozen-lockfile")
+      run("install", installMode, "--ignore-scripts", "--no-frozen-lockfile")
       run("typecheck")
       if (workflows) await runPilot(target, pilot)
       continue
@@ -69,7 +72,7 @@ for (const pilot of standalone || workflows ? ["inventory", "pos", "shop"] : ["i
       }
     }
     const run = (...args) => execFileSync("pnpm", args, { cwd: dir, stdio: "inherit" })
-    run("install", "--offline", "--ignore-scripts", "--no-frozen-lockfile")
+    run("install", installMode, "--ignore-scripts", "--no-frozen-lockfile")
     run("--filter", `@templates/${pilot}...`, "typecheck")
   } catch (error) {
     console.error(`${pilot}: ${error.message}`, error.cause ?? "")
