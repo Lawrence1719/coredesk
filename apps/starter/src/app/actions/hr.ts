@@ -37,8 +37,7 @@ import { flushEventsLater } from "@/lib/events"
 import { requireModulePermission } from "@/lib/module-access"
 
 export type HrResult =
-  | { ok: true; id?: string }
-  | { ok: false; error: string; fieldErrors?: Record<string, string> }
+  { ok: true; id?: string } | { ok: false; error: string; fieldErrors?: Record<string, string> }
 
 async function ctxWith(permission: Permissions) {
   const { user, orgId } = await requireModulePermission("hr", permission)

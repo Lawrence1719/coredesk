@@ -84,7 +84,9 @@ pnpm install --frozen-lockfile
 pnpm dev:orb
 ```
 
-For subsequent starts, just run `pnpm dev:orb`. The [local launcher](./scripts/dev-orb.mjs) creates a private `.env` with a generated auth secret only if missing. It checks the local database and auth origin, waits for PostgreSQL 17 in the OrbStack Docker context, applies pending migrations and starts the app. It never seeds or resets the database. Existing environment files are preserved; check shell overrides if the launcher rejects the target.
+For subsequent starts, just run `pnpm dev:orb`. The [local launcher](./scripts/dev-orb.mjs) creates a private `.env` with a generated auth secret only if missing. It checks the local database and auth origin, waits for PostgreSQL in the OrbStack Docker context, applies pending migrations and starts the app. It never seeds or resets the database. Existing environment files are preserved; check shell overrides if the launcher rejects the target.
+
+New environment files select PostgreSQL 19. Existing files without `POSTGRES_MAJOR` keep PostgreSQL 17 and the original volume. Changing the major selects a **different volume**; it does not migrate data. See [database upgrades](docs/UPGRADES.md#local-postgresql-versions).
 
 Open [Sign in](http://localhost:3000/sign-in) or [Sign up](http://localhost:3000/sign-up). New owners create an organization, choose modules, then follow **Settings → Business setup**. PostgreSQL listens on `127.0.0.1:5432`; the database and role are both `templates`. Data persists in the Compose volume. Stop the app with Ctrl+C. To also stop PostgreSQL without deleting data, run `docker --context orbstack compose stop postgres`.
 

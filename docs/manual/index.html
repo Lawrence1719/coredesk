@@ -51,7 +51,7 @@
       <figure><a href="../design/desk/dashboard-owner.png"><img loading="lazy" width="1360" height="900" src="../design/desk/dashboard-owner.png" alt="Desk dashboard in a demo business. Your metrics depend on your access."></a><figcaption>Desk dashboard in a demo business. Your metrics depend on your access.</figcaption></figure>
       <h2>Using this manual</h2>
       <p>Search by action, such as “refund” or “clock in”. Select a screenshot to enlarge it. Copy the address of a page or section to share within the same installation. Print page prints the current topic, not the entire manual.</p>
-      <p><strong>Edition: 24 December 2026.</strong> Screenshots show demo records, not your company’s settings.</p>
+      <p><strong>Edition: 25 December 2026.</strong> Screenshots show demo records, not your company’s settings.</p>
     </article>
 
     <article id="account" data-group="Getting started" data-nav="Account and business" data-keys="onboarding sign up sign in notifications preferences profile reminders settings password email switch organization">
@@ -619,10 +619,10 @@
       <p>Start OrbStack. With Node 24 and pnpm 11.10.0 installed, run these commands from the repository root:</p>
       <pre><code>pnpm install --frozen-lockfile
     pnpm dev:orb</code></pre>
-      <p>On later starts, run only <code>pnpm dev:orb</code>. It creates a private environment file if missing, checks the local target, waits for PostgreSQL 17 on <code>127.0.0.1:5432</code>, applies migrations and starts Desk. It does not replace existing settings or add demo records.</p>
+      <p>On later starts, run only <code>pnpm dev:orb</code>. It creates a private environment file if missing, checks the local target, waits for PostgreSQL on <code>127.0.0.1:5432</code>, applies migrations and starts Desk. It does not replace existing settings or add demo records.</p>
       <p>Open <code>http://localhost:3000</code> and sign in or sign up. New owners create a business, <a href="#modules">select modules</a> and continue with Business setup. Stop the app with Ctrl+C. To stop the database and keep its volume, run <code>docker --context orbstack compose stop postgres</code>.</p>
       <h2>Alternative: another Docker context or development database</h2>
-      <p>Use Node 24 to match CI, pnpm 11.10.0 and Docker with Compose or a separate development PostgreSQL instance. The repository stack uses PostgreSQL 17. Ensure migrations can enable <code>btree_gist</code>. Run commands from the repository root.</p>
+      <p>Use Node 24 to match CI, pnpm 11.10.0 and Docker with Compose or a separate development PostgreSQL instance. New local configurations use PostgreSQL 19. Existing configurations without <code>POSTGRES_MAJOR</code> keep 17. Changing the major selects a separate volume; it does not copy your records. Ensure migrations can enable <code>btree_gist</code>. Run commands from the repository root.</p>
       <pre><code>test -f .env || cp .env.example .env
     openssl rand -hex 32</code></pre>
       <p>Place the generated value in <code>BETTER_AUTH_SECRET</code> in the local environment. Verify <code>DATABASE_URL</code> points to development, not a production or test database. Check <code>BETTER_AUTH_URL</code> matches the local origin, including the port. Keep this file private.</p>
@@ -665,16 +665,16 @@
       <h1>Developer guide</h1>
       <p>Desk is a Next.js application built from reusable business packages. Start with <a href="#install">local installation</a>, then follow a transaction from the screen to the database. For source links and the module checklist, open <code>docs/DEVELOPER.md</code> in the project.</p>
       <h2>Technology stack</h2>
-      <p>This is the 24 December 2026 baseline. Check <code>pnpm-workspace.yaml</code> for current direct versions and <code>pnpm-lock.yaml</code> for the exact dependency graph.</p>
+      <p>This is the 25 December 2026 baseline. Check <code>pnpm-workspace.yaml</code> for current direct versions and <code>pnpm-lock.yaml</code> for the exact dependency graph.</p>
       <table>
         <thead><tr><th>Layer</th><th>What it does</th></tr></thead>
         <tbody>
           <tr><th>Runtime</th><td>Node 24, pnpm 11.10.0 and Turborepo 2.11.10 run the workspaces. OrbStack runs the local PostgreSQL container on macOS.</td></tr>
-          <tr><th>Application</th><td>Next.js 16.4.6 routes requests and runs server actions. React 19.3.0 renders the UI. TypeScript 5.9.3 checks the interfaces.</td></tr>
+          <tr><th>Application</th><td>Next.js 16.4.6 routes requests and runs server actions. React 19.3.1 renders the UI. TypeScript 5.9.3 checks the interfaces.</td></tr>
           <tr><th>Interface</th><td>Tailwind CSS 4.3.5, Radix primitives and Lucide icons support the <a href="#components">shared controls</a> and role-aware Desk.</td></tr>
           <tr><th>Access and validation</th><td>Better Auth 1.7.19 handles identity and membership. Server guards check permissions and scope. Zod 4.6.7 validates inputs.</td></tr>
-          <tr><th>Storage</th><td>PostgreSQL 17 stores records. Drizzle ORM 0.45.4 uses Postgres.js 4.1.0. Drizzle Kit 0.31.11 manages schema migrations.</td></tr>
-          <tr><th>Checks</th><td>Biome 2.6.6 checks source files. Vitest 5.1.0 runs integration tests. CI also builds the app and tests standalone retail services.</td></tr>
+          <tr><th>Storage</th><td>PostgreSQL 17 or 19 stores records. Drizzle ORM 0.45.4 uses Postgres.js 4.3.0. Drizzle Kit 0.31.11 manages schema migrations.</td></tr>
+          <tr><th>Checks</th><td>Biome 2.6.11 checks source files. Vitest 5.1.0 runs integration tests. CI also builds the app and tests standalone retail services.</td></tr>
         </tbody>
       </table>
       <h2>Follow an expense from approval to cash</h2>
