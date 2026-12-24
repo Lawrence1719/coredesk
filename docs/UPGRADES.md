@@ -45,13 +45,19 @@ pnpm build
 pnpm audit
 ```
 
-4. On GitHub, choose **Actions → CI → Run workflow**, select the candidate branch, then choose Node and PostgreSQL. Start with 24/17, then vary one axis (26/17 or 24/18) before trying the combination. The normal push/PR path stays at 24/17. A fresh service tests schema creation and repeat startup, **not** conversion of a populated database. For an application dependency upgrade, change the catalog on that branch; the menu changes only the runtimes.
+4. On GitHub, choose **Actions → CI → Run workflow**, select the candidate branch, then choose Node and PostgreSQL. Start with 24/17, then vary one axis (26/17 or 24/18 or 24/19) before trying the combination. The normal push/PR path stays at 24/17. A fresh service tests schema creation and repeat startup, **not** conversion of a populated database. For an application dependency upgrade, change the catalog on that branch; the menu changes only the runtimes.
 5. In staging, test sign-up/sign-in, organization switch, revoked access, module-off behavior, Inventory only, POS only and Shop. Receive 10, sell 3, retry the same sale, return 1: expect 8 units, one sale and one refund. Approve an expense, retry a failed settlement, verify one ledger post. Check relevant imports, exports, events and scheduled work. Keep outbound mail and payments in test mode.
 6. Record evidence, reviewer, rollout decision and recovery point below. Approval precedes production. After release check error rates, job backlog, login and sample balances. A failed check is an investigation, not an instruction to force installation.
 
 ## Database changes
 
 A **schema migration** changes application tables. Test it on an empty database and a sanitized restore of the previous version. Apply additions before switching readers/writers; backfill and reconcile before dropping old columns in a later release. Compare record counts, stock by location and cash by source, currency and posting day. Never rewrite a migration that others have applied.
+
+### Local PostgreSQL versions
+
+The [Compose service](../docker-compose.yml) selects a [matched image and data volume](../docker-compose.postgres.yml). Without `POSTGRES_MAJOR`, existing installations use PostgreSQL 17 and `pgdata`. New copies of [the environment example](../.env.example) select 19 and `pgdata19`. The 19 image mounts the parent directory because PostgreSQL 18+ uses a [versioned data path](https://github.com/docker-library/docs/blob/master/postgres/README.md#pgdata).
+
+Changing this setting switches clusters, **not** data. To move a local shop, stop writers, back up 17 with `pg_dump -Fc`, verify the archive, stop the old service and start 19 with `docker compose up -d --wait postgres`. Restore into the empty target with `pg_restore --exit-on-error` before running the launcher. Verify migration history, extensions, record counts and sign-in. To roll back before accepting writes, stop 19 and restore the previous setting. Never use `down -v` on a shop. Hosted databases are configured separately.
 
 A **PostgreSQL major change** changes the server and data format. Do not point a new major image at the old volume. Take a verified backup, check extension support (including `btree_gist`), create a separate target and rehearse dump/restore or [PostgreSQL’s supported upgrade procedure](https://www.postgresql.org/docs/current/upgrading.html). Time the cutover and validate the target with the intended runtime role. Keep the original volume and verified backup until reconciliation is signed off.
 
@@ -82,3 +88,10 @@ A **PostgreSQL major change** changes the server and data format. Do not point a
 - **Maintenance:** the [three overrides](../pnpm-workspace.yaml) target exact parent versions. When a parent changes, check the resolved children, remove obsolete overrides and rerun the audit, [spreadsheet tests](../tests/integration/spreadsheet.test.ts), migration check and production build. No database rollback is required. Restoring the old dependency set would reintroduce the findings; prefer a corrected build.
 
 For the next entry record: date and revision/PR, reason and advisories, old → new versions, migrations and compatibility, tested runtime combinations and workflow results, staging reviewer and decision, backup reference (not credentials), rollback plan and post-release outcome.
+
+### 2026-12-25 — Dependabot updates #1–#9
+
+- Local database: separate PostgreSQL 19 support as above; CI retains the production baseline of 17 and offers 19 for manual runs. No schema migrations or hosted database change.
+- Runtime: React and React DOM 19.3.0 → 19.3.1 with matching workspace development pins, React types 19.3.0 → 19.3.4, Postgres.js 4.1.0 → 4.3.0, Recharts 3.10.1 → 3.11.3. pdfmake 0.2.20 → 0.3.16 and types 0.2.11 → 0.3.6 use the [promise API](https://pdfmake.github.io/docs/0.3/migration-from-0.1/) and explicit browser font registration.
+- Tooling: Biome 2.6.6 → 2.6.11, checkout and setup-node v5 → v7, pnpm/action-setup v4 → v6. The audit-only job no longer tries to save an empty install cache. The advisory threshold is unchanged.
+- Recovery: roll the application and lockfile back together. Keep the selected local database major and volume paired; do not start the old Compose file against a 19 installation expecting to see its records.

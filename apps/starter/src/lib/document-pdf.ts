@@ -195,19 +195,22 @@ export function pdfDefinition(d: BusinessDocument): TDocumentDefinitions {
 // The browser bundle and its embedded font are lazy-loaded by the download button.
 // No document data, logo or shared-link token is sent to a conversion service.
 export async function downloadDocument(d: BusinessDocument) {
-  // The browser font bundle exposes the VFS directly in this release.
-  const vfs = fonts.vfs ?? (fonts as unknown as Record<string, string>)
+  pdfMake.addVirtualFileSystem(fonts)
   if (d.brand.logo) {
     const logo = new Image()
     logo.src = d.brand.logo
     await logo.decode()
   }
-  const file = pdfMake.createPdf(pdfDefinition(d), undefined, undefined, vfs)
-  await new Promise<void>((resolve, reject) => {
-    const timeout = setTimeout(() => reject(new Error("PDF generation timed out")), 45000)
-    file.download(documentFilename(d), () => {
-      clearTimeout(timeout)
-      resolve()
-    })
-  })
+  const file = pdfMake.createPdf(pdfDefinition(d))
+  let timeout: ReturnType<typeof setTimeout> | undefined
+  try {
+    await Promise.race([
+      file.download(documentFilename(d)),
+      new Promise<never>((_, reject) => {
+        timeout = setTimeout(() => reject(new Error("PDF generation timed out")), 45000)
+      }),
+    ])
+  } finally {
+    clearTimeout(timeout)
+  }
 }

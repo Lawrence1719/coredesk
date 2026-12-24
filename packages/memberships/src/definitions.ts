@@ -33,12 +33,7 @@ export type MembershipStatus = (typeof MEMBERSHIP_STATUSES)[number]
 
 /** What staff see: status plus whether the paid period has run out. */
 export type MembershipState =
-  | "active"
-  | "expiring"
-  | "expired"
-  | "paused"
-  | "cancelled"
-  | "upcoming"
+  "active" | "expiring" | "expired" | "paused" | "cancelled" | "upcoming"
 export const STATE_LABELS: Record<MembershipState, string> = {
   active: "Active",
   expiring: "Ending soon",

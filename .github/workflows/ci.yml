@@ -14,7 +14,7 @@ on:
       postgres:
         description: PostgreSQL major on a fresh runner (17 is the baseline)
         type: choice
-        options: ["17", "18"]
+        options: ["17", "18", "19"]
         default: "17"
 
 concurrency:

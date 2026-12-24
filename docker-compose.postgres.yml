@@ -1,0 +1,8 @@
+# Select the image and its matching volume together. Never mount the 17 cluster on 19.
+services:
+  pg17:
+    image: postgres:17-alpine
+    volumes: [pgdata:/var/lib/postgresql/data]
+  pg19:
+    image: postgres:19-alpine
+    volumes: [pgdata19:/var/lib/postgresql]

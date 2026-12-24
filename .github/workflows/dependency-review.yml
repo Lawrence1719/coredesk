@@ -26,5 +26,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
+          # Auditing the lockfile does not populate an install cache.
+          package-manager-cache: false
       - name: Report known security advisories from the lockfile
         run: pnpm audit --audit-level moderate
