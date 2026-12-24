@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "next typegen && tsc",
+    "demo:prepare": "tsx scripts/prepare-visitor.mts",
     "seed:demo": "tsx scripts/seed-demo.mts"
   },
   "dependencies": {

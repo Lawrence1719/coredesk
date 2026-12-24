@@ -4,6 +4,8 @@ import { scopedAccess } from "@templates/db/scope"
 import { headers } from "next/headers"
 import { redirect } from "next/navigation"
 
+import { demoOrgId, eligibleVisitor } from "./demo"
+import { demoEmail } from "./demo-policy"
 import { auth } from "./index"
 import type { Permissions } from "./permissions"
 
@@ -18,7 +20,15 @@ export class AuthError extends Error {
 
 /** Current session or null. Never trust anything from the client instead of this. */
 export async function getSession() {
-  return auth.api.getSession({ headers: await headers() })
+  const current = await auth.api.getSession({ headers: await headers() })
+  if (
+    current?.user.email === demoEmail &&
+    (!demoOrgId ||
+      current.session.activeOrganizationId !== demoOrgId ||
+      (await eligibleVisitor())?.id !== current.user.id)
+  )
+    return null
+  return current
 }
 
 /** For pages: signed-in user or redirect to sign-in. */

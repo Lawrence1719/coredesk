@@ -1,4 +1,4 @@
-import { auth } from "@templates/auth"
+import { auth, demoEmail } from "@templates/auth"
 import { roleLabel } from "@templates/auth/catalog"
 import { can, requireOrg } from "@templates/auth/guards"
 import { grantableRoles } from "@templates/auth/roles"
@@ -6,6 +6,7 @@ import { Card, PageHeader } from "@templates/ui/card"
 import type { Metadata } from "next"
 import { headers } from "next/headers"
 import Link from "next/link"
+import { redirect } from "next/navigation"
 
 import { CancelInvite, InviteForm, MemberActions } from "@/components/org"
 import { OrgNameForm } from "@/components/settings"
@@ -14,6 +15,7 @@ export const metadata: Metadata = { title: "Organization" }
 
 export default async function OrganizationSettingsPage() {
   const { user, orgId } = await requireOrg()
+  if (user.email === demoEmail) redirect("/dashboard")
   const [org, canManage, canEdit, grantable, canInvite] = await Promise.all([
     auth.api.getFullOrganization({ headers: await headers(), query: { organizationId: orgId } }),
     can({ member: ["update"] }),

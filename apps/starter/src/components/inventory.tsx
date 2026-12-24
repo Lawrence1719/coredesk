@@ -25,9 +25,10 @@ import {
   SubmitButton,
   Textarea,
 } from "@templates/ui/form"
+import { Dialog, DialogClose, DialogTrigger, ModalContent } from "@templates/ui/sheet"
 import { EmptyState } from "@templates/ui/states"
 import { notifyAction } from "@templates/ui/toast"
-import { Plus, Trash2 } from "lucide-react"
+import { Plus, Trash2, Warehouse } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useState, useTransition } from "react"
 import {
@@ -526,75 +527,99 @@ export function LocationEditor({
   const { pending, submit, errors, formError, reset } = useModuleAction<InventoryResult>()
   const router = useRouter()
   const [busy, start] = useTransition()
-  if (!open)
-    return location ? (
-      <div className="flex gap-1">
-        <Button variant="quiet" size="sm" onClick={() => setOpen(true)}>
-          Edit
-        </Button>
-        <ConfirmButton
-          confirmation={{
-            title: `${location.status === "active" ? "Archive" : "Restore"} ${location.name}?`,
-            confirmLabel: location.status === "active" ? "Archive" : "Restore",
-            tone: location.status === "active" ? "danger" : "default",
-          }}
-          variant="quiet"
-          size="sm"
-          disabled={busy}
-          onConfirm={() =>
-            start(async () => {
-              await notifyAction(
-                () => setLocationStatusAction(location.id, location.status === "active"),
-                location.status === "active" ? "Location archived" : "Location restored",
-              )
-              router.refresh()
-            })
-          }
-        >
-          {location.status === "active" ? "Archive" : "Restore"}
-        </ConfirmButton>
-      </div>
-    ) : (
-      <Button onClick={() => setOpen(true)}>
-        <Plus /> New location
-      </Button>
-    )
   return (
-    <ActionForm
-      pending={pending}
-      errors={errors}
-      noValidate
-      className="grid w-full gap-3 rounded-xl border p-4 sm:max-w-md"
-      onSubmit={(e) => {
-        e.preventDefault()
-        const f = new FormData(e.currentTarget)
-        submit(
-          () =>
-            saveLocationAction(location?.id ?? null, {
-              name: String(f.get("name") ?? ""),
-              address: String(f.get("address") ?? ""),
-            }),
-          () => setOpen(false),
-        )
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (pending) return
+        reset()
+        setOpen(next)
       }}
     >
-      <Input label="Name" name="name" defaultValue={location?.name} autoFocus maxLength={80} />
-      <Input
-        label="Address"
-        name="address"
-        defaultValue={location?.address ?? ""}
-        maxLength={500}
-      />
-      <ErrorText>{formError}</ErrorText>
-      <div className="flex gap-2">
-        <SubmitButton>{location ? "Save" : "Add location"}</SubmitButton>
-        <CancelButton
-          onClick={() => {
-            reset()
-            setOpen(false)
+      {location ? (
+        <div className="flex gap-1">
+          <DialogTrigger asChild>
+            <Button type="button" variant="quiet" size="sm" disabled={busy}>
+              Edit
+            </Button>
+          </DialogTrigger>
+          <ConfirmButton
+            confirmation={{
+              title: `${location.status === "active" ? "Archive" : "Restore"} ${location.name}?`,
+              confirmLabel: location.status === "active" ? "Archive" : "Restore",
+              tone: location.status === "active" ? "danger" : "default",
+            }}
+            variant="quiet"
+            size="sm"
+            disabled={busy}
+            onConfirm={() =>
+              start(async () => {
+                await notifyAction(
+                  () => setLocationStatusAction(location.id, location.status === "active"),
+                  location.status === "active" ? "Location archived" : "Location restored",
+                )
+                router.refresh()
+              })
+            }
+          >
+            {location.status === "active" ? "Archive" : "Restore"}
+          </ConfirmButton>
+        </div>
+      ) : (
+        <DialogTrigger asChild>
+          <Button type="button">
+            <Plus aria-hidden /> New location
+          </Button>
+        </DialogTrigger>
+      )}
+      <ModalContent
+        title={location ? "Edit location" : "New location"}
+        icon={<Warehouse aria-hidden />}
+        className="max-w-md"
+        busy={pending}
+      >
+        <ActionForm
+          pending={pending}
+          errors={errors}
+          noValidate
+          className="grid gap-5"
+          onSubmit={(e) => {
+            e.preventDefault()
+            const f = new FormData(e.currentTarget)
+            submit(
+              () =>
+                saveLocationAction(location?.id ?? null, {
+                  name: String(f.get("name") ?? ""),
+                  address: String(f.get("address") ?? ""),
+                }),
+              () => setOpen(false),
+            )
           }}
-        />
-      </div>
-    </ActionForm>
+        >
+          <Input
+            label="Location name"
+            name="name"
+            defaultValue={location?.name}
+            placeholder="Main warehouse"
+            autoFocus
+            required
+            maxLength={80}
+          />
+          <Input
+            label="Address (optional)"
+            name="address"
+            defaultValue={location?.address ?? ""}
+            maxLength={500}
+          />
+          <ErrorText>{formError}</ErrorText>
+          <FormActions className="justify-end">
+            <DialogClose asChild>
+              <CancelButton />
+            </DialogClose>
+            <SubmitButton>{location ? "Save changes" : "Add location"}</SubmitButton>
+          </FormActions>
+        </ActionForm>
+      </ModalContent>
+    </Dialog>
   )
 }

@@ -1,4 +1,4 @@
-import { auth } from "@templates/auth"
+import { auth, demoEmail } from "@templates/auth"
 import { unreadCount } from "@templates/notifications"
 import { CalendarProvider } from "@templates/ui/calendar-context"
 import { headers } from "next/headers"
@@ -26,8 +26,13 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       <Shell
         allowed={allowed}
         memberId={memberId}
-        user={{ name: user.name, email: user.email, image: user.image }}
-        orgs={orgs.map((o) => ({ id: o.id, name: o.name }))}
+        user={{
+          name: user.name,
+          email: user.email,
+          image: user.image,
+          demo: user.email === demoEmail,
+        }}
+        orgs={orgs.map((o) => ({ id: o.id, name: o.name, locked: user.email === demoEmail }))}
         activeOrgId={orgId}
         // Keyed by org so switching orgs resets the count.
         topbarActions={

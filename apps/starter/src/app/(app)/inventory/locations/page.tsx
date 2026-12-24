@@ -22,7 +22,7 @@ export default async function LocationsPage() {
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <PageHeader
-        title="Inventory"
+        title="Locations"
         description="Warehouses, stores, vans or shelves: anywhere you keep stock."
         actions={canManage && <LocationEditor />}
       />
@@ -37,7 +37,7 @@ export default async function LocationsPage() {
           <ul className="divide-y">
             {locations.map((l) => (
               <li key={l.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5">
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 basis-full wrap-anywhere sm:flex-1">
                   <p
                     className={cn(
                       "font-medium",

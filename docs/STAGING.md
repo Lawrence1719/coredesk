@@ -35,3 +35,43 @@ The hosted row is a plan, not a provisioned service. Use personal accounts only.
 - Do not rely on local-disk uploads in serverless hosting. Configure and test durable S3-compatible storage before demonstrating attachments. Without an email provider, email content goes to server logs; avoid sensitive data and restrict log access.
 - The hourly job schedule in the development example does not fit [Hobby cron limits](https://vercel.com/docs/schedules/cron-jobs/usage-and-pricing). Leave scheduled work off for a manual demo or test a daily schedule with a separate `CRON_SECRET`. Do not promise hourly reminders.
 - Keep the preview private until sign-up access, demo resets, rate limits and usage monitoring are reviewed. Only then add a demo link to the portfolio. If the demo fails, remove the link and pause the demo; never point it at development data. See [deployment and recovery](manual/index.html#launch) before a real launch.
+
+## Optional shared visitor sign-in
+
+This mode is for a **public, fictional** workspace, not a real business. It is off by
+default. The login shows an example address and decorative dots. The browser posts
+an empty object to Better Auth, never a password. Each visit gets a separate one-hour
+session for one shared, passwordless visitor identity. This adds a user and a
+membership, **not** a credential or a new account per visit. Existing accounts are
+not deleted. Public registration is disabled while the mode is on.
+
+1. In the isolated demo database, create the owner through normal sign-up first.
+   Use a public-safe name and email: business records can identify their authors.
+   Do not configure an outbound email provider. Never point this at a customer's DB.
+2. From the repository root, supply the demo database URL through your private shell
+   environment and run the following once, replacing the example owner address:
+
+   ```sh
+   DATABASE_URL="${NEON_DEMO_DIRECT_URL:?Use the isolated demo database}" \
+     pnpm --filter @templates/starter demo:prepare -- owner@example.test
+   ```
+
+   This creates **CoreDesk Demo** from scratch, not a copy of an existing business.
+   It refuses to repurpose an existing visitor. Save the printed organization ID.
+3. Sign in as the owner, select **CoreDesk Demo**, enable the desired modules and
+   prepare fictional customers, items and stock there. Only this workspace is shared.
+   Visitor edits, including deletions, persist for everyone. Personal views, permissions
+   and assignments can differ from the owner's. Visitors cannot administer identities,
+   change organizations, manage roles, send invoices or upload files.
+4. Set the printed `COREDESK_DEMO_ORG_ID` on the **CoreDesk** production project only
+   and redeploy. This changes the cookie namespace; sign back in using **Owner sign-in**
+   at `/sign-in?owner=1` to maintain the demo. The owner still needs their password.
+   A different membership, changed visitor role, attached login credential, changed
+   workspace slug or configured Resend key prevents visitor access.
+5. In a private window, verify **Sign in** goes to the demo dashboard, a fictional
+   customer created by the owner appears, and signing out leaves the owner signed in.
+   Check that `/sign-up` redirects and visitor account administration is unavailable.
+
+To stop visitor access, remove the variable and redeploy. This restores normal
+registration and login; it does not remove any data. To keep registration closed,
+take the demo offline instead. No scheduled reset or cleanup of business records runs.

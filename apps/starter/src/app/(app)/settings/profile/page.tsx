@@ -1,6 +1,8 @@
+import { demoEmail } from "@templates/auth"
 import { requireUser } from "@templates/auth/guards"
 import { Card, PageHeader } from "@templates/ui/card"
 import type { Metadata } from "next"
+import { redirect } from "next/navigation"
 
 import { ProfileForm } from "@/components/settings"
 
@@ -8,6 +10,7 @@ export const metadata: Metadata = { title: "Profile" }
 
 export default async function ProfilePage() {
   const { user } = await requireUser()
+  if (user.email === demoEmail) redirect("/dashboard")
   return (
     <div className="grid gap-8">
       <PageHeader title="Profile" description="Your personal account details." />

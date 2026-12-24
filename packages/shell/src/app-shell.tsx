@@ -112,6 +112,13 @@ function SidebarBody({
 function OrgSwitcher({ orgs, activeOrgId }: { orgs: ShellOrg[]; activeOrgId: string }) {
   const router = useRouter()
   const active = orgs.find((o) => o.id === activeOrgId)
+  if (active?.locked)
+    return (
+      <div className="px-1.5 py-1">
+        <p className="truncate text-sm font-medium">{active.name}</p>
+        <p className="text-xs text-muted-foreground">Shared demo · Fictional data only</p>
+      </div>
+    )
   return (
     <Dropdown>
       <DropdownTrigger asChild>
@@ -248,17 +255,21 @@ function UserMenu({ user }: { user: ShellUser }) {
           {user.email}
         </DropdownLabel>
         <DropdownSeparator />
-        <DropdownItem asChild>
-          <Link href="/settings/profile">
-            <User /> Profile
-          </Link>
-        </DropdownItem>
-        <DropdownItem asChild>
-          <Link href="/settings/organization">
-            <Settings /> Organization settings
-          </Link>
-        </DropdownItem>
-        <DropdownSeparator />
+        {!user.demo && (
+          <>
+            <DropdownItem asChild>
+              <Link href="/settings/profile">
+                <User /> Profile
+              </Link>
+            </DropdownItem>
+            <DropdownItem asChild>
+              <Link href="/settings/organization">
+                <Settings /> Organization settings
+              </Link>
+            </DropdownItem>
+            <DropdownSeparator />
+          </>
+        )}
         <DropdownItem onSelect={signOut}>
           <LogOut /> Sign out
         </DropdownItem>

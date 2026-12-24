@@ -3,45 +3,26 @@
 import { signIn, signUp } from "@templates/auth/client"
 import { Button } from "@templates/ui/button"
 import { friendlyError } from "@templates/ui/errors"
-import { ActionForm, ErrorText, Labeled, SubmitButton } from "@templates/ui/form"
-import {
-  ArrowRight,
-  Eye,
-  EyeOff,
-  LockKeyhole,
-  type LucideIcon,
-  Mail,
-  UserRound,
-} from "lucide-react"
+import { ActionForm, ErrorText, SubmitButton } from "@templates/ui/form"
+import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail, UserRound } from "lucide-react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
-import { type ComponentProps, useState } from "react"
+import { useState } from "react"
 
 import styles from "@/app/(auth)/auth.module.css"
+import { EntryField } from "@/app/(auth)/entry-field"
 
-function AuthField({
-  label,
-  icon: Icon,
-  hint,
-  children,
-  ...input
-}: ComponentProps<"input"> & { label: string; icon: LucideIcon; hint?: string }) {
-  return (
-    <Labeled label={label} hint={hint} className={styles.field}>
-      {(id, describedBy) => (
-        <div className={styles.control}>
-          <Icon aria-hidden="true" size={18} strokeWidth={1.75} />
-          <input {...input} id={id} aria-describedby={describedBy} required />
-          {children}
-        </div>
-      )}
-    </Labeled>
-  )
-}
-
-export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
+export function AuthForm({
+  mode,
+  visitorEmail,
+}: {
+  mode: "sign-in" | "sign-up"
+  visitorEmail?: string
+}) {
   const router = useRouter()
-  const next = useSearchParams().get("next") ?? "/dashboard"
+  const params = useSearchParams()
+  const next = params.get("next") ?? "/dashboard"
+  const demo = visitorEmail && params.get("owner") !== "1"
   const [error, setError] = useState<string | null>(null)
   const [visible, setVisible] = useState(false)
   const [pending, setPending] = useState(false)
@@ -51,6 +32,21 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
     setPending(true)
     try {
       setError(null)
+      if (demo) {
+        const response = await fetch("/api/auth/sign-in/demo", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: "{}",
+        })
+        if (!response.ok)
+          return setError(
+            response.status === 429
+              ? "Too many attempts. Please wait a minute and try again."
+              : "The demo is unavailable right now. Please try again later.",
+          )
+        window.location.replace("/dashboard")
+        return
+      }
       const form = new FormData(e.currentTarget)
       const email = String(form.get("email"))
       const password = String(form.get("password"))
@@ -73,15 +69,19 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
   const isSignUp = mode === "sign-up"
   return (
     <section className={styles.panel} aria-labelledby="auth-heading">
-      <h1 id="auth-heading">{isSignUp ? "Create an account" : "Welcome back"}</h1>
+      <h1 id="auth-heading">
+        {demo ? "Try CoreDesk" : isSignUp ? "Create an account" : "Welcome back"}
+      </h1>
       <p className={styles.description}>
-        {isSignUp
-          ? "Get started with your CoreDesk workspace."
-          : "Sign in to your CoreDesk workspace."}
+        {demo
+          ? "Sign in to the demo. No password needed."
+          : isSignUp
+            ? "Get started with your CoreDesk workspace."
+            : "Sign in to your CoreDesk workspace."}
       </p>
       <ActionForm pending={pending} onSubmit={onSubmit} className={styles.form}>
         {isSignUp && (
-          <AuthField
+          <EntryField
             label="Name"
             icon={UserRound}
             name="name"
@@ -89,36 +89,59 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
             placeholder="Your full name"
           />
         )}
-        <AuthField
-          label="Email"
-          icon={Mail}
-          name="email"
-          type="email"
-          autoComplete="email"
-          placeholder="you@company.com"
-        />
-        <AuthField
-          label="Password"
-          icon={LockKeyhole}
-          name="password"
-          type={visible ? "text" : "password"}
-          minLength={10}
-          autoComplete={isSignUp ? "new-password" : "current-password"}
-          autoCapitalize="none"
-          spellCheck={false}
-          placeholder={isSignUp ? "Create a password" : "Enter your password"}
-          hint={isSignUp ? "Use at least 10 characters." : undefined}
-        >
-          <Button
-            type="button"
-            variant="quiet"
-            size="icon"
-            aria-label={visible ? "Hide password" : "Show password"}
-            onClick={() => setVisible(!visible)}
-          >
-            {visible ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
-          </Button>
-        </AuthField>
+        {demo ? (
+          <>
+            <EntryField
+              label="Email"
+              icon={Mail}
+              type="email"
+              value={visitorEmail}
+              readOnly
+              autoComplete="off"
+            />
+            <EntryField
+              label="Password"
+              icon={LockKeyhole}
+              type="text"
+              value="••••••••••••"
+              readOnly
+              autoComplete="off"
+            />
+          </>
+        ) : (
+          <>
+            <EntryField
+              label="Email"
+              icon={Mail}
+              name="email"
+              type="email"
+              autoComplete="email"
+              placeholder="you@company.com"
+            />
+            <EntryField
+              label="Password"
+              icon={LockKeyhole}
+              name="password"
+              type={visible ? "text" : "password"}
+              minLength={10}
+              autoComplete={isSignUp ? "new-password" : "current-password"}
+              autoCapitalize="none"
+              spellCheck={false}
+              placeholder={isSignUp ? "Create a password" : "Enter your password"}
+              hint={isSignUp ? "Use at least 10 characters." : undefined}
+            >
+              <Button
+                type="button"
+                variant="quiet"
+                size="icon"
+                aria-label={visible ? "Hide password" : "Show password"}
+                onClick={() => setVisible(!visible)}
+              >
+                {visible ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
+              </Button>
+            </EntryField>
+          </>
+        )}
         <ErrorText>{error}</ErrorText>
         <SubmitButton
           className={styles.submit}
@@ -128,14 +151,27 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
           <ArrowRight aria-hidden data-icon="inline-end" />
         </SubmitButton>
       </ActionForm>
-      <p className={styles.switchMode}>
-        {isSignUp ? "Already have an account? " : "Don’t have an account? "}
-        <Link
-          href={`${isSignUp ? "/sign-in" : "/sign-up"}${next !== "/dashboard" ? `?next=${encodeURIComponent(next)}` : ""}`}
-        >
-          {isSignUp ? "Sign in" : "Sign up"}
-        </Link>
-      </p>
+      {visitorEmail ? (
+        <div className={styles.switchMode}>
+          {demo && (
+            <p className="mb-3 text-balance">
+              Changes are visible to other visitors. Use fictional data only.
+            </p>
+          )}
+          <Link href={demo ? "/sign-in?owner=1" : "/sign-in"}>
+            {demo ? "Owner sign-in" : "Back to demo"}
+          </Link>
+        </div>
+      ) : (
+        <p className={styles.switchMode}>
+          {isSignUp ? "Already have an account? " : "Don’t have an account? "}
+          <Link
+            href={`${isSignUp ? "/sign-in" : "/sign-up"}${next !== "/dashboard" ? `?next=${encodeURIComponent(next)}` : ""}`}
+          >
+            {isSignUp ? "Sign in" : "Sign up"}
+          </Link>
+        </p>
+      )}
     </section>
   )
 }

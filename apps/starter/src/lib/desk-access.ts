@@ -1,4 +1,5 @@
 import "server-only"
+import { demoEmail } from "@templates/auth"
 import { requireOrg } from "@templates/auth/guards"
 import { isModuleKey } from "@templates/core/modules"
 import { isOrgOwner } from "@templates/features"
@@ -17,6 +18,7 @@ export const deskAccess = cache(async () => {
   ])
   const allowed = hrefs.filter(
     (h) =>
+      (user.email !== demoEmail || !["/settings/profile", "/settings/organization"].includes(h)) &&
       (h !== "/settings/setup" || owner) &&
       (h !== "/settings/custom-fields" ||
         features.modules.crm ||

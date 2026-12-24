@@ -7,6 +7,7 @@ import { organization } from "better-auth/plugins"
 import { eq } from "drizzle-orm"
 
 import { auditHooks, type GetSession, leaveAuditHook } from "./audit-hooks"
+import { demoOrgId, demoPlugin, guardDemo } from "./demo"
 import { env } from "./env"
 import { combineHooks, notificationHooks, sendInvitationEmail } from "./notification-hooks"
 import { ac, roles } from "./permissions"
@@ -39,23 +40,28 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
     minPasswordLength: 10,
+    disableSignUp: Boolean(demoOrgId),
   },
   session: {
     expiresIn: 60 * 60 * 24 * 7, // 7 days
     updateAge: 60 * 60 * 24, // refresh daily while active
+    disableSessionRefresh: Boolean(demoOrgId),
   },
   rateLimit: {
     enabled: true,
     window: 60,
     max: 100,
     customRules: {
+      "/sign-in/demo": { window: 60, max: 5 },
       "/sign-in/email": { window: 60, max: 5 },
       "/sign-up/email": { window: 60, max: 3 },
     },
   },
-  hooks: { after: leaveAuditHook },
+  hooks: { before: guardDemo, after: leaveAuditHook },
   advanced: {
     database: { generateId: "uuid" },
+    // Switching demo mode on or off must not reuse the other mode's sessions.
+    ...(demoOrgId ? { cookiePrefix: "coredesk-demo" } : {}),
     // Always enforce CSRF/origin checks (Better Auth skips them when NODE_ENV=test).
     disableOriginCheck: false,
   },
@@ -80,9 +86,13 @@ export const auth = betterAuth({
       ),
       sendInvitationEmail,
     }),
+    ...(demoOrgId ? [demoPlugin] : []),
     nextCookies(), // must stay last
   ],
 })
 
 export type Session = typeof auth.$Infer.Session
+
+export { demoOrgId } from "./demo"
+export { demoEmail } from "./demo-policy"
 export { roles }

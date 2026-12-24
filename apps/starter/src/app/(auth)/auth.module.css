@@ -114,6 +114,8 @@
 
 .entry {
   display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
   padding: 4.5rem var(--gutter);
 }
@@ -131,7 +133,53 @@
   text-wrap: balance;
 }
 
+.steps {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 2rem;
+  font-size: 0.875rem;
+  font-weight: 550;
+  color: var(--muted-foreground);
+}
+
+.steps li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.steps li:first-child {
+  flex: 1;
+  color: var(--link);
+}
+
+.steps li:first-child::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  margin-left: 0.5rem;
+  background: var(--border);
+}
+
+.steps span {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  font-size: 0.8125rem;
+}
+
+.steps [aria-current] span {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-foreground);
+}
+
 .description {
+  overflow-wrap: anywhere;
   margin-top: 0.55rem;
   font-size: 0.975rem;
   color: var(--muted-foreground);
