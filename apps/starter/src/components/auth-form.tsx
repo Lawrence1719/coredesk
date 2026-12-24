@@ -1,18 +1,49 @@
 "use client"
 
 import { signIn, signUp } from "@templates/auth/client"
-import { Card } from "@templates/ui/card"
+import { Button } from "@templates/ui/button"
 import { friendlyError } from "@templates/ui/errors"
-import { ActionForm, ErrorText, Field, SubmitButton } from "@templates/ui/form"
-import Image from "next/image"
+import { ActionForm, ErrorText, Labeled, SubmitButton } from "@templates/ui/form"
+import {
+  ArrowRight,
+  Eye,
+  EyeOff,
+  LockKeyhole,
+  type LucideIcon,
+  Mail,
+  UserRound,
+} from "lucide-react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
-import { useState } from "react"
+import { type ComponentProps, useState } from "react"
+
+import styles from "@/app/(auth)/auth.module.css"
+
+function AuthField({
+  label,
+  icon: Icon,
+  hint,
+  children,
+  ...input
+}: ComponentProps<"input"> & { label: string; icon: LucideIcon; hint?: string }) {
+  return (
+    <Labeled label={label} hint={hint} className={styles.field}>
+      {(id, describedBy) => (
+        <div className={styles.control}>
+          <Icon aria-hidden="true" size={18} strokeWidth={1.75} />
+          <input {...input} id={id} aria-describedby={describedBy} required />
+          {children}
+        </div>
+      )}
+    </Labeled>
+  )
+}
 
 export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
   const router = useRouter()
   const next = useSearchParams().get("next") ?? "/dashboard"
   const [error, setError] = useState<string | null>(null)
+  const [visible, setVisible] = useState(false)
   const [pending, setPending] = useState(false)
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -41,37 +72,70 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
 
   const isSignUp = mode === "sign-up"
   return (
-    <Card className="w-full max-w-sm">
-      <div className="mb-6 flex items-center gap-2 text-lg font-semibold tracking-tight">
-        <Image src="/icon.svg" width={26} height={26} alt="" unoptimized />
-        CoreDesk
-      </div>
-      <h1 className="text-xl font-semibold">{isSignUp ? "Create an account" : "Sign in"}</h1>
-      <ActionForm pending={pending} onSubmit={onSubmit} className="mt-6 grid gap-4">
-        {isSignUp && <Field label="Name" name="name" required autoComplete="name" />}
-        <Field label="Email" name="email" type="email" required autoComplete="email" />
-        <Field
+    <section className={styles.panel} aria-labelledby="auth-heading">
+      <h1 id="auth-heading">{isSignUp ? "Create an account" : "Welcome back"}</h1>
+      <p className={styles.description}>
+        {isSignUp
+          ? "Get started with your CoreDesk workspace."
+          : "Sign in to your CoreDesk workspace."}
+      </p>
+      <ActionForm pending={pending} onSubmit={onSubmit} className={styles.form}>
+        {isSignUp && (
+          <AuthField
+            label="Name"
+            icon={UserRound}
+            name="name"
+            autoComplete="name"
+            placeholder="Your full name"
+          />
+        )}
+        <AuthField
+          label="Email"
+          icon={Mail}
+          name="email"
+          type="email"
+          autoComplete="email"
+          placeholder="you@company.com"
+        />
+        <AuthField
           label="Password"
+          icon={LockKeyhole}
           name="password"
-          type="password"
-          required
+          type={visible ? "text" : "password"}
           minLength={10}
           autoComplete={isSignUp ? "new-password" : "current-password"}
-        />
+          autoCapitalize="none"
+          spellCheck={false}
+          placeholder={isSignUp ? "Create a password" : "Enter your password"}
+          hint={isSignUp ? "Use at least 10 characters." : undefined}
+        >
+          <Button
+            type="button"
+            variant="quiet"
+            size="icon"
+            aria-label={visible ? "Hide password" : "Show password"}
+            onClick={() => setVisible(!visible)}
+          >
+            {visible ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
+          </Button>
+        </AuthField>
         <ErrorText>{error}</ErrorText>
-        <SubmitButton pendingLabel="Please wait…">
+        <SubmitButton
+          className={styles.submit}
+          pendingLabel={isSignUp ? "Creating account…" : "Signing in…"}
+        >
           {isSignUp ? "Create account" : "Sign in"}
+          <ArrowRight aria-hidden data-icon="inline-end" />
         </SubmitButton>
       </ActionForm>
-      <p className="mt-4 text-sm text-muted-foreground">
-        {isSignUp ? "Already have an account? " : "No account yet? "}
+      <p className={styles.switchMode}>
+        {isSignUp ? "Already have an account? " : "Don’t have an account? "}
         <Link
-          className="underline"
           href={`${isSignUp ? "/sign-in" : "/sign-up"}${next !== "/dashboard" ? `?next=${encodeURIComponent(next)}` : ""}`}
         >
           {isSignUp ? "Sign in" : "Sign up"}
         </Link>
       </p>
-    </Card>
+    </section>
   )
 }
