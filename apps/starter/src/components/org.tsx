@@ -15,6 +15,46 @@ const slugify = (s: string) =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "")
 
+export function ChooseOrganization({ orgs }: { orgs: { id: string; name: string }[] }) {
+  const [pending, setPending] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  async function openOrganization(organizationId: string) {
+    setPending(organizationId)
+    setError(null)
+    try {
+      const result = await organization.setActive({ organizationId })
+      if (!result.error) {
+        // Start with a fresh router cache for the selected organization.
+        window.location.replace("/dashboard")
+        return
+      }
+      setError(result.error.message ?? "Could not open this organization.")
+    } catch (error) {
+      setError(friendlyError(error))
+    }
+    setPending(null)
+  }
+
+  return (
+    <div className="mt-5 grid gap-2">
+      {orgs.map((org) => (
+        <Button
+          key={org.id}
+          type="button"
+          variant="ghost"
+          className="h-auto justify-start break-all py-3 text-left"
+          disabled={pending !== null}
+          onClick={() => openOrganization(org.id)}
+        >
+          {pending === org.id ? "Opening…" : org.name}
+        </Button>
+      ))}
+      <ErrorText>{error}</ErrorText>
+    </div>
+  )
+}
+
 export function CreateOrgForm() {
   const router = useRouter()
   const [error, setError] = useState<string | null>(null)

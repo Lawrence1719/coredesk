@@ -12,6 +12,36 @@ describe("authentication", () => {
     expect((await client.call("/get-session")).data).toBeNull()
   })
 
+  it("opens the only organization on a fresh sign-in", async () => {
+    const owner = await newOrgOwner()
+    await owner.client.call("/sign-out", {})
+    const returning = new TestClient()
+    const login = await returning.call("/sign-in/email", { email: owner.email, password: PASSWORD })
+    expect(login.status).toBe(200)
+    const session = await returning.call("/get-session")
+    expect(session.data.session.activeOrganizationId).toBe(owner.orgId)
+  })
+
+  it("leaves the choice to the user when multiple organizations are available", async () => {
+    const owner = await newOrgOwner()
+    const second = await owner.client.call("/organization/create", {
+      name: "Second",
+      slug: `second-${owner.id}`,
+    })
+    expect(second.status).toBe(200)
+    const returning = new TestClient()
+    await returning.call("/sign-in/email", { email: owner.email, password: PASSWORD })
+    const session = await returning.call("/get-session")
+    expect(session.data.session.activeOrganizationId).toBeNull()
+    const orgs = await returning.call("/organization/list")
+    expect(orgs.data).toHaveLength(2)
+    const choice = await returning.call("/organization/set-active", { organizationId: owner.orgId })
+    expect(choice.status).toBe(200)
+    expect((await returning.call("/get-session")).data.session.activeOrganizationId).toBe(
+      owner.orgId,
+    )
+  })
+
   it("rejects a wrong password", async () => {
     const { email } = await newUser()
     const res = await new TestClient().call("/sign-in/email", {

@@ -4,6 +4,7 @@ import { betterAuth } from "better-auth"
 import { drizzleAdapter } from "better-auth/adapters/drizzle"
 import { nextCookies } from "better-auth/next-js"
 import { organization } from "better-auth/plugins"
+import { eq } from "drizzle-orm"
 
 import { auditHooks, type GetSession, leaveAuditHook } from "./audit-hooks"
 import { env } from "./env"
@@ -18,6 +19,23 @@ export const auth = betterAuth({
   secret: env.BETTER_AUTH_SECRET,
   baseURL: env.BETTER_AUTH_URL,
   database: drizzleAdapter(db, { provider: "pg", schema }),
+  databaseHooks: {
+    session: {
+      create: {
+        before: async (session) => {
+          // A fresh session has no active org. Only choose when membership is unambiguous.
+          const memberships = await db
+            .select({ orgId: schema.member.organizationId })
+            .from(schema.member)
+            .where(eq(schema.member.userId, session.userId))
+            .limit(2)
+          const [only] = memberships
+          if (!only || memberships.length !== 1) return
+          return { data: { ...session, activeOrganizationId: only.orgId } }
+        },
+      },
+    },
+  },
   emailAndPassword: {
     enabled: true,
     minPasswordLength: 10,
