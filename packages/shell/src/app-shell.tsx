@@ -2,6 +2,7 @@
 
 import { organization } from "@templates/auth/client"
 import { Button } from "@templates/ui/button"
+import { cn } from "@templates/ui/cn"
 import { confirm } from "@templates/ui/confirm"
 import {
   Dropdown,
@@ -29,8 +30,15 @@ import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { useEffect, useRef, useState } from "react"
 import { CommandPalette, useOpenPalette } from "./command-palette"
-import { currentPage, NavLinks } from "./nav"
-import { pageSections, railLayout, readFavorites, visibleNavigation } from "./navigation"
+import { currentPage, NavLinks, SidebarFrame, SidebarToggle } from "./nav"
+import {
+  defaultSidebars,
+  pageSections,
+  railLayout,
+  readFavorites,
+  readSidebars,
+  visibleNavigation,
+} from "./navigation"
 import { OrganizationPicture } from "./organization-picture"
 import { useSignOut } from "./sign-out"
 import { ThemeToggle } from "./theme"
@@ -65,7 +73,6 @@ export function AppShell({
   topbarActions,
   children,
 }: Props) {
-  const [folded, setFolded] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   useEffect(() => {
     if (!menuOpen) return
@@ -79,15 +86,16 @@ export function AppShell({
   const nav = visibleNavigation(allNav, allowed)
   const scope = JSON.stringify([activeOrgId, preferenceScope ?? user.email])
   const favorites = useFavorites("coredesk:workspaces:" + scope)
+  const sidebars = useSidebars("coredesk:sidebars:" + scope)
   const shared = { nav, orgs, activeOrgId, user, favorites }
   return (
     <CommandPalette groups={nav} recordSearch={recordSearch}>
       <div className="flex min-h-dvh">
-        <WorkspaceNav key={scope} {...shared} folded={folded} />
+        <WorkspaceNav key={scope} {...shared} sidebars={sidebars} />
         <div className="flex min-w-0 flex-1 flex-col">
           <Topbar
-            folded={folded}
-            toggle={() => setFolded((v) => !v)}
+            folded={sidebars.folded}
+            toggle={() => sidebars.toggle("folded")}
             user={user}
             actions={topbarActions}
           >
@@ -98,12 +106,7 @@ export function AppShell({
                 </Button>
               </SheetTrigger>
               <SheetContent title="Navigation" className="w-96 max-w-full">
-                <WorkspaceNav
-                  key={scope}
-                  {...shared}
-                  folded={false}
-                  onNavigate={() => setMenuOpen(false)}
-                />
+                <WorkspaceNav key={scope} {...shared} onNavigate={() => setMenuOpen(false)} />
               </SheetContent>
             </Sheet>
           </Topbar>
@@ -114,25 +117,39 @@ export function AppShell({
   )
 }
 
-function useFavorites(key: string) {
-  const [saved, setSaved] = useState<{ key: string; names: string[] }>()
+// Read after hydration, and never reuse one membership's settings for another.
+function usePreference<T>(key: string, read: (raw: string | null) => T, fallback: T) {
+  const [saved, setSaved] = useState<{ key: string; value: T }>()
   useEffect(() => {
     try {
-      setSaved({ key, names: readFavorites(localStorage.getItem(key)) })
+      setSaved({ key, value: read(localStorage.getItem(key)) })
     } catch {
-      // Navigation still works if the browser blocks storage.
-      setSaved({ key, names: [] })
+      // Storage can be blocked; the default and in-memory changes still work.
     }
-  }, [key])
-  const names = saved?.key === key ? saved.names : []
-  function toggle(name: string) {
-    const next = names.includes(name) ? names.filter((n) => n !== name) : [...names, name]
-    setSaved({ key, names: next })
+  }, [key, read])
+  function save(value: T) {
+    setSaved({ key, value })
     try {
-      localStorage.setItem(key, JSON.stringify(next))
+      localStorage.setItem(key, JSON.stringify(value))
     } catch {
       // Keep the in-memory selection for this session.
     }
+  }
+  return [saved?.key === key ? saved.value : fallback, save] as const
+}
+
+function useSidebars(key: string) {
+  const [state, save] = usePreference(key, readSidebars, defaultSidebars)
+  function toggle(field: keyof typeof state) {
+    save({ ...state, [field]: !state[field] })
+  }
+  return { ...state, toggle }
+}
+
+function useFavorites(key: string) {
+  const [names, save] = usePreference(key, readFavorites, [])
+  function toggle(name: string) {
+    save(names.includes(name) ? names.filter((n) => n !== name) : [...names, name])
   }
   return { names, toggle }
 }
@@ -141,7 +158,8 @@ function OrgSwitcher({
   orgs,
   activeOrgId,
   inRail = false,
-}: Pick<Props, "orgs" | "activeOrgId"> & { inRail?: boolean }) {
+  compact = false,
+}: Pick<Props, "orgs" | "activeOrgId"> & { inRail?: boolean; compact?: boolean }) {
   const router = useRouter()
   const active = orgs.find((o) => o.id === activeOrgId)
   const name = active?.name ?? "Organizations"
@@ -154,7 +172,11 @@ function OrgSwitcher({
       />
       <span
         className={
-          inRail ? "flex max-w-full items-center gap-0.5" : "flex min-w-0 flex-1 items-center gap-2"
+          compact
+            ? "sr-only"
+            : inRail
+              ? "flex max-w-full items-center gap-0.5"
+              : "flex min-w-0 flex-1 items-center gap-2"
         }
       >
         <span className={inRail ? "truncate" : "flex-1 truncate"}>{name}</span>
@@ -193,7 +215,8 @@ function OrgSwitcher({
       <DropdownTrigger asChild>
         <button
           type="button"
-          title={name}
+          title={compact ? undefined : name}
+          data-nav-hint={compact ? name : undefined}
           aria-label={`Switch organization: ${name}`}
           className={
             inRail
@@ -257,6 +280,7 @@ function Topbar({
         className="hidden lg:inline-flex"
         aria-expanded={!folded}
         aria-controls="workspace-pages"
+        title={folded ? "Show module sidebar" : "Hide module sidebar"}
         aria-label={folded ? "Show sidebar" : "Hide sidebar"}
         onClick={toggle}
       >
@@ -337,11 +361,11 @@ function WorkspaceNav({
   orgs,
   activeOrgId,
   user,
-  folded,
+  sidebars,
   favorites,
   onNavigate,
 }: Pick<Props, "nav" | "orgs" | "activeOrgId" | "user"> & {
-  folded: boolean
+  sidebars?: ReturnType<typeof useSidebars>
   favorites: ReturnType<typeof useFavorites>
   onNavigate?: () => void
 }) {
@@ -359,15 +383,18 @@ function WorkspaceNav({
   const rail = useRef<HTMLElement>(null)
   const pages = useRef<HTMLDivElement>(null)
   const selected = group?.rail
+  const compactRail = !!sidebars?.compactRail
+  const compactPages = !!selected && !!sidebars?.compactPages
+  const folded = !!sidebars?.folded
   const pinned = !!selected && favorites.names.includes(selected)
   useEffect(() => {
     if (selected)
       rail.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: "nearest" })
-  }, [selected, pinned])
+  }, [selected, pinned, compactRail])
   useEffect(() => {
     if (!folded && selected && href)
       pages.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest" })
-  }, [selected, href, folded])
+  }, [selected, href, folded, compactPages])
   if (!group) return null
   const mobile = !!onNavigate
   const layout = railLayout(nav, favorites.names)
@@ -376,15 +403,20 @@ function WorkspaceNav({
     if (!target) return null
     const Icon = g.icon ?? target.icon
     const props = {
-      title: g.label,
+      title: compactRail ? undefined : g.label,
+      "data-nav-hint": compactRail ? (g.label ?? g.rail) : undefined,
       "aria-current": g === group ? ("true" as const) : undefined,
-      className:
-        "relative flex w-full min-h-[clamp(2.75rem,6.8dvh,3.5rem)] flex-col items-center justify-center gap-1 rounded-lg text-[11px] font-medium leading-tight transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white aria-current:bg-[#406ba6] aria-current:text-white",
+      className: cn(
+        "relative flex w-full flex-col items-center justify-center gap-1 rounded-lg text-[11px] font-medium leading-tight transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white aria-current:bg-[#406ba6] aria-current:text-white",
+        compactRail ? "min-h-11" : "min-h-[clamp(2.75rem,6.8dvh,3.5rem)]",
+      ),
     }
     const content = (
       <>
         <Icon aria-hidden className="size-[19px] shrink-0" />
-        <span className="max-w-full [overflow-wrap:anywhere]">{g.rail ?? g.label}</span>
+        <span className={compactRail ? "sr-only" : "max-w-full [overflow-wrap:anywhere]"}>
+          {g.rail ?? g.label}
+        </span>
         {layout.pinned.includes(g) && (
           <Star
             aria-hidden
@@ -405,19 +437,24 @@ function WorkspaceNav({
   }
   const label = (pinned ? "Remove from favorites: " : "Add to favorites: ") + group.label
   return (
-    <aside
-      className={
-        mobile ? "flex min-h-0 flex-1" : "sticky top-0 hidden h-dvh shrink-0 border-r lg:flex"
-      }
-    >
+    <SidebarFrame mobile={mobile}>
       {selected && (
         <nav
           ref={rail}
+          id={mobile ? undefined : "workspace-rail"}
           aria-label="Main workspaces"
-          className="flex w-20 shrink-0 flex-col overflow-y-auto bg-[#152441] py-1.5 text-[#dae5fa] lg:w-[84px]"
+          className={cn(
+            "flex shrink-0 flex-col overflow-x-hidden overflow-y-auto bg-[#152441] pt-1.5 text-[#dae5fa] motion-safe:transition-[width] motion-safe:duration-200",
+            mobile ? "w-20 pb-1.5" : compactRail ? "w-14" : "w-[84px]",
+          )}
         >
-          <div className="mx-1.5 mb-1 shrink-0 border-b border-white/15 pb-1.5">
-            <OrgSwitcher orgs={orgs} activeOrgId={activeOrgId} inRail />
+          <div
+            className={cn(
+              "mx-1.5 mb-1 shrink-0 border-b border-white/15",
+              compactRail ? "min-h-[50px] pb-1" : "pb-1.5",
+            )}
+          >
+            <OrgSwitcher orgs={orgs} activeOrgId={activeOrgId} inRail compact={compactRail} />
           </div>
           {layout.start.length > 0 && (
             <div className="mx-1.5 grid gap-0.5 border-b border-white/15 pb-1">
@@ -450,20 +487,41 @@ function WorkspaceNav({
               {layout.end.map(renderWorkspace)}
             </div>
           )}
+          {sidebars && (
+            <div className="mt-1 flex h-14 shrink-0 items-center justify-center border-t border-white/15">
+              <SidebarToggle
+                rail
+                compact={compactRail}
+                onClick={() => sidebars.toggle("compactRail")}
+              />
+            </div>
+          )}
         </nav>
       )}
       <div
         id={mobile ? undefined : "workspace-pages"}
         hidden={folded}
-        className={
-          folded
-            ? "hidden"
-            : "flex min-w-0 flex-1 flex-col bg-[#f6f8fc] lg:w-56 lg:flex-none dark:bg-sidebar"
-        }
+        className={cn(
+          "min-w-0 flex-col overflow-hidden bg-[#f6f8fc] motion-safe:transition-[width] motion-safe:duration-200 dark:bg-sidebar",
+          folded ? "hidden" : "flex",
+          mobile ? "flex-1" : compactPages ? "w-14" : "w-56",
+        )}
       >
-        <div className="flex min-h-14 shrink-0 items-center gap-1 border-b px-3">
+        <div
+          className={cn(
+            "flex min-h-14 shrink-0 items-center gap-1 border-b px-3",
+            compactPages && "justify-center",
+            compactPages && group.placement && "sr-only",
+          )}
+        >
           {selected ? (
-            <h2 className="min-w-0 flex-1 pl-2 text-lg font-semibold leading-tight tracking-tight">
+            <h2
+              className={
+                compactPages
+                  ? "sr-only"
+                  : "min-w-0 flex-1 pl-2 text-lg font-semibold leading-tight tracking-tight"
+              }
+            >
               {group.label}
             </h2>
           ) : (
@@ -476,7 +534,8 @@ function WorkspaceNav({
               size="icon"
               variant="quiet"
               aria-label={label}
-              title={label}
+              title={compactPages ? undefined : label}
+              data-nav-hint={compactPages ? label : undefined}
               aria-pressed={pinned}
               onClick={() => favorites.toggle(selected)}
               className="size-11 lg:size-8"
@@ -499,15 +558,34 @@ function WorkspaceNav({
           key={selected}
           className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-width:thin]"
         >
-          <NavLinks groups={selected ? pageSections(group.items) : nav} onNavigate={onNavigate} />
+          <NavLinks
+            compact={compactPages}
+            groups={selected ? pageSections(group.items) : nav}
+            onNavigate={onNavigate}
+          />
         </div>
-        {!mobile && (
-          <div className="border-t px-5 py-3 text-sm">
-            <p className="truncate font-medium">{user.name}</p>
-            <p className="truncate text-xs text-muted-foreground">{user.email}</p>
+        {sidebars && (
+          <div
+            className={cn(
+              "flex h-14 shrink-0 items-center border-t text-sm",
+              compactPages ? "justify-center" : "gap-2 pl-5 pr-3",
+            )}
+          >
+            {!compactPages && (
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-medium">{user.name}</p>
+                <p className="truncate text-xs text-muted-foreground">{user.email}</p>
+              </div>
+            )}
+            {selected && (
+              <SidebarToggle
+                compact={compactPages}
+                onClick={() => sidebars.toggle("compactPages")}
+              />
+            )}
           </div>
         )}
       </div>
-    </aside>
+    </SidebarFrame>
   )
 }

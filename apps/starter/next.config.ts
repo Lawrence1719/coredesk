@@ -6,6 +6,8 @@ import type { NextConfig } from "next"
 if (existsSync("../../.env")) process.loadEnvFile("../../.env")
 
 const nextConfig: NextConfig = {
+  // Keep the workspace sidebar toggle reachable in development.
+  devIndicators: { position: "bottom-right" },
   // Load ExcelJS in Node so unzipper's unused S3 adapter isn't bundled.
   serverExternalPackages: ["exceljs"],
   // Workspace packages ship TypeScript source, so Next compiles them.

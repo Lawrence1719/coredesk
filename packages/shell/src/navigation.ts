@@ -31,6 +31,21 @@ export function readFavorites(raw: string | null): string[] {
   }
 }
 
+export const defaultSidebars = { compactRail: true, compactPages: false, folded: false }
+
+export function readSidebars(raw: string | null) {
+  try {
+    const data = JSON.parse(raw ?? "null")
+    return {
+      compactRail: data?.compactRail !== false,
+      compactPages: data?.compactPages === true,
+      folded: data?.folded === true,
+    }
+  } catch {
+    return defaultSidebars
+  }
+}
+
 // Stored names only affect the order of already authorized workspaces.
 export function railLayout(nav: NavGroup[], favorites: string[]) {
   const start = nav.filter((g) => g.placement === "start")
