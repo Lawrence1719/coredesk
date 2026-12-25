@@ -7,7 +7,7 @@ import { ErrorText } from "@templates/ui/form"
 import { payrollAction } from "@/app/actions/payroll"
 import { useModuleAction } from "./use-module-action"
 
-type Action = PayrollCommand["action"]
+type Action = Exclude<PayrollCommand["action"], "adjust">
 type Props = {
   target: Omit<PayrollCommand, "action" | "detail">
   summary: string
@@ -37,7 +37,7 @@ export function PayrollActions({ target, summary, actions, mine }: Props) {
             : "Return payroll for changes?",
         description: paying
           ? `${summary}. Confirm only after the full amount has been paid. This records spending in Finance and cannot be undone. It does not transfer funds.`
-          : `${summary}. The submitted figures will stay in history. The week will reopen for corrections.`,
+          : `${summary}. The submitted figures will stay in history. The period will reopen for corrections.`,
         label: paying ? "Payment reference" : "Reason",
         required: true,
         maxLength: paying ? 120 : 500,
@@ -50,7 +50,7 @@ export function PayrollActions({ target, summary, actions, mine }: Props) {
     } else if (
       !(await confirm({
         title:
-          action === "submit" ? "Submit this week for review?" : "Approve and lock this payroll?",
+          action === "submit" ? "Submit this period for review?" : "Approve and lock this payroll?",
         description:
           action === "submit"
             ? `${summary}. Another HR manager must approve these figures. No payment will be recorded.`

@@ -2,7 +2,8 @@ import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import { catalogPage, changeCatalogItem, createCatalogItem } from "@templates/catalog"
 import { db } from "@templates/db"
-import { moneyEntry } from "@templates/db/schema"
+import { moneyEntry, posJournal, posJournalLine } from "@templates/db/schema"
+import { setFeatures } from "@templates/features"
 import {
   checkout,
   closeShift,
@@ -19,6 +20,7 @@ import {
 import { context, disconnect, review } from "./fixture.mjs"
 
 const ctx = await context("pos")
+await setFeatures(ctx, { automation: { posJournal: true } })
 const item = await createCatalogItem(ctx, {
   kind: "service",
   name: "Repair",
@@ -87,6 +89,16 @@ assert.equal(refund.restocked, false)
 assert.equal(refund.amountCents, 1500)
 await closeShift(ctx, shift.id, { countedCash: "20" })
 assert.equal((await shiftReport(ctx, shift.id)).shift.varianceCents, 0)
+assert.equal((await db.select().from(posJournal)).length, 2)
+const postings = await db.select().from(posJournalLine)
+assert.equal(
+  postings.some((row) => row.account === "cogs" || row.missingCost),
+  false,
+)
+assert.equal(
+  postings.reduce((net, row) => net + row.amountCents, 0),
+  0,
+)
 const entries = await db.select().from(moneyEntry)
 assert.deepEqual(
   entries.map((e) => e.amountCents).sort((a, b) => a - b),

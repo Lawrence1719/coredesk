@@ -1,6 +1,8 @@
+import { scopedAccess } from "@templates/db/scope"
 import "server-only"
 
 import { audit } from "@templates/audit"
+import { mulDivRound } from "@templates/core"
 import { db, type TableParams, tableWindow } from "@templates/db"
 import {
   bom,
@@ -8,8 +10,6 @@ import {
   bomOperation,
   location,
   product,
-  purchaseOrder,
-  purchaseOrderLine,
   salesOrder,
   salesOrderLine,
   stockLevel,
@@ -21,10 +21,21 @@ import {
 } from "@templates/db/schema"
 import { emit } from "@templates/events"
 import { getFeatures } from "@templates/features"
-import { issueMany, receiveMany, sendLowStockAlerts, syncReorderTasks } from "@templates/inventory"
+import {
+  issueMany,
+  lockStockProducts,
+  receiveMany,
+  sendLowStockAlerts,
+  syncReorderTasks,
+} from "@templates/inventory"
 import { suggestedOrder } from "@templates/inventory/definitions"
-import { createRequest, submitRequest } from "@templates/purchasing"
-import { and, asc, desc, eq, inArray, notInArray, sql } from "drizzle-orm"
+import {
+  createRequest,
+  lockReplenishment,
+  submitRequest,
+  supplyForProducts,
+} from "@templates/purchasing"
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm"
 
 import {
   type CompletionInput,
@@ -35,6 +46,7 @@ import {
   type IssueInput,
   issueInputSchema,
   labourCost,
+  materialTarget,
   OPEN,
   type WorkOrderInput,
   type WorkOrderStatus,
@@ -187,7 +199,7 @@ export async function updateWorkOrder(ctx: ProductionContext, id: string, input:
 
 /** Ready to make. Optionally asks Purchasing for the materials that are short. */
 export async function releaseWorkOrder(ctx: ProductionContext, id: string) {
-  const wo = await db.transaction(async (tx) => {
+  return db.transaction(async (tx) => {
     const wo = await lockWo(tx, ctx.orgId, id)
     if (wo.status !== "draft") throw conflict("Only a draft work order can be released.")
     const [row] = await tx
@@ -202,69 +214,117 @@ export async function releaseWorkOrder(ctx: ProductionContext, id: string) {
       ref: { type: "work_order", id },
       actorId: ctx.user.id,
     })
-    return row ?? wo
+    const f = await getFeatures(ctx.orgId, tx)
+    const request =
+      f.production.requestShortagesOnRelease && f.modules.purchasing
+        ? await requestShortagesIn(tx, ctx, { releasedFor: id })
+        : null
+    return { workOrder: row ?? wo, requestId: request?.id ?? null }
   })
-  const f = await getFeatures(ctx.orgId)
-  let requestId: string | null = null
-  if (f.production.requestShortagesOnRelease && f.modules.purchasing)
-    requestId = (await requestShortages(ctx, { workOrderIds: [id] }))?.id ?? null
-  return { workOrder: wo, requestId }
 }
 
-/**
- * Takes materials out of stock for a work order (manual consumption), at
- * their current cost. All or nothing: if anything is short, nothing moves.
- */
+/** Both issue routes share the work-order lock and Inventory's ordered product
+ * locks. Read costs only after locking, so concurrent receipts cannot change
+ * the price between costing and stock movement. */
+async function postMaterials(
+  tx: Tx,
+  ctx: ProductionContext,
+  wo: WorkOrder,
+  request:
+    | { kind: "issue"; items: ReturnType<typeof issueInputSchema.parse>["items"] }
+    | { kind: "output"; throughMilli: number; automatic: boolean },
+) {
+  if (!(await scopedAccess(ctx, "inventory.move", wo.locationId, tx)).allowed)
+    throw conflict("You cannot move stock at this work order’s location.")
+  const materials = await tx
+    .select()
+    .from(workOrderMaterial)
+    .where(and(eq(workOrderMaterial.orgId, ctx.orgId), eq(workOrderMaterial.workOrderId, wo.id)))
+  const ids = [wo.productId, ...materials.map((m) => m.componentId)]
+  const products = await lockStockProducts(tx, ctx.orgId, ids)
+  const wrong = products.find((p) => p.currency !== wo.currency)
+  if (wrong)
+    throw conflict(
+      `${wrong.name} uses ${wrong.currency}. The work order currency is ${wo.currency}. Check product prices first.`,
+    )
+  const byId = new Map(products.map((p) => [p.id, p]))
+  const manual = new Map<string, number>()
+  if (request.kind === "issue") {
+    for (const [i, line] of request.items.entries()) {
+      const m = materials.find((m) => m.id === line.materialId)
+      if (!m || manual.has(m.id))
+        throw invalid({ items: "Choose each work order material only once." })
+      if (line.expectedIssuedMilli !== undefined && line.expectedIssuedMilli !== m.issuedMilli)
+        throw conflict("Materials have changed. Refresh before issuing more stock.")
+      if (line.quantity > 0 && !Number.isSafeInteger(m.issuedMilli + line.quantity))
+        throw invalid({ [`items.${i}.quantity`]: "Quantity too large." })
+      manual.set(m.id, line.quantity)
+    }
+  }
+  const items: { productId: string; quantityMilli: number }[] = []
+  let total = 0
+  let allocated = 0
+  for (const m of materials) {
+    const p = byId.get(m.componentId)!
+    const target =
+      request.kind === "output"
+        ? materialTarget(m.requiredMilli, request.throughMilli, wo.quantityMilli)
+        : 0
+    const missing = Math.max(0, target - m.issuedMilli)
+    if (request.kind === "output" && !request.automatic && missing > 0)
+      throw conflict(
+        `Issue ${formatQuantity(missing, p.unit)} more of ${p.name} before reporting this output, including scrap.`,
+      )
+    const take = request.kind === "issue" ? (manual.get(m.id) ?? 0) : missing
+    const issued = m.issuedMilli + take
+    let cost = m.issuedCostCents
+    if (take > 0) {
+      // Difference of rounded totals avoids losing cents on small split issues.
+      cost += costOf(issued, p.costCents) - costOf(m.issuedMilli, p.costCents)
+      items.push({ productId: p.id, quantityMilli: take })
+      await tx
+        .update(workOrderMaterial)
+        .set({ issuedMilli: issued, issuedCostCents: cost })
+        .where(eq(workOrderMaterial.id, m.id))
+    }
+    total += cost
+    if (issued) allocated += mulDivRound(cost, target, issued)
+  }
+  if (request.kind === "issue" && !items.length)
+    throw invalid({ items: "Enter what you're taking" })
+  const low = items.length
+    ? (
+        await issueMany(
+          ctx,
+          { locationId: wo.locationId, items, reason: "used", reference: wo.number },
+          tx,
+        )
+      ).low
+    : []
+  return { total, allocated, low, ids }
+}
+
 export async function issueMaterials(ctx: ProductionContext, id: string, input: IssueInput) {
   const v = parse(issueInputSchema, input)
-  let low: Awaited<ReturnType<typeof issueMany>>["low"] = []
-  const ids: string[] = []
-  await db.transaction(async (tx) => {
+  const result = await db.transaction(async (tx) => {
     const wo = await lockWo(tx, ctx.orgId, id)
     if (!["released", "in_progress"].includes(wo.status))
       throw conflict("Release the work order first.")
-    const mats = await tx
-      .select({ m: workOrderMaterial, cost: product.costCents })
-      .from(workOrderMaterial)
-      .innerJoin(product, eq(product.id, workOrderMaterial.componentId))
-      .where(eq(workOrderMaterial.workOrderId, id))
-    const items: { productId: string; quantityMilli: number }[] = []
-    let cost = 0
-    for (const [i, x] of v.items.entries()) {
-      if (x.quantity <= 0) continue
-      const row = mats.find((m) => m.m.id === x.materialId)
-      if (!row)
-        throw invalid({ [`items.${i}.materialId`]: "That material isn't on this work order" })
-      items.push({ productId: row.m.componentId, quantityMilli: x.quantity })
-      const c = costOf(x.quantity, row.cost)
-      cost += c
-      await tx
-        .update(workOrderMaterial)
-        .set({
-          issuedMilli: sql`${workOrderMaterial.issuedMilli} + ${x.quantity}`,
-          issuedCostCents: sql`${workOrderMaterial.issuedCostCents} + ${c}`,
-        })
-        .where(eq(workOrderMaterial.id, row.m.id))
-      ids.push(row.m.componentId)
-    }
-    if (!items.length) throw invalid({ items: "Enter what you're taking" })
-    const r = await issueMany(
-      ctx,
-      { locationId: wo.locationId, items, reason: "used", reference: wo.number },
-      tx,
-    )
-    low = r.low
+    if ((await getFeatures(ctx.orgId, tx)).production.consumption !== "manual")
+      throw conflict("Automatic consumption is on. Report output instead of issuing materials.")
+    const result = await postMaterials(tx, ctx, wo, { kind: "issue", items: v.items })
     await tx
       .update(workOrder)
       .set({
         status: "in_progress",
         startedAt: wo.startedAt ?? new Date(),
-        materialCostCents: sql`${workOrder.materialCostCents} + ${cost}`,
+        materialCostCents: result.total,
       })
       .where(eq(workOrder.id, id))
+    return result
   })
-  await sendLowStockAlerts(ctx, low)
-  await syncReorderTasks(ctx, ids)
+  await sendLowStockAlerts(ctx, result.low)
+  await syncReorderTasks(ctx, result.ids)
 }
 
 /**
@@ -280,7 +340,6 @@ export async function completeWorkOrder(
 ) {
   const v = parse(completionInputSchema, input)
   if (v.quantity + v.scrap <= 0) throw invalid({ quantity: "Enter what was made" })
-  const f = await getFeatures(ctx.orgId)
   let low: Awaited<ReturnType<typeof issueMany>>["low"] = []
   let touched: string[] = []
   const result = await db.transaction(async (tx) => {
@@ -295,7 +354,18 @@ export async function completeWorkOrder(
             eq(workOrderCompletion.idempotencyKey, v.idempotencyKey),
           ),
         )
-      if (dup) return { completion: dup, workOrder: wo, replay: true as const }
+      if (dup) {
+        if (
+          dup.workOrderId !== id ||
+          dup.quantityMilli !== v.quantity ||
+          dup.scrapMilli !== v.scrap ||
+          (v.labourMinutes !== null && dup.labourMinutes !== v.labourMinutes)
+        )
+          throw conflict(
+            "That submission was used for different production output. Refresh to continue.",
+          )
+        return { completion: dup, workOrder: wo, replay: true as const }
+      }
     }
     if (!["released", "in_progress"].includes(wo.status))
       throw conflict(
@@ -303,58 +373,35 @@ export async function completeWorkOrder(
           ? "Release the work order first."
           : `This work order is ${wo.status}.`,
       )
+    const f = await getFeatures(ctx.orgId, tx)
     const limit = Math.floor((wo.quantityMilli * (100 + f.production.overProducePercent)) / 100)
     if (wo.producedMilli + v.quantity > limit)
       throw invalid({
         quantity: `At most ${formatQuantity(Math.max(0, limit - wo.producedMilli))} more can be reported`,
       })
     const share = v.quantity + v.scrap
-    const mats = await tx
-      .select({ m: workOrderMaterial, cost: product.costCents })
-      .from(workOrderMaterial)
-      .innerJoin(product, eq(product.id, workOrderMaterial.componentId))
-      .where(eq(workOrderMaterial.workOrderId, id))
-
-    // Materials.
-    let materialCost = 0
-    if (f.production.consumption === "backflush") {
-      const items: { productId: string; quantityMilli: number }[] = []
-      for (const { m, cost } of mats) {
-        const need = Math.ceil((m.requiredMilli * share) / wo.quantityMilli)
-        if (need <= 0) continue
-        items.push({ productId: m.componentId, quantityMilli: need })
-        const c = costOf(need, cost)
-        materialCost += c
-        await tx
-          .update(workOrderMaterial)
-          .set({
-            issuedMilli: sql`${workOrderMaterial.issuedMilli} + ${need}`,
-            issuedCostCents: sql`${workOrderMaterial.issuedCostCents} + ${c}`,
-          })
-          .where(eq(workOrderMaterial.id, m.id))
-      }
-      if (items.length) {
-        const r = await issueMany(
-          ctx,
-          { locationId: wo.locationId, items, reason: "used", reference: wo.number },
-          tx,
-        )
-        low = r.low
-      }
-    }
-    const totalMaterial =
-      wo.materialCostCents + (f.production.consumption === "backflush" ? materialCost : 0)
+    const prior = wo.producedMilli + wo.scrapMilli
+    const materials = await postMaterials(tx, ctx, wo, {
+      kind: "output",
+      throughMilli: prior + share,
+      automatic: f.production.consumption === "backflush",
+    })
+    low = materials.low
+    touched = materials.ids
+    const totalMaterial = materials.total
     const finishing = wo.producedMilli + v.quantity >= wo.quantityMilli
-    const unabsorbed = totalMaterial - wo.absorbedMaterialCents
-    const materialShare =
-      f.production.consumption === "backflush"
-        ? materialCost
-        : finishing
-          ? unabsorbed
-          : Math.min(unabsorbed, Math.round((totalMaterial * share) / wo.quantityMilli))
+    // Manual issues may cover only this report or several future reports.
+    // Never charge previously absorbed inputs twice, even after a mode switch.
+    const materialShare = Math.max(
+      0,
+      (finishing ? totalMaterial : materials.allocated) - wo.absorbedMaterialCents,
+    )
 
     // Labour and overhead.
-    const minutes = v.labourMinutes ?? Math.round((wo.standardMinutes * share) / wo.quantityMilli)
+    const minutes =
+      v.labourMinutes ??
+      mulDivRound(wo.standardMinutes, prior + share, wo.quantityMilli) -
+        mulDivRound(wo.standardMinutes, prior, wo.quantityMilli)
     const labour =
       f.production.costing === "materials" ? 0 : labourCost(minutes, wo.labourRateCents)
     const overhead =
@@ -429,7 +476,6 @@ export async function completeWorkOrder(
       ref: { type: "work_order", id },
       actorId: ctx.user.id,
     })
-    touched = [wo.productId, ...mats.map((m) => m.m.componentId)]
     return { completion, workOrder: row ?? wo, replay: false as const }
   })
   if (!result.replay) {
@@ -616,10 +662,21 @@ export async function getWorkOrder(orgId: string, id: string) {
       unit,
       costCents,
       onHandMilli: here.get(m.componentId) ?? 0,
-      remainingMilli: Math.max(0, m.requiredMilli - m.issuedMilli),
+      remainingMilli: ["completed", "cancelled"].includes(row.wo.status)
+        ? 0
+        : remainingMaterial(row.wo, m),
     })),
     completions: completions.map(({ c, byName }) => ({ ...c, byName })),
   }
+}
+
+// Scrap uses inputs without reducing the outstanding good units.
+function remainingMaterial(wo: WorkOrder, m: typeof workOrderMaterial.$inferSelect) {
+  return Math.max(
+    0,
+    materialTarget(m.requiredMilli, wo.quantityMilli + wo.scrapMilli, wo.quantityMilli) -
+      m.issuedMilli,
+  )
 }
 
 // ---------- Planning ----------
@@ -629,21 +686,31 @@ export async function getWorkOrder(orgId: string, id: string) {
  * suppliers, and being made by other work orders. One row per material;
  * shortage is what's missing after all three.
  */
-export async function materialsPlan(orgId: string, opts: { workOrderIds?: string[] } = {}) {
-  const rows = await db
+export async function materialsPlan(
+  orgId: string,
+  opts: { workOrderIds?: string[]; releasedFor?: string } = {},
+  t: Db = db,
+) {
+  const rows = await t
     .select({ m: workOrderMaterial, wo: workOrder })
     .from(workOrderMaterial)
     .innerJoin(workOrder, eq(workOrder.id, workOrderMaterial.workOrderId))
     .where(
       and(
         eq(workOrder.orgId, orgId),
-        inArray(workOrder.status, OPEN),
+        inArray(workOrder.status, opts.releasedFor ? ["released", "in_progress"] : OPEN),
         opts.workOrderIds ? inArray(workOrder.id, opts.workOrderIds.filter(isUuid)) : undefined,
       ),
     )
+  // At release, share available stock across committed work, but never buy
+  // unrelated components or include demand from as-yet-unreleased drafts.
+  const components = opts.releasedFor
+    ? new Set(rows.filter(({ wo }) => wo.id === opts.releasedFor).map(({ m }) => m.componentId))
+    : null
   const need = new Map<string, { needMilli: number; workOrders: Set<string>; locationId: string }>()
   for (const { m, wo } of rows) {
-    const remaining = Math.max(0, m.requiredMilli - m.issuedMilli)
+    if (components && !components.has(m.componentId)) continue
+    const remaining = remainingMaterial(wo, m)
     if (!remaining) continue
     const cur = need.get(m.componentId) ?? {
       needMilli: 0,
@@ -656,33 +723,15 @@ export async function materialsPlan(orgId: string, opts: { workOrderIds?: string
   }
   const ids = [...need.keys()]
   if (!ids.length) return []
-  const [products, onHand, onOrder, boms] = await Promise.all([
-    db.select().from(product).where(inArray(product.id, ids)),
-    onHandAt(db, ids),
-    db
-      .select({
-        id: purchaseOrderLine.productId,
-        q: sql<number>`sum(greatest(${purchaseOrderLine.quantityMilli} - ${purchaseOrderLine.acceptedMilli}, 0))::bigint`.mapWith(
-          Number,
-        ),
-      })
-      .from(purchaseOrderLine)
-      .innerJoin(purchaseOrder, eq(purchaseOrder.id, purchaseOrderLine.purchaseOrderId))
-      .where(
-        and(
-          eq(purchaseOrder.orgId, orgId),
-          inArray(purchaseOrderLine.productId, ids),
-          notInArray(purchaseOrder.status, ["received", "closed", "cancelled"]),
-        ),
-      )
-      .groupBy(purchaseOrderLine.productId),
-    db
+  const [products, boms] = await Promise.all([
+    supplyForProducts(t, orgId, ids),
+    t
       .select({ productId: bom.productId })
       .from(bom)
       .where(and(inArray(bom.productId, ids), eq(bom.active, true))),
   ])
   // Made materials already being made count as coming in.
-  const making = await db
+  const making = await t
     .select({
       id: workOrder.productId,
       q: sql<number>`sum(greatest(${workOrder.quantityMilli} - ${workOrder.producedMilli}, 0))::bigint`.mapWith(
@@ -699,14 +748,12 @@ export async function materialsPlan(orgId: string, opts: { workOrderIds?: string
     )
     .groupBy(workOrder.productId)
   const inProduction = new Map(making.map((m) => [m.id, m.q]))
-  const ordered = new Map(onOrder.map((o) => [o.id, o.q]))
   const hasBom = new Set(boms.map((b) => b.productId))
   return products
-    .map((p) => {
+    .map(({ product: p, onHandMilli: have, onOrderMilli, requestedMilli }) => {
       const n = need.get(p.id)
-      const have = onHand.get(p.id) ?? 0
       const making = inProduction.get(p.id) ?? 0
-      const coming = (ordered.get(p.id) ?? 0) + making
+      const shortageMilli = Math.max(0, (n?.needMilli ?? 0) - have - onOrderMilli - making)
       return {
         productId: p.id,
         name: p.name,
@@ -717,9 +764,11 @@ export async function materialsPlan(orgId: string, opts: { workOrderIds?: string
         hasBom: hasBom.has(p.id),
         needMilli: n?.needMilli ?? 0,
         onHandMilli: have,
-        onOrderMilli: ordered.get(p.id) ?? 0,
+        onOrderMilli,
+        requestedMilli,
+        toRequestMilli: p.replenishment === "buy" ? Math.max(0, shortageMilli - requestedMilli) : 0,
         inProductionMilli: making,
-        shortageMilli: Math.max(0, (n?.needMilli ?? 0) - have - coming),
+        shortageMilli,
         workOrders: [...(n?.workOrders ?? [])],
         locationId: n?.locationId ?? "",
       }
@@ -732,32 +781,47 @@ export async function requestShortages(
   ctx: ProductionContext,
   opts: { workOrderIds?: string[] } = {},
 ) {
-  const plan = (await materialsPlan(ctx.orgId, opts)).filter(
-    (p) => p.shortageMilli > 0 && p.replenishment === "buy",
-  )
+  return db.transaction((tx) => requestShortagesIn(tx, ctx, opts))
+}
+
+async function requestShortagesIn(
+  tx: Tx,
+  ctx: ProductionContext,
+  opts: { workOrderIds?: string[]; releasedFor?: string },
+) {
+  await lockReplenishment(tx, ctx.orgId)
+  const f = await getFeatures(ctx.orgId, tx)
+  if (!f.modules.purchasing) throw conflict("Enable Purchasing before requesting materials.")
+  const plan = (await materialsPlan(ctx.orgId, opts, tx)).filter((p) => p.toRequestMilli > 0)
   if (!plan.length) return null
-  const f = await getFeatures(ctx.orgId)
-  const r = await createRequest(ctx, {
-    title: "Materials for production",
-    reason: `Short for ${[...new Set(plan.flatMap((p) => p.workOrders))].join(", ")}.`,
-    currency: f.business.currency as "USD",
-    lines: plan.map((p) => ({ productId: p.productId, quantity: String(p.shortageMilli / 1000) })),
-  })
-  await submitRequest(ctx, r.id, { canManage: true })
+  const r = await createRequest(
+    ctx,
+    {
+      title: "Materials for production",
+      reason: `Short for ${[...new Set(plan.flatMap((p) => p.workOrders))].join(", ")}.`,
+      currency: f.business.currency as "USD",
+      lines: plan.map((p) => ({
+        productId: p.productId,
+        quantity: String(p.toRequestMilli / 1000),
+      })),
+    },
+    tx,
+  )
+  await submitRequest(ctx, r.id, { canManage: false }, tx)
   return r
 }
 
 /** Draft work orders for made materials (sub-assemblies) that are short. */
 export async function planSubassemblies(ctx: ProductionContext) {
-  const plan = (await materialsPlan(ctx.orgId)).filter(
-    (p) => p.shortageMilli > 0 && p.replenishment !== "buy" && p.hasBom,
-  )
-  const made: WorkOrder[] = []
-  // Open work orders for these materials already count as supply in the plan.
-  for (const p of plan) {
-    made.push(
-      await db.transaction((tx) =>
-        insertWorkOrder(tx, ctx.orgId, ctx.user.id, {
+  return db.transaction(async (tx) => {
+    await lockReplenishment(tx, ctx.orgId)
+    const plan = (await materialsPlan(ctx.orgId, {}, tx)).filter(
+      (p) => p.shortageMilli > 0 && p.replenishment !== "buy" && p.hasBom,
+    )
+    const made: WorkOrder[] = []
+    for (const p of plan) {
+      made.push(
+        await insertWorkOrder(tx, ctx.orgId, ctx.user.id, {
           productId: p.productId,
           quantityMilli: p.shortageMilli,
           locationId: p.locationId,
@@ -765,10 +829,10 @@ export async function planSubassemblies(ctx: ProductionContext) {
           notes: `For ${p.workOrders.join(", ")}`,
           source: "planning",
         }),
-      ),
-    )
-  }
-  return made
+      )
+    }
+    return made
+  })
 }
 
 // ---------- Automatic work orders ----------
@@ -797,10 +861,12 @@ async function homeLocation(t: Db, orgId: string, productId: string) {
  * suggested quantity, unless one is already open. Wired to `stock.low`.
  */
 export async function workOrderForLowStock(orgId: string, productId: string) {
-  const f = await getFeatures(orgId)
-  if (!f.modules.production || !f.production.autoWorkOrderOnLowStock || !isUuid(productId))
-    return null
+  if (!isUuid(productId)) return null
   return db.transaction(async (tx) => {
+    await lockReplenishment(tx, orgId)
+    const f = await getFeatures(orgId, tx)
+    if (!f.modules.inventory || !f.modules.production || !f.production.autoWorkOrderOnLowStock)
+      return null
     const [p] = await tx
       .select()
       .from(product)

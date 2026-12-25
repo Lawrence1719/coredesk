@@ -316,6 +316,27 @@
       "when": 1798172481242,
       "tag": "0044_structured_addresses",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1798179115497,
+      "tag": "0045_pos_journal",
+      "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1798180391260,
+      "tag": "0046_payroll_periods",
+      "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1798182908260,
+      "tag": "0047_service_collections",
+      "breakpoints": true
     }
   ]
 }

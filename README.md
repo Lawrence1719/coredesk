@@ -169,34 +169,34 @@ through [business events](packages/events), so a module can react to another
 without depending on it. Covered by `tests/integration/connections.test.ts` and
 `tests/integration/foundations.test.ts`.
 
-| When this happens                                         | This follows                                                                                   | Modules                     |
-| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | --------------------------- |
-| A sale or refund at the till                              | Money in (or out) on the ledger, against the customer                                          | POS → Ledger                |
-| An invoice payment is recorded or removed                 | Money in, or a correcting entry                                                                | Invoicing → Ledger          |
-| A booking is marked completed                             | A person is charged (ledger); a business gets a draft invoice. Never twice; free services skip | Bookings → Ledger/Invoicing |
-| A club period is paid at the desk                         | Money in. Invoiced periods post when the invoice is paid                                       | Memberships → Ledger        |
-| A club member buys at the till                            | Their plan's till discount applies automatically                                               | Memberships → POS           |
-| Someone uses the till (optional setting)                  | They must be clocked in                                                                        | Staff & HR → POS            |
-| Leave is approved                                         | That person's bookable slots disappear; leave over their bookings is refused                   | Staff & HR ↔ Bookings       |
-| A deal is won                                             | A draft order is created for the customer, once (an event; can be switched off)                | CRM → Orders                |
-| Stock falls to its reorder point                          | A reorder task for whoever handles reorders; stock back above closes it                        | Inventory → Tasks           |
-| An invoice goes overdue (daily job)                       | A chase task for whoever handles collections; paying in full closes it                         | Invoicing → Tasks           |
-| Something needs a sign-off                                | The approvers for the matching rule are notified; the requester hears the outcome              | Approvals → Notifications   |
-| An expense is approved                                    | Money out on the ledger, included in net cash flow                                             | Expenses → Ledger           |
-| A product falls to its reorder point (bought)             | It joins an automatic draft purchase request, unless already requested or on order             | Inventory → Purchasing      |
-| A purchase request or order is approved                   | The request can be ordered; the order can be sent                                              | Approvals → Purchasing      |
-| Goods are received                                        | Accepted goods go into stock at the order's cost; the product's cost follows                   | Purchasing → Inventory      |
-| Goods are returned from stock                             | They leave inventory                                                                           | Purchasing → Inventory      |
-| A supplier bill is entered against an order               | It's checked against the order and what arrived; differences hold or refuse it                 | Payables ↔ Purchasing       |
-| A supplier is paid                                        | Money out on the ledger; included in net cash flow                                             | Payables → Ledger           |
-| A return is credited                                      | The credit reduces what's owed on that supplier's bills                                        | Purchasing → Payables       |
-| A product made ahead falls to its reorder point           | A draft work order for the suggested quantity, unless one is open                              | Inventory → Production      |
-| A customer order with made-to-order products is confirmed | A draft work order per line, once                                                              | Orders → Production         |
-| Work orders are short of bought materials                 | One click (or release) sends Purchasing a request                                              | Production → Purchasing     |
-| Output is reported                                        | Materials leave stock, the product goes in at its real cost                                    | Production → Inventory      |
-| A quote is accepted                                       | It can become a job at the quoted price, once                                                  | Invoicing → Jobs            |
-| A job starts with a deposit / is completed                | A deposit invoice, then the final invoice less the deposit                                     | Jobs → Invoicing            |
-| Materials are used on a job                               | They leave stock at their cost, counted against the job's estimate                             | Jobs → Inventory            |
+| When this happens                                         | This follows                                                                                | Modules                     |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------- | --------------------------- |
+| A sale or refund at the till                              | Money in (or out) on the ledger, against the customer                                       | POS → Ledger                |
+| An invoice payment is recorded or removed                 | Money in, or a correcting entry                                                             | Invoicing → Ledger          |
+| A booking is marked completed                             | Freeze the price. Collect direct charges in parts or in full; companies get a draft invoice | Bookings → Ledger/Invoicing |
+| A club period is paid now or later                        | Money in. Invoiced periods post when the invoice is paid                                    | Memberships → Ledger        |
+| A club member buys at the till                            | Their plan's till discount applies automatically                                            | Memberships → POS           |
+| Someone uses the till (optional setting)                  | They must be clocked in                                                                     | Staff & HR → POS            |
+| Leave is approved                                         | That person's bookable slots disappear; leave over their bookings is refused                | Staff & HR ↔ Bookings       |
+| A deal is won                                             | A draft order is created for the customer, once (an event; can be switched off)             | CRM → Orders                |
+| Stock falls to its reorder point                          | A reorder task for whoever handles reorders; stock back above closes it                     | Inventory → Tasks           |
+| An invoice goes overdue (daily job)                       | A chase task for whoever handles collections; paying in full closes it                      | Invoicing → Tasks           |
+| Something needs a sign-off                                | The approvers for the matching rule are notified; the requester hears the outcome           | Approvals → Notifications   |
+| An expense is approved                                    | Money out on the ledger, included in net cash flow                                          | Expenses → Ledger           |
+| A product falls to its reorder point (bought)             | It joins an automatic draft purchase request, unless already requested or on order          | Inventory → Purchasing      |
+| A purchase request or order is approved                   | The request can be ordered; the order can be sent                                           | Approvals → Purchasing      |
+| Goods are received                                        | Accepted goods go into stock at the order's cost; the product's cost follows                | Purchasing → Inventory      |
+| Goods are returned from stock                             | They leave inventory                                                                        | Purchasing → Inventory      |
+| A supplier bill is entered against an order               | It's checked against the order and what arrived; differences hold or refuse it              | Payables ↔ Purchasing       |
+| A supplier is paid                                        | Money out on the ledger; included in net cash flow                                          | Payables → Ledger           |
+| A return is credited                                      | The credit reduces what's owed on that supplier's bills                                     | Purchasing → Payables       |
+| A product made ahead falls to its reorder point           | A draft work order for the suggested quantity, unless one is open                           | Inventory → Production      |
+| A customer order with made-to-order products is confirmed | A draft work order per line, once                                                           | Orders → Production         |
+| Work orders are short of bought materials                 | One click (or release) sends Purchasing a request                                           | Production → Purchasing     |
+| Output is reported                                        | Materials leave stock, the product goes in at its real cost                                 | Production → Inventory      |
+| A quote is accepted                                       | It can become a job at the quoted price, once                                               | Invoicing → Jobs            |
+| A job starts with a deposit / is completed                | A deposit invoice, then the final invoice less the deposit                                  | Jobs → Invoicing            |
+| Materials are used on a job                               | They leave stock at their cost, counted against the job's estimate                          | Jobs → Inventory            |
 
 The dashboard shows net cash flow from permitted, enabled sources for eligible users without site restrictions. Each customer's page shows
 what they've done across the business: money paid, membership, bookings, till

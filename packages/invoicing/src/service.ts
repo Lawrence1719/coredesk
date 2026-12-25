@@ -392,6 +392,9 @@ export async function createDraft(
   const v = parse(invoiceInputSchema, input)
   const totals = linesFrom(v)
   const insert = async (tx: Tx) => {
+    // Drafts also originate in Bookings, Jobs and Memberships, outside invoice routes.
+    if (!(await getFeatures(ctx.orgId, tx)).modules.invoicing)
+      throw conflict("Enable Invoicing before creating an invoice or quote.")
     await assertCustomer(ctx, v.customerId, tx)
     const [row] = await tx
       .insert(invoice)

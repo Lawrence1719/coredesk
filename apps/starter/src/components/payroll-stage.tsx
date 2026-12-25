@@ -1,5 +1,5 @@
 import type { PayrollCommand } from "@templates/hr"
-import { formatMoney } from "@templates/hr/definitions"
+import { formatMoney, frequencyLabels } from "@templates/hr/definitions"
 import { StatusBadge } from "@templates/ui/status-badge"
 import Link from "next/link"
 import type { payrollReview } from "@/lib/payroll"
@@ -10,9 +10,9 @@ type Review = Awaited<ReturnType<typeof payrollReview>>
 
 export function PayrollStage({ data }: { data: Review }) {
   const { report, run, orgId, revision, changed, blockedReason } = data
-  const { week, end, overtime, totals, timeZone } = report
+  const { week, end, overtime, timeZone } = report
   const status = run?.status ?? "draft"
-  const actions: PayrollCommand["action"][] = []
+  const actions: Exclude<PayrollCommand["action"], "adjust">[] = []
   const time = new Intl.DateTimeFormat("en", { timeZone, dateStyle: "medium", timeStyle: "short" })
   const timeline = data.previous
     .flatMap((item) =>
@@ -38,22 +38,24 @@ export function PayrollStage({ data }: { data: Review }) {
       })
   }
   let description =
-    blockedReason ?? "Submit the completed week for a different HR manager to approve."
+    blockedReason ?? "Submit the completed period for a different HR manager to approve."
   if (status === "submitted") {
     actions.push("return")
     if (!changed && !run?.mine) actions.push("approve")
     description = changed
-      ? "Pay inputs changed after submission. Return this week for a fresh review."
+      ? "Pay inputs changed after submission. Return this period for a fresh review."
       : run?.mine
         ? "Waiting for another HR manager. You can withdraw the submission to make changes."
-        : "Check the submitted amounts. Approval locks this week but does not record payment."
+        : "Check the submitted amounts. Approval locks this period but does not record payment."
   } else if (status === "approved") {
     actions.push("pay")
     description = "Amounts are locked. Record payment only after everyone has been paid in full."
   } else if (status === "paid") {
-    description = `Recorded in Finance · Reference: ${run?.reference}`
+    description = data.netTotals.some((t) => t.cents > 0)
+      ? `Recorded in Finance · Reference: ${run?.reference}`
+      : `No cash due · Reference: ${run?.reference}`
   } else if (!blockedReason) actions.push("submit")
-  const summary = `${formatRange(week, end)} · ${totals.map((t) => formatMoney(t.cents, t.currency) + " " + t.currency).join(" + ")}`
+  const summary = `${formatRange(week, end)} · Net pay: ${data.netTotals.map((t) => formatMoney(t.cents, t.currency) + " " + t.currency).join(" + ")}`
   return (
     <section
       aria-label="Payroll status"
@@ -86,6 +88,14 @@ export function PayrollStage({ data }: { data: Review }) {
         </div>
         {run?.returnReason && <p>Reason: {run.returnReason}</p>}
         <p>{description}</p>
+        {data.overlap && (
+          <Link
+            className="w-fit underline underline-offset-4"
+            href={"/hr/payroll?week=" + data.overlap.week + "&frequency=" + data.overlap.frequency}
+          >
+            {frequencyLabels[data.overlap.frequency]} from {formatLongDay(data.overlap.week)}
+          </Link>
+        )}
         {timeline.length > 1 && (
           <details className="text-xs text-muted-foreground">
             <summary className="w-fit cursor-pointer">Earlier steps</summary>
@@ -100,7 +110,7 @@ export function PayrollStage({ data }: { data: Review }) {
       {actions.length > 0 && (
         <PayrollActions
           key={revision}
-          target={{ orgId, week, overtime, revision }}
+          target={{ orgId, week, frequency: data.frequency, overtime, revision }}
           actions={actions}
           mine={!!run?.mine}
           summary={summary}
@@ -111,21 +121,23 @@ export function PayrollStage({ data }: { data: Review }) {
 }
 
 export function PayrollQueue({ data }: { data: Review }) {
-  const other = data.queue.filter((item) => item.week !== data.report.week)
+  const other = data.queue.filter(
+    (item) => item.week !== data.report.week || item.frequency !== data.frequency,
+  )
   if (!other.length) return null
   return (
     <details className="text-sm">
       <summary className="w-fit cursor-pointer font-medium">
-        Other weeks awaiting approval or payment ({other.length})
+        Other periods awaiting approval or payment ({other.length})
       </summary>
       <ul className="mt-2 grid max-h-56 divide-y overflow-auto rounded-lg border">
         {other.map((item) => (
           <li key={item.week}>
             <Link
               className="flex flex-wrap justify-between gap-2 px-4 py-3 hover:bg-accent"
-              href={"/hr/payroll?week=" + item.week}
+              href={"/hr/payroll?week=" + item.week + "&frequency=" + item.frequency}
             >
-              Week of {formatLongDay(item.week)}{" "}
+              {frequencyLabels[item.frequency]} from {formatLongDay(item.week)}{" "}
               <span>
                 {item.status === "approved" ? "Approved · unpaid" : "Awaiting approval"} →
               </span>

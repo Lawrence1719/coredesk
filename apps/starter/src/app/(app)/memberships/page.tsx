@@ -9,6 +9,7 @@ import Link from "next/link"
 import { redirect } from "next/navigation"
 import { StateBadge } from "@/components/memberships"
 import { RecordTable } from "@/components/record-table"
+import { Collections } from "@/components/service-collections"
 
 export const metadata: Metadata = { title: "Memberships" }
 
@@ -58,6 +59,7 @@ export default async function MembershipsPage({ searchParams }: PageProps<"/memb
           )
         }
       />
+      <Collections orgId={orgId} source="membership" expanded={raw.payments === "open"} />
 
       <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[

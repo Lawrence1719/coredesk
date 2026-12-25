@@ -30,10 +30,11 @@ export type CostRollup = {
 
 async function activeBom(t: Db, orgId: string, productId: string) {
   const [b] = await t
-    .select()
+    .select({ recipe: bom, currency: product.currency })
     .from(bom)
+    .innerJoin(product, eq(product.id, bom.productId))
     .where(and(eq(bom.orgId, orgId), eq(bom.productId, productId), eq(bom.active, true)))
-  return b ?? null
+  return b ? { ...b.recipe, currency: b.currency } : null
 }
 
 /**
@@ -62,8 +63,11 @@ export async function rollupCost(
   ])
   let materialsBatch = 0
   for (const { c: comp, p } of comps) {
+    if (p.currency !== b.currency) return null
     const sub =
       p.replenishment !== "buy" ? await rollupCost(t, orgId, p.id, c, new Set(seen)) : null
+    // A made input with an invalid nested recipe is not a bought component.
+    if (!sub && p.replenishment !== "buy" && (await activeBom(t, orgId, p.id))) return null
     const unitCost = sub ? sub.total : p.costCents
     materialsBatch += ((comp.quantityMilli * (100 + comp.scrapPercent)) / 100 / 1000) * unitCost
   }
@@ -116,7 +120,16 @@ export async function saveBom(ctx: ProductionContext, productId: string, input: 
       seen.add(c.componentId)
       if (c.componentId === p.id)
         throw invalid({ [`components.${i}.componentId`]: "A product can't be made from itself" })
-      await ownProduct(tx, ctx.orgId, c.componentId, `components.${i}.componentId`)
+      const component = await ownProduct(
+        tx,
+        ctx.orgId,
+        c.componentId,
+        `components.${i}.componentId`,
+      )
+      if (component.currency !== p.currency)
+        throw invalid({
+          [`components.${i}.componentId`]: `Choose a material in the product currency (${p.currency})`,
+        })
       if (await contains(tx, ctx.orgId, c.componentId, p.id))
         throw invalid({
           [`components.${i}.componentId`]: `This material is itself made with ${p.name}`,

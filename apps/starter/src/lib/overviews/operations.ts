@@ -4,6 +4,7 @@ import { can } from "@templates/auth/guards"
 import { formatMoney } from "@templates/core"
 import { db } from "@templates/db"
 import { employee, hrSettings, leaveRequest, payrollRun, timeEntry } from "@templates/db/schema"
+import { payrollFrequency } from "@templates/hr"
 import { LEAVE_STATUS_LABELS } from "@templates/hr/definitions"
 import {
   listOrders,
@@ -54,7 +55,7 @@ export function hrPanels(desk: Desk): Panels {
           : null,
         allowed.includes("/hr/payroll")
           ? db
-              .select({ week: payrollRun.week })
+              .select({ week: payrollRun.week, frequency: payrollFrequency })
               .from(payrollRun)
               .where(
                 and(
@@ -82,9 +83,9 @@ export function hrPanels(desk: Desk): Panels {
         ...(payroll[0]
           ? [
               {
-                label: "Open payroll weeks",
+                label: "Open payroll periods",
                 value: String(payroll.length),
-                href: "/hr/payroll?week=" + payroll[0].week,
+                href: "/hr/payroll?week=" + payroll[0].week + "&frequency=" + payroll[0].frequency,
               },
             ]
           : []),

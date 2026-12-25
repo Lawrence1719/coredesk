@@ -2,7 +2,7 @@ import "server-only"
 
 import { createHmac, randomBytes } from "node:crypto"
 import { audit } from "@templates/audit"
-import { db } from "@templates/db"
+import { db, type Transaction } from "@templates/db"
 import {
   type Booking,
   booking,
@@ -22,7 +22,6 @@ import {
   createDraft as createInvoiceDraft,
   getSettings as getInvoiceSettings,
 } from "@templates/invoicing"
-import { recordMoney } from "@templates/ledger"
 import { appUrl, membersWithRole, notify, renderEmail, sendEmail } from "@templates/notifications"
 import { and, asc, count, eq, gt, gte, inArray, lt, type SQL, sql } from "drizzle-orm"
 import { z } from "zod"
@@ -822,7 +821,12 @@ export async function getBooking(ctx: Pick<BookingsContext, "orgId">, id: string
     .where(and(eq(booking.id, id), eq(booking.orgId, ctx.orgId)))
   if (!row) throw notFound()
   const s = await getBookingSettings(ctx)
-  return { ...row, timeZone: s.timeZone }
+  return {
+    ...row,
+    priceCents: row.booking.chargeCents ?? row.priceCents,
+    currency: row.booking.chargeCurrency ?? row.currency,
+    timeZone: s.timeZone,
+  }
 }
 
 const TRANSITIONS: Record<BookingStatus, BookingStatus[]> = {
@@ -847,9 +851,11 @@ export async function setBookingStatus(
   if ((status === "completed" || status === "no_show") && b.startsAt.getTime() > Date.now())
     throw conflict("You can mark it completed or a no-show once it has started.")
   const row = await db.transaction(async (tx) => {
+    const bill = status === "completed" ? await chargeBooking(tx, ctx, id, timeZone) : {}
     const [r] = await tx
       .update(booking)
       .set({
+        ...bill,
         status,
         cancelReason:
           status === "cancelled" ? reason?.trim().slice(0, 500) || null : b.cancelReason,
@@ -857,7 +863,7 @@ export async function setBookingStatus(
       .where(and(eq(booking.id, id), eq(booking.orgId, ctx.orgId), eq(booking.status, b.status)))
       .returning()
     if (!r) throw conflict("Someone else just changed this booking. Refresh and try again.")
-    if (status === "completed")
+    if (status === "completed") {
       await emit(tx, {
         orgId: ctx.orgId,
         type: "booking.completed",
@@ -869,9 +875,9 @@ export async function setBookingStatus(
         ref: { type: "booking", id: r.id },
         actorId: ctx.user.id,
       })
+    }
     return r
   })
-  if (status === "completed") await chargeBooking(ctx, row.id)
   if (status === "confirmed" && b.status === "pending") await emailCustomer(row, "confirmed")
   if (status === "cancelled") await emailCustomer(row, "cancelled")
   await audit(
@@ -885,66 +891,52 @@ export async function setBookingStatus(
   return row
 }
 
-/**
- * Charges a finished booking, once: a business customer gets a draft invoice
- * (Invoicing); anyone else paid at the visit, which goes to the money ledger.
- * Free services aren't charged.
- */
-async function chargeBooking(ctx: BookingsContext, id: string) {
-  const [row] = await db
+// Freeze the charge on completion. Only an explicit receipt moves money.
+async function chargeBooking(tx: Transaction, ctx: BookingsContext, id: string, timeZone: string) {
+  const [row] = await tx
     .select({ b: booking, svc: bookingService, kind: customer.kind })
     .from(booking)
     .innerJoin(bookingService, eq(bookingService.id, booking.serviceId))
     .leftJoin(customer, eq(customer.id, booking.customerId))
     .where(and(eq(booking.id, id), eq(booking.orgId, ctx.orgId)))
-  if (!row || row.b.chargedAt || row.svc.priceCents <= 0) return
+    .for("update", { of: booking })
+  if (!row || row.b.status !== "confirmed")
+    throw conflict("Booking changed. Refresh and try again.")
   const { b, svc } = row
-  if (b.customerId && row.kind === "company") {
-    const [settings, { timeZone }] = await Promise.all([
-      getInvoiceSettings(ctx),
-      getBookingSettings(ctx),
-    ])
-    const issue = today(timeZone)
-    const inv = await createInvoiceDraft(ctx, "invoice", {
-      customerId: b.customerId,
-      issueDate: issue,
-      dueOn: addDays(issue, settings.defaultDueDays),
-      currency: svc.currency as never,
-      notes: `Booking: ${svc.name}`,
-      lines: [
-        {
-          description: `${svc.name} (${issue})`,
-          quantity: "1",
-          unitPrice: (svc.priceCents / 100).toFixed(2),
-          taxRate: "0",
-        },
-      ],
-    })
-    await db
-      .update(booking)
-      .set({ chargedAt: new Date(), invoiceId: inv.id })
-      .where(and(eq(booking.id, id), sql`${booking.chargedAt} is null`))
-    return
+  const frozen = {
+    chargeCents: svc.priceCents,
+    chargeCurrency: svc.currency,
+    chargedAt: svc.priceCents > 0 ? new Date() : null,
   }
-  await db.transaction(async (tx) => {
-    const [claimed] = await tx
-      .update(booking)
-      .set({ chargedAt: new Date() })
-      .where(and(eq(booking.id, id), sql`${booking.chargedAt} is null`))
-      .returning({ id: booking.id })
-    if (!claimed) return
-    await recordMoney(tx, {
-      orgId: ctx.orgId,
-      amountCents: svc.priceCents,
-      currency: svc.currency,
-      source: "booking",
-      refType: "booking",
-      refId: id,
-      customerId: b.customerId,
-      memo: `${svc.name}, ${b.customerName}`,
-      createdBy: ctx.user.id,
-    })
-  })
+  if (svc.currency === "JPY" && svc.priceCents % 100)
+    throw conflict("Update the service price to whole yen before completing the visit.")
+  if (!svc.priceCents) return frozen
+  if (b.customerId && row.kind === "company") {
+    const settings = await getInvoiceSettings(ctx, tx)
+    const issue = today(timeZone)
+    const inv = await createInvoiceDraft(
+      ctx,
+      "invoice",
+      {
+        customerId: b.customerId,
+        issueDate: issue,
+        dueOn: addDays(issue, settings.defaultDueDays),
+        currency: svc.currency as never,
+        notes: `Booking: ${svc.name}`,
+        lines: [
+          {
+            description: `${svc.name} (${issue})`,
+            quantity: "1",
+            unitPrice: (svc.priceCents / 100).toFixed(2),
+            taxRate: "0",
+          },
+        ],
+      },
+      tx,
+    )
+    return { ...frozen, invoiceId: inv.id }
+  }
+  return frozen
 }
 
 export async function bookingSummary(ctx: Pick<BookingsContext, "orgId">) {

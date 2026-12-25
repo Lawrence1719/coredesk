@@ -2,17 +2,19 @@ import "server-only"
 import "@/lib/retail"
 import { AuthError } from "@templates/auth/guards"
 import { db } from "@templates/db"
-import { organization } from "@templates/db/schema"
+import { organization, payrollRun } from "@templates/db/schema"
 import { getFeatures } from "@templates/features"
+import type { PayrollWeek } from "@templates/hr"
 import { getInvoice, getPublicInvoice, InvoiceError } from "@templates/invoicing"
 import { getOrder, OrderError } from "@templates/orders"
 import { getSale, PosError, shiftReport } from "@templates/pos"
 import { getOrder as getPurchaseOrder } from "@templates/purchasing"
-import { eq } from "drizzle-orm"
+import { and, eq, inArray } from "drizzle-orm"
 import { z } from "zod"
 import {
   type BusinessDocument,
   invoiceDocument,
+  payslipDocument,
   purchaseDocument,
   receiptDocument,
   salesDocument,
@@ -33,10 +35,38 @@ async function identity(orgId: string) {
 }
 
 /** Private print pages are outside the Desk layout, so check access here too. */
-export async function printRecord(kind: string, id: string): Promise<BusinessDocument | null> {
+export async function printRecord(
+  kind: string,
+  id: string,
+  employeeId?: string,
+): Promise<BusinessDocument | null> {
   if (!z.uuid().safeParse(id).success) return null
   try {
     switch (kind) {
+      case "payslip": {
+        if (!employeeId || !z.uuid().safeParse(employeeId).success) return null
+        const { orgId } = await requireModulePermission("hr", { hr: ["manage"] })
+        const [run] = await db
+          .select({ snapshot: payrollRun.snapshot, paidAt: payrollRun.paidAt })
+          .from(payrollRun)
+          .where(
+            and(
+              eq(payrollRun.id, id),
+              eq(payrollRun.orgId, orgId),
+              inArray(payrollRun.status, ["approved", "paid"]),
+            ),
+          )
+        if (!run) return null
+        const report = run.snapshot as PayrollWeek
+        const person = report.people.find((p) => p.id === employeeId)
+        if (!person) return null
+        const { brand, orgName } = await identity(orgId)
+        return payslipDocument(report, person, run.paidAt, {
+          ...brand,
+          name: brand.name || orgName,
+          footer: "",
+        })
+      }
       case "invoice": {
         const ctx = await requireModulePermission("invoicing", { invoice: ["read"] })
         const [data, { brand, orgName }] = await Promise.all([

@@ -404,9 +404,6 @@ importers:
       '@templates/invoicing':
         specifier: workspace:*
         version: link:../invoicing
-      '@templates/ledger':
-        specifier: workspace:*
-        version: link:../ledger
       '@templates/notifications':
         specifier: workspace:*
         version: link:../notifications

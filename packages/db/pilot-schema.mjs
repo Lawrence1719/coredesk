@@ -64,6 +64,11 @@ export function pilotSchema(pilot) {
           (s.includes('"money_entry"') || s.includes('"pos_settings"')) &&
           !s.includes("money_entry_customer_fk"),
       ),
+      ...parts("0047_service_collections").filter(
+        (s) =>
+          s.startsWith('ALTER TABLE "money_entry" ADD COLUMN') ||
+          s.startsWith('CREATE UNIQUE INDEX "money_entry_collection_step"'),
+      ),
       ...parts("0023_ledger_rules").filter((s) => !s.includes('"membership_plan"')),
       ...parts("0025_foundation_rules").filter((s) => s.includes('"money_entry"')),
       ...guards.filter(
@@ -78,5 +83,5 @@ export function pilotSchema(pilot) {
       (inventory || !s.includes('"product_fields"')) &&
       (pos || !s.includes('"catalog_item_fields"')),
   )
-  return [...shared, ...retail, ...fields]
+  return [...shared, ...retail, ...fields, ...(pos ? parts("0045_pos_journal") : [])]
 }

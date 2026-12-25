@@ -1,6 +1,6 @@
 # Expenses
 
-Money spent outside purchasing: rent, bills, a taxi, a repair. Anyone can record one; approved expenses go into the money ledger as money out, so the dashboard shows profit.
+Money spent outside purchasing: rent, bills, a taxi, a repair. Anyone can record one; approved expenses go into the money ledger as money out, so the dashboard reflects cash outflows, not profit.
 
 ## How it works
 

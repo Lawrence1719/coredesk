@@ -13,6 +13,14 @@ Custom work for a customer, made or done to their spec: a gate, a counter, a kit
 
 Each job shows its **estimate against actual** (materials, labour, other) and the margin, as it goes.
 
+## Stock and corrections
+
+**Material from stock** requires an open job with a stock location, job logging rights and permission to move inventory there. Choose a product in the job currency. The issue and the cost entry commit together at the same unit cost. For example, taking 3 m at $8/m reduces stock by 3 m and increases actual job cost by $24. It is not a second supplier payment.
+
+To correct a mistake, remove the entry while the job is open. This requires job write access and, for materials, permission to return stock at that location. The original stock movement remains in history. A retry with the same request ID cannot issue the material again, even after reversal. A deliberate new issue needs a new ID.
+
+For integrations: keep a stable `requestId` UUID when retrying `useMaterial`. Pass the server-derived `{ canReturnStock }` option to `removeCost`; never take this flag from the browser. The service checks site access inside the transaction.
+
 ## Choices per business (Settings → Features)
 
 | Setting           | Options                                                  |

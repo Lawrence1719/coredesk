@@ -12,7 +12,7 @@ What the business owes suppliers: supplier bills checked against purchase orders
      Quantities other live bills already billed count. Leeway for price and quantity is a percentage.
 3. **Mismatch:** either refuse the bill, or put it **on hold** with the differences listed. Fix it and check again, or someone with `payable: manage` releases it with a reason (recorded in the audit log).
 4. **Approve.** Through the [approvals engine](../approvals): no rule, approved at once.
-5. **Pay.** Part or all, any number of times. Each payment is **money out** on the ledger in the same transaction, so the dashboard's profit is right. A payment recorded by mistake can be removed: the ledger gets a correcting entry.
+5. **Pay.** Part or all, any number of times. Each payment is **money out** on the ledger in the same transaction, so the dashboard reflects the cash outflow. A payment recorded by mistake can be removed: the ledger gets a correcting entry.
 6. **Credit.** A return to the supplier becomes a credit (at most its value, once). Use a credit on any of that supplier's open bills to owe less.
 
 ## Choices per business (Settings → Features)

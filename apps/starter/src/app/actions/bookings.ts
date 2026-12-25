@@ -26,6 +26,7 @@ import {
   type TimeOffInput,
   updateBookingSettings,
 } from "@templates/bookings"
+import { InvoiceError } from "@templates/invoicing"
 import { headers } from "next/headers"
 import { z } from "zod"
 import { flushEventsLater } from "@/lib/events"
@@ -49,7 +50,7 @@ async function run(
     const r = await fn()
     return { ok: true, ...(r ?? {}) }
   } catch (e) {
-    if (e instanceof BookingError)
+    if (e instanceof BookingError || e instanceof InvoiceError)
       return { ok: false, error: e.message, fieldErrors: e.fieldErrors }
     if (e instanceof AuthError) return { ok: false, error: "You don't have permission to do that." }
     throw e

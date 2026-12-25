@@ -280,7 +280,12 @@ export function BookingStatusActions({
         {status === "confirmed" && started && (
           <>
             <ConfirmButton
-              confirmation={{ title: "Mark completed?", confirmLabel: "Mark completed" }}
+              confirmation={{
+                title: "Mark completed?",
+                description:
+                  "Completion does not record payment. Collect on the booking or use the draft invoice for a company.",
+                confirmLabel: "Mark completed",
+              }}
               disabled={pending}
               onConfirm={() => act("completed")}
             >

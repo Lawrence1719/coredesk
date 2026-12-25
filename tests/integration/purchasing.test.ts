@@ -41,6 +41,7 @@ import {
   settleRequest,
   submitOrder,
   submitRequest,
+  supplyForProducts,
 } from "@templates/purchasing"
 import { and, eq, sql } from "drizzle-orm"
 import { afterEach, describe, expect, it } from "vitest"
@@ -193,6 +194,19 @@ describe("purchase requests", () => {
     await expect(ordersFromRequest(s.ctx, r.id)).rejects.toMatchObject({ status: 409 })
     const a = await submitRequest(s.staffCtx, r.id, { canManage: false })
     if (a.status !== "pending") throw new Error("expected pending")
+    const coverage = async () =>
+      (await supplyForProducts(db, s.org.orgId, [s.beans.id, s.cups.id])).map(
+        ({ product, requestedMilli, onOrderMilli }) => ({
+          id: product.id,
+          requestedMilli,
+          onOrderMilli,
+        }),
+      )
+    expect(await coverage()).toContainEqual({
+      id: s.beans.id,
+      requestedMilli: 20000,
+      onOrderMilli: 0,
+    })
     await decide(s.ctx, a.requestId, { approved: true })
     await dispatchPending({ orgId: s.org.orgId })
     expect((await getRequest(s.org.orgId, r.id))?.status).toBe("approved")
@@ -202,6 +216,11 @@ describe("purchase requests", () => {
     expect(orders.find((o) => o.supplierId === s.acme.id)?.totalCents).toBe(19000)
     expect(orders.find((o) => o.supplierId === s.bolt.id)?.paymentTermsDays).toBe(15)
     expect((await getRequest(s.org.orgId, r.id))?.status).toBe("ordered")
+    expect(await coverage()).toContainEqual({
+      id: s.beans.id,
+      requestedMilli: 0,
+      onOrderMilli: 20000,
+    })
     // Can't order twice.
     await expect(ordersFromRequest(s.ctx, r.id)).rejects.toMatchObject({ status: 409 })
 
@@ -209,6 +228,11 @@ describe("purchase requests", () => {
     await cancelOrder(s.ctx, orders[0]!.id, "Wrong week")
     const again = await getRequest(s.org.orgId, r.id)
     expect(again?.status).toBe("approved")
+    // A partially converted request must not double-count its still-ordered line.
+    const remaining = await coverage()
+    expect(remaining.filter((l) => l.requestedMilli > 0)).toHaveLength(1)
+    expect(remaining.filter((l) => l.onOrderMilli > 0)).toHaveLength(1)
+    expect(remaining.every((l) => l.onOrderMilli === 0 || l.requestedMilli === 0)).toBe(true)
     expect((await ordersFromRequest(s.ctx, r.id, { locationId: s.wh.id })).length).toBe(1)
   })
 
@@ -278,8 +302,7 @@ describe("purchase requests", () => {
     const s = await setup()
     await receiveStock(s.ctx, s.beans.id, { locationId: s.wh.id, quantity: "8" })
     await issueStock(s.ctx, s.beans.id, { locationId: s.wh.id, quantity: "4", reason: "used" })
-    await requestLowStock(s.org.orgId, s.beans.id)
-    await requestLowStock(s.org.orgId, s.beans.id)
+    await Promise.all(Array.from({ length: 4 }, () => requestLowStock(s.org.orgId, s.beans.id)))
     const drafts = await db
       .select()
       .from(purchaseRequisition)

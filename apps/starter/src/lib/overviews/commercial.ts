@@ -5,6 +5,7 @@ import { formatMoney, today } from "@templates/core"
 import { OPEN_STAGES, STAGE_LABELS } from "@templates/crm"
 import { db } from "@templates/db"
 import { customer, deal, expense, invoice, salesOrder, supplierBill } from "@templates/db/schema"
+import { scopedAccess } from "@templates/db/scope"
 import { invoiceState, STATE_LABELS } from "@templates/invoicing"
 import { STATUS_LABELS } from "@templates/orders"
 import { BILL_STATUS_LABELS, PAYABLE } from "@templates/payables"
@@ -311,6 +312,55 @@ export async function financePanels(desk: Desk): Promise<Panels> {
         }))
       },
     })
+  }
+  // Direct charges have no site key. Like the cash report, never expose
+  // organization-wide collections to a site-scoped operator.
+  if (
+    (allowed.includes("/bookings") || allowed.includes("/memberships")) &&
+    !(await scopedAccess(desk, "pos.read")).scoped
+  ) {
+    for (const source of ["booking", "membership"] as const) {
+      const path = source === "booking" ? "/bookings" : "/memberships"
+      if (!allowed.includes(path)) continue
+      const openCharges = sql`from service_balance where org_id=${orgId} and source=${source}
+        and paid_via='later' and paid_cents<total_cents`
+      const totals = await db.execute<{ currency: string; n: number; cents: string }>(sql`
+        select currency,count(*)::int as n,sum(total_cents-paid_cents) as cents
+        ${openCharges} group by currency order by currency`)
+      if (!totals.length) continue
+      feeds.push({
+        href: path + "?payments=open#collections",
+        label: source === "booking" ? "Unpaid bookings" : "Unpaid membership periods",
+        summary: async () =>
+          totals.map((r) => ({
+            currency: r.currency,
+            count: r.n,
+            cents: Number(r.cents),
+            overdueCents: 0,
+          })),
+        async rows(open) {
+          if (!open) return []
+          const rows = await db.execute<{
+            ref_id: string
+            parent_id: string
+            customer_name: string
+            currency: string
+            cents: string
+            created_at: string
+          }>(sql`
+            select ref_id,parent_id,customer_name,currency,total_cents-paid_cents as cents,created_at
+            ${openCharges} order by created_at,ref_id limit 5`)
+          return rows.map((r) => ({
+            id: r.ref_id,
+            title: r.customer_name,
+            detail: source === "booking" ? "Booking · Balance due" : "Membership · Balance due",
+            value: formatMoney(Number(r.cents), r.currency),
+            href: path + "/" + r.parent_id + "#payment-" + r.ref_id,
+            createdAt: new Date(r.created_at),
+          }))
+        },
+      })
+    }
   }
   return {
     ...combine(feeds),

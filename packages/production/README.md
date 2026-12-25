@@ -16,9 +16,23 @@ A recipe says what goes into one batch of a product (materials, with a scrap all
 4. **Report output.** Good units and scrap. Good units go into stock at what they cost: materials (backflushed, or a fair share of what was issued), plus labour (actual minutes, or the recipe's) and overhead. The product's cost can follow the last batch.
 5. **Finish.** Complete when everything's made, or finish early. Cancel only while nothing has been used.
 
+### Partial batches and scrap
+
+Use the same currency for the output and its materials. There is no currency conversion. If a price changes to a different currency, correct the product before posting. A missing cost rollup is not a zero cost.
+
+- **Manual:** issue enough of every component for the good units **and** scrap. The form checks the previously issued quantities under the order lock. If another operator issued stock, refresh and review the new balance. Use **Take extra** only for additional material.
+- **Automatic:** reporting output deducts the cumulative recipe requirement less what has already been issued, even after switching from manual. For a 3-unit order needing 1 kg, reporting units separately consumes 0.334, 0.333 and 0.333 kg.
+- **Example:** a 10-loaf order needs 5 kg flour. Reporting 8 good and 2 scrapped uses 5 kg and adds 8 loaves. Planning now calls for 1 kg more for the last 2 loaves. It does not buy it automatically just because you reported scrap.
+- Issued cost is allocated to output as materials are consumed. The final report absorbs any remaining issued cost. **Finish early** does not return unused materials or revalue previous batches. Review any unassigned cost and reconcile physical stock before closing.
+- The operator needs production completion rights and access to move stock at the work order location. Shortages leave the entire report unposted.
+
 ## Planning
 
-What open work orders still need, against stock on hand, open purchase orders, and other work orders making the same thing. From the shortages: one click sends Purchasing a request for bought materials (through approvals), another plans draft work orders for made parts.
+**Production → Planning** includes all open work orders, including drafts. **Short** is remaining demand less stock on hand, quantities still due on open purchase orders, and unfinished output of other work orders. **Requested** counts draft, submitted and approved request lines not yet converted to orders. These are not incoming stock. **To request** is the positive difference for bought materials.
+
+For example, if you need 200 kg, have 100 kg and already requested 50 kg, the shortage is 100 kg but the next request is only 50 kg. **Request missing materials** submits that difference through the normal approval rules. Repeating it adds nothing unless demand or coverage changes. Cancelling a request frees its quantity for planning. Planning made parts creates draft work orders instead.
+
+Automatic requests on release use only components on the released work order. They share stock with other released and in-progress work, excluding draft demand. Planning is business-wide; it does not reserve stock or transfer it between locations.
 
 ## Make to stock, make to order
 

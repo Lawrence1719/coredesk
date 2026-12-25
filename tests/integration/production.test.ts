@@ -3,16 +3,18 @@
  * (backflush or manual materials, costing levels, over-production), material
  * planning into purchase requests, and make-to-stock / make-to-order.
  */
+
 import { createCustomer } from "@templates/crm"
 import { db } from "@templates/db"
 import {
   product,
+  purchaseRequisition,
   purchaseRequisitionLine,
   stockLevel,
+  stockMovement,
   workOrder,
   workOrderCompletion,
 } from "@templates/db/schema"
-import { clearSubscribers, dispatchPending, subscribe } from "@templates/events"
 import { setFeatures } from "@templates/features"
 import { createLocation, createProduct, issueStock, receiveStock } from "@templates/inventory"
 import { confirmOrder, createOrder } from "@templates/orders"
@@ -32,18 +34,26 @@ import {
   workOrderForLowStock,
   workOrdersForSalesOrder,
 } from "@templates/production"
+import { cancelRequest } from "@templates/purchasing"
 import { and, eq, sql } from "drizzle-orm"
-import { afterEach, describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
+import { completeWorkOrderAction } from "@/app/actions/production"
+import { flushEvents } from "@/lib/events"
+import { changeAccess } from "@/lib/retail-access"
+import { JOBS } from "@/lib/retail-rights"
+import { addMember, newOrgOwner } from "../setup/client"
 
-import { newOrgOwner } from "../setup/client"
+// after() requires a Next HTTP response; keep the real event subscribers and guards.
+vi.mock("@/lib/events", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/events")>()),
+  flushEventsLater: vi.fn(),
+}))
 
 type Person = { id: string; name: string; email: string }
 const ctxOf = (orgId: string, u: Person) => ({
   orgId,
   user: { id: u.id, name: u.name, email: u.email },
 })
-
-afterEach(() => clearSubscribers())
 
 /**
  * A bakery: bread (made) from flour 0.5 kg at 2.00/kg and yeast 0.01 kg at
@@ -222,6 +232,108 @@ describe("work orders", () => {
     expect((await getWorkOrder(s.org.orgId, w.id))?.producedMilli).toBe(0)
   })
 
+  it("requires manual coverage of every input, costs staged issues once and rejects stale forms", async () => {
+    const s = await setup()
+    await setFeatures(s.ctx, { production: { consumption: "manual", costing: "materials" } })
+    const w = await wo(s, "10")
+    await releaseWorkOrder(s.ctx, w.id)
+    const view = (await getWorkOrder(s.org.orgId, w.id))!
+    const items = view.materials.map((m) => ({
+      materialId: m.id,
+      quantity: String(m.requiredMilli / 2000),
+      expectedIssuedMilli: 0,
+    }))
+    await expect(completeWorkOrder(s.ctx, w.id, { quantity: "5" })).rejects.toThrow(/issue/i)
+    await issueMaterials(s.ctx, w.id, { items: [items[0]!] })
+    await expect(completeWorkOrder(s.ctx, w.id, { quantity: "5" })).rejects.toThrow(/issue/i)
+    expect(await onHand(s.bread.id)).toBe(0)
+    const attempts = await Promise.allSettled(
+      [0, 1].map(() => issueMaterials(s.ctx, w.id, { items: [items[1]!] })),
+    )
+    expect(attempts.filter((a) => a.status === "fulfilled")).toHaveLength(1)
+    const first = await completeWorkOrder(s.ctx, w.id, { quantity: "5" })
+    expect(first.completion.materialCostCents).toBe(650)
+    await expect(completeWorkOrder(s.ctx, w.id, { quantity: "1" })).rejects.toThrow(/issue/i)
+    await setFeatures(s.ctx, { production: { consumption: "backflush" } })
+    await expect(issueMaterials(s.ctx, w.id, { items })).rejects.toThrow(/automatic/i)
+    const second = await completeWorkOrder(s.ctx, w.id, { quantity: "5" })
+    expect(second.completion.materialCostCents).toBe(650)
+    expect(await onHand(s.flour.id)).toBe(95000)
+    expect(await onHand(s.yeast.id)).toBe(1900)
+    expect(await onHand(s.bread.id)).toBe(10000)
+  })
+
+  it("credits pre-issued stock across a mode switch and charges scrap to replacement demand", async () => {
+    const s = await setup()
+    await setFeatures(s.ctx, { production: { consumption: "manual", costing: "materials" } })
+    const w = await wo(s, "10")
+    await releaseWorkOrder(s.ctx, w.id)
+    const view = (await getWorkOrder(s.org.orgId, w.id))!
+    await issueMaterials(s.ctx, w.id, {
+      items: view.materials.map((m) => ({
+        materialId: m.id,
+        quantity: String(m.requiredMilli / 1000),
+      })),
+    })
+    await setFeatures(s.ctx, { production: { consumption: "backflush" } })
+    const r = await completeWorkOrder(s.ctx, w.id, { quantity: "8", scrap: "2" })
+    expect(r.completion.materialCostCents).toBe(1300)
+    expect(await onHand(s.flour.id)).toBe(95000)
+    expect(
+      (await getWorkOrder(s.org.orgId, w.id))?.materials.find((m) => m.componentId === s.flour.id)
+        ?.remainingMilli,
+    ).toBe(1000)
+    expect(
+      (await materialsPlan(s.org.orgId)).find((m) => m.productId === s.flour.id)?.needMilli,
+    ).toBe(1000)
+    const last = await completeWorkOrder(s.ctx, w.id, { quantity: "2" })
+    expect(last.completion.materialCostCents).toBe(260)
+    expect(last.workOrder.absorbedMaterialCents).toBe(1560)
+  })
+
+  it("rounds cumulative backflush, not each report, and rejects a reused key on another order", async () => {
+    const s = await setup()
+    await saveBom(s.ctx, s.bread.id, {
+      outputQty: "3",
+      components: [{ componentId: s.flour.id, quantity: "1" }],
+      operations: [],
+    })
+    const w = await wo(s, "3")
+    const other = await wo(s, "3")
+    await releaseWorkOrder(s.ctx, w.id)
+    await releaseWorkOrder(s.ctx, other.id)
+    const input = { quantity: "1", idempotencyKey: crypto.randomUUID() }
+    await completeWorkOrder(s.ctx, w.id, input)
+    await completeWorkOrder(s.ctx, w.id, { quantity: "1" })
+    const last = await completeWorkOrder(s.ctx, w.id, { quantity: "1" })
+    expect(await onHand(s.flour.id)).toBe(99000)
+    expect(last.workOrder.materialCostCents).toBe(200)
+    const moves = await db
+      .select()
+      .from(stockMovement)
+      .where(and(eq(stockMovement.orgId, s.org.orgId), eq(stockMovement.kind, "issue")))
+    expect(moves).toHaveLength(3)
+    expect(moves.every((m) => m.unitCostCents === 200)).toBe(true)
+    await expect(completeWorkOrder(s.ctx, other.id, input)).rejects.toThrow(/different/i)
+    await expect(completeWorkOrder(s.ctx, w.id, { ...input, quantity: "2" })).rejects.toThrow(
+      /different/i,
+    )
+  })
+
+  it("refuses mixed-currency inputs and output changes without touching stock", async () => {
+    const s = await setup()
+    const w = await wo(s, "10")
+    await releaseWorkOrder(s.ctx, w.id)
+    for (const p of [s.flour, s.bread]) {
+      await db.update(product).set({ currency: "EUR" }).where(eq(product.id, p.id))
+      await expect(completeWorkOrder(s.ctx, w.id, { quantity: "10" })).rejects.toThrow(/currency/i)
+      expect((await getBom(s.org.orgId, s.bread.id))?.cost).toBeNull()
+      await db.update(product).set({ currency: "USD" }).where(eq(product.id, p.id))
+    }
+    expect(await onHand(s.flour.id)).toBe(100000)
+    expect(await onHand(s.bread.id)).toBe(0)
+  })
+
   it("issues materials by hand and spreads their cost over the output", async () => {
     const s = await setup()
     await setFeatures(s.ctx, { production: { consumption: "manual", costing: "materials" } })
@@ -269,6 +381,65 @@ describe("work orders", () => {
 })
 
 describe("planning", () => {
+  it("nets open requests once across concurrent planners, then requests only added demand", async () => {
+    const s = await setup()
+    await wo(s, "300")
+    const concurrent = await Promise.all([requestShortages(s.ctx), requestShortages(s.ctx)])
+    expect(concurrent.filter(Boolean)).toHaveLength(1)
+    const flour = async () =>
+      (await materialsPlan(s.ctx.orgId)).find((p) => p.productId === s.flour.id)!
+    expect(await flour()).toMatchObject({
+      shortageMilli: 50000,
+      requestedMilli: 50000,
+      toRequestMilli: 0,
+      onOrderMilli: 0,
+    })
+    expect(await requestShortages(s.ctx)).toBeNull()
+    await wo(s, "20")
+    expect(await flour()).toMatchObject({ toRequestMilli: 10000 })
+    const extra = await requestShortages(s.ctx)
+    expect(extra).toBeTruthy()
+    expect(await flour()).toMatchObject({ requestedMilli: 60000, toRequestMilli: 0 })
+    await cancelRequest(s.ctx, extra!.id, { canManage: true })
+    expect(await flour()).toMatchObject({ requestedMilli: 50000, toRequestMilli: 10000 })
+  })
+
+  it("nets shared stock across releases without ordering unrelated draft demand", async () => {
+    const s = await setup()
+    await setFeatures(s.ctx, { production: { requestShortagesOnRelease: true } })
+    const first = await wo(s, "150")
+    const second = await wo(s, "150")
+    await wo(s, "100")
+    expect((await releaseWorkOrder(s.ctx, first.id)).requestId).toBeNull()
+    const next = await releaseWorkOrder(s.ctx, second.id)
+    expect(next.requestId).toBeTruthy()
+    expect(
+      (await materialsPlan(s.ctx.orgId)).find((p) => p.productId === s.flour.id),
+    ).toMatchObject({ requestedMilli: 50000, toRequestMilli: 50000 })
+  })
+
+  it("releases once and requests only the missing inputs when automatic purchasing is on", async () => {
+    const s = await setup()
+    await setFeatures(s.ctx, { production: { requestShortagesOnRelease: true } })
+    const w = await wo(s, "300")
+    const result = await releaseWorkOrder(s.ctx, w.id)
+    expect(result.workOrder.status).toBe("released")
+    expect(result.requestId).toBeTruthy()
+    await expect(releaseWorkOrder(s.ctx, w.id)).rejects.toThrow(/draft/i)
+    expect(
+      await db.select().from(purchaseRequisition).where(eq(purchaseRequisition.orgId, s.org.orgId)),
+    ).toMatchObject([{ id: result.requestId, status: "approved" }])
+    const lines = await db
+      .select()
+      .from(purchaseRequisitionLine)
+      .where(eq(purchaseRequisitionLine.requisitionId, result.requestId!))
+    expect(Object.fromEntries(lines.map((l) => [l.productId, l.quantityMilli]))).toEqual({
+      [s.flour.id]: 50000,
+      [s.yeast.id]: 1000,
+    })
+    expect(await onHand(s.flour.id)).toBe(100000)
+  })
+
   it("finds shortages, plans made ones, and asks Purchasing for bought ones", async () => {
     const s = await setup()
     const sandwich = await createProduct(s.ctx, {
@@ -293,7 +464,7 @@ describe("planning", () => {
     ).toBe(4000)
 
     // Bread is made: plan a work order for it. Then it counts as coming in.
-    const made = await planSubassemblies(s.ctx)
+    const made = (await Promise.all([planSubassemblies(s.ctx), planSubassemblies(s.ctx)])).flat()
     expect(made.map((m) => [m.productId, m.quantityMilli, m.source])).toEqual([
       [s.bread.id, 4000, "planning"],
     ])
@@ -310,6 +481,12 @@ describe("planning", () => {
       quantity: "300",
       locationId: s.kitchen.id,
     })
+    await setFeatures(s.ctx, { modules: { purchasing: false } })
+    await expect(requestShortages(s.ctx)).rejects.toThrow(/disabled|purchasing/i)
+    expect(
+      await db.select().from(purchaseRequisition).where(eq(purchaseRequisition.orgId, s.org.orgId)),
+    ).toHaveLength(0)
+    await setFeatures(s.ctx, { modules: { purchasing: true } })
     const req = await requestShortages(s.ctx)
     const lines = await db
       .select()
@@ -344,9 +521,6 @@ describe("planning", () => {
       components: [{ componentId: s.flour.id, quantity: "1" }],
     })
     await db.update(product).set({ replenishment: "make_to_order" }).where(eq(product.id, cake.id))
-    subscribe("production.make-to-order", "order.confirmed", async (e) => {
-      await workOrdersForSalesOrder(e.orgId, e.payload.orderId, e.actorId)
-    })
     const c = await createCustomer(s.ctx, { kind: "person", name: "Mae", status: "active" })
     const order = await createOrder(s.ctx, {
       customerId: c.id,
@@ -371,7 +545,12 @@ describe("planning", () => {
       ],
     })
     await confirmOrder(s.ctx, order.id)
-    await dispatchPending({ orgId: s.org.orgId })
+    await flushEvents(s.org.orgId)
+    expect(
+      await db.select().from(workOrder).where(eq(workOrder.salesOrderId, order.id)),
+    ).toMatchObject([
+      { source: "sales_order", productId: cake.id, quantityMilli: 2000, status: "draft" },
+    ])
     await workOrdersForSalesOrder(s.org.orgId, order.id, null)
     const wos = await db
       .select()
@@ -400,4 +579,47 @@ describe("planning", () => {
     ).rejects.toMatchObject({ status: 400 })
     void issueStock
   })
+})
+
+it("reports a stock shortage on the output form without posting any part of the batch", async () => {
+  const s = await setup()
+  const w = await wo(s, "210")
+  await releaseWorkOrder(s.ctx, w.id)
+  s.org.client.asCurrentRequest()
+  const result = await completeWorkOrderAction(w.id, { quantity: "210" })
+  expect(result).toMatchObject({
+    ok: false,
+    error: expect.stringMatching(/Only .*Flour at Kitchen/),
+  })
+  expect(result).not.toHaveProperty("fieldErrors")
+  expect(await onHand(s.flour.id)).toBe(100000)
+  expect(await onHand(s.bread.id)).toBe(0)
+  const view = await getWorkOrder(s.org.orgId, w.id)
+  expect(view?.materials.every((m) => m.issuedMilli === 0)).toBe(true)
+  expect(view?.completions).toHaveLength(0)
+})
+
+it("checks the actual stock location even when staff can move stock elsewhere", async () => {
+  const s = await setup()
+  const other = await createLocation(s.ctx, { name: "Other site" })
+  const staff = await addMember(s.org, "member")
+  const grant = (target: string, revision: number) =>
+    changeAccess(s.ctx, {
+      type: "profile",
+      id: staff.memberId,
+      revision,
+      grants: [{ kind: "location", target, rights: JOBS["Stock clerk"]! }],
+    })
+  await grant(other.id, 0)
+  staff.client.asCurrentRequest()
+
+  const w = await wo(s, "10")
+  await releaseWorkOrder(s.ctx, w.id)
+  const report = () => completeWorkOrderAction(w.id, { quantity: "10" })
+  expect(await report()).toMatchObject({ ok: false, error: expect.stringMatching(/location/i) })
+  expect(await onHand(s.bread.id)).toBe(0)
+  expect(await onHand(s.flour.id)).toBe(100000)
+  await grant(s.kitchen.id, 1)
+  expect(await report()).toMatchObject({ ok: true })
+  expect(await onHand(s.bread.id)).toBe(10000)
 })

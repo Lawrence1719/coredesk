@@ -7,7 +7,7 @@ import { integrationEnabled } from "@templates/core/modules"
 import { db, type RecordExtension, tableOrder, writeRecord } from "@templates/db"
 import { customer, location, product, stockLevel, stockMovement, user } from "@templates/db/schema"
 import { type ScopedOrg, scopedAccess, siteFilter } from "@templates/db/scope"
-import { emit } from "@templates/events"
+import { dispatchPending, emit, subscribe } from "@templates/events"
 import { getFeatures } from "@templates/features"
 import { membersWithRole, notify } from "@templates/notifications"
 import { and, asc, count, desc, eq, gte, ilike, inArray, lt, or, type SQL, sql } from "drizzle-orm"
@@ -516,7 +516,7 @@ export async function setLocationStatus(
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0]
 
 type Move = {
-  reviewId?: string
+  movementId?: string
   productId: string
   locationId: string
   kind: MovementKind
@@ -526,6 +526,20 @@ type Move = {
   note?: string | null
   unitCostCents?: number | null
   transferId?: string | null
+}
+
+/** Reorder points apply across all locations. Lock products in one order before
+ * touching levels, including both inputs and outputs of a production batch.
+ * NO KEY UPDATE still allows foreign-key references from other transactions. */
+export async function lockStockProducts(tx: Tx, orgId: string, ids: string[]) {
+  const rows = await tx
+    .select()
+    .from(product)
+    .where(and(eq(product.orgId, orgId), inArray(product.id, ids)))
+    .orderBy(asc(product.id))
+    .for("no key update")
+  if (rows.length !== new Set(ids).size) throw notFound()
+  return rows
 }
 
 /** Locks the level row (creating it at 0 if needed) and returns the quantity. */
@@ -561,7 +575,7 @@ async function apply(
     .insert(stockMovement)
     .values({
       orgId: ctx.orgId,
-      id: m.reviewId,
+      id: m.movementId,
       productId: m.productId,
       locationId: m.locationId,
       kind: m.kind,
@@ -578,8 +592,8 @@ async function apply(
   return row
 }
 
-async function totalOnHand(productId: string) {
-  const [r] = await db
+async function totalOnHand(productId: string, t: Tx | typeof db = db) {
+  const [r] = await t
     .select({
       qty: sql<number>`coalesce(sum(${stockLevel.quantityMilli}), 0)::bigint`.mapWith(Number),
     })
@@ -588,36 +602,81 @@ async function totalOnHand(productId: string) {
   return r?.qty ?? 0
 }
 
-/** Tells owners and admins once, when a product crosses down to its reorder point. */
-async function alertIfLow(
+type LowCandidate = { productId: string; eventId: string | null }
+
+/** The product is locked and this movement is already reflected in the total. */
+async function recordCrossing(
+  tx: Tx,
   ctx: InventoryContext,
-  p: { id: string; sku: string; name: string; unit: string; reorderPointMilli: number },
-  before: number,
-) {
-  if (p.reorderPointMilli <= 0) return
-  const after = await totalOnHand(p.id)
+  p: ReorderItem,
+  movement: { id: string; quantityMilli: number } | undefined,
+): Promise<LowCandidate> {
+  const result: LowCandidate = { productId: p.id, eventId: null }
+  if (!movement || movement.quantityMilli >= 0 || p.reorderPointMilli <= 0) return result
+  const after = await totalOnHand(p.id, tx)
+  const before = after - movement.quantityMilli
   if (before > p.reorderPointMilli && after <= p.reorderPointMilli) {
-    const leads = await membersWithRole(ctx.orgId, ["owner", "admin"])
-    await notify({
-      orgId: ctx.orgId,
-      to: leads,
-      type: "stock.low",
-      title:
-        after <= 0
-          ? `Out of stock: ${p.name}`
-          : `Low stock: ${p.name} (${formatQuantity(after, p.unit)} left)`,
-      body: `${p.sku} is at or below its reorder point of ${formatQuantity(p.reorderPointMilli, p.unit)}.`,
-      link: `/inventory/${p.id}`,
-    })
-    await emit(db, {
+    result.eventId = await emit(tx, {
       orgId: ctx.orgId,
       type: "stock.low",
-      payload: { productId: p.id, onHand: after, reorderPoint: p.reorderPointMilli },
+      payload: {
+        movementId: movement.id,
+        productId: p.id,
+        onHand: after,
+        reorderPoint: p.reorderPointMilli,
+      },
       ref: { type: "product", id: p.id },
       actorId: ctx.user.id,
     })
   }
-  await syncReorderTask(ctx, p, after)
+  return result
+}
+
+const ALERT = "inventory.low-stock-alert"
+const REORDER = "inventory.reorder-task"
+
+/** Also registered by the host's recovery worker. Old events were notified before emission. */
+export function registerStockAlerts() {
+  subscribe(
+    ALERT,
+    "stock.low",
+    async ({ id, orgId, payload }) => {
+      if (!payload.movementId || !(await getFeatures(orgId)).modules.inventory) return
+      const [p] = await db
+        .select()
+        .from(product)
+        .where(and(eq(product.orgId, orgId), eq(product.id, payload.productId)))
+      if (
+        !p ||
+        p.status !== "active" ||
+        p.reorderPointMilli <= 0 ||
+        (await totalOnHand(p.id)) > p.reorderPointMilli
+      )
+        return
+      const after = payload.onHand
+      await notify({
+        eventId: id,
+        orgId,
+        to: await membersWithRole(orgId, ["owner", "admin"]),
+        type: "stock.low",
+        title:
+          after <= 0
+            ? `Out of stock: ${p.name}`
+            : `Low stock: ${p.name} (${formatQuantity(after, p.unit)} left)`,
+        body: `${p.sku} is at or below its reorder point of ${formatQuantity(payload.reorderPoint, p.unit)}.`,
+        link: `/inventory/${p.id}`,
+      })
+    },
+    async (e) => (await getFeatures(e.orgId)).modules.inventory,
+  )
+  subscribe(
+    REORDER,
+    "stock.low",
+    async ({ orgId, payload }) => {
+      if (payload.movementId) await syncReorderTasks({ orgId }, [payload.productId])
+    },
+    async (e) => integrationEnabled((await getFeatures(e.orgId)).modules, "inventory.reorders"),
+  )
 }
 
 type ReorderItem = {
@@ -635,13 +694,15 @@ export function connectReorders(handler: ReorderHandler) {
   reorderHandler = handler
 }
 
-async function syncReorderTask(ctx: ScopedOrg, p: ReorderItem, onHand?: number) {
+async function syncReorderTask(ctx: ScopedOrg, p: ReorderItem & { status: string }) {
   if (
     !reorderHandler ||
     !integrationEnabled((await getFeatures(ctx.orgId)).modules, "inventory.reorders")
   )
     return
-  await reorderHandler(ctx, p, onHand ?? (await totalOnHand(p.id)))
+  // Delayed events should close rather than reopen a task for an archived product.
+  if (p.status !== "active") return reorderHandler(ctx, { ...p, reorderPointMilli: 0 }, 0)
+  await reorderHandler(ctx, p, await totalOnHand(p.id))
 }
 
 /** Re-checks reorder tasks after stock came back (a delivery, a refund put back on the shelf). */
@@ -678,6 +739,7 @@ export async function receiveStock(ctx: InventoryContext, productId: string, inp
   await requireMove(ctx, v.locationId)
   activeLocation(await ownLocation(ctx, v.locationId))
   const movement = await db.transaction(async (tx) => {
+    await lockStockProducts(tx, ctx.orgId, [p.id])
     const current = await lockLevel(tx, ctx.orgId, p.id, v.locationId)
     return apply(
       tx,
@@ -704,10 +766,11 @@ export async function issueStock(ctx: InventoryContext, productId: string, input
   const v = parse(issueInputSchema, input)
   await requireMove(ctx, v.locationId)
   await ownLocation(ctx, v.locationId)
-  const before = await totalOnHand(p.id)
+  const low: LowCandidate[] = []
   const movement = await db.transaction(async (tx) => {
+    const [locked] = await lockStockProducts(tx, ctx.orgId, [p.id])
     const current = await lockLevel(tx, ctx.orgId, p.id, v.locationId)
-    return apply(
+    const row = await apply(
       tx,
       ctx,
       {
@@ -722,8 +785,10 @@ export async function issueStock(ctx: InventoryContext, productId: string, input
       current,
       p.unit,
     )
+    low.push(await recordCrossing(tx, ctx, locked!, row))
+    return row
   })
-  await alertIfLow(ctx, p, before)
+  await sendLowStockAlerts(ctx, low)
   return movement
 }
 
@@ -744,6 +809,7 @@ export async function transferStock(
   activeLocation(to, "toLocationId")
   const transferId = randomUUID()
   return db.transaction(async (tx) => {
+    await lockStockProducts(tx, ctx.orgId, [p.id])
     // Lock both rows in a fixed order so two opposite transfers can't deadlock.
     const ids = [v.fromLocationId, v.toLocationId].sort()
     const locked = new Map<string, number>()
@@ -799,8 +865,9 @@ export async function countStock(
   )
     throw new InventoryError("This count is outside your assignment.", 403)
   const loc = await ownLocation(ctx, v.locationId)
-  const before = await totalOnHand(p.id)
+  const low: LowCandidate[] = []
   const movement = await db.transaction(async (tx) => {
+    const [locked] = await lockStockProducts(tx, ctx.orgId, [p.id])
     const current = await lockLevel(tx, ctx.orgId, p.id, v.locationId)
     // Equal balances can hide intervening issues and receipts. The ledger is append-only.
     const [history] = await tx
@@ -842,11 +909,11 @@ export async function countStock(
       )
       if (pending) return pending
     }
-    return apply(
+    const row = await apply(
       tx,
       ctx,
       {
-        reviewId,
+        movementId: reviewId,
         productId: p.id,
         locationId: v.locationId,
         kind: "count",
@@ -856,6 +923,8 @@ export async function countStock(
       current,
       p.unit,
     )
+    low.push(await recordCrossing(tx, ctx, locked!, row))
+    return row
   })
   if (movement instanceof ReviewPending) throw movement
   if (movement && movement.quantityMilli !== 0)
@@ -868,7 +937,7 @@ export async function countStock(
         metadata: { locationId: v.locationId, delta: movement.quantityMilli },
       },
     )
-  await alertIfLow(ctx, p, before)
+  await sendLowStockAlerts(ctx, low)
   return movement
 }
 
@@ -883,6 +952,8 @@ export async function issueMany(
   input: {
     locationId: string
     items: { productId: string; quantityMilli: number }[]
+    /** A single-item issue can share its immutable movement ID with a source cost. */
+    movementId?: string
     reason: IssueInput["reason"]
     reference?: string | null
     note?: string | null
@@ -899,24 +970,11 @@ export async function issueMany(
       want.set(i.productId, (want.get(i.productId) ?? 0) + i.quantityMilli)
     }
     const ids = [...want.keys()].sort()
+    if (input.movementId && ids.length !== 1)
+      throw invalid({ items: "A movement ID requires one product." })
     if (!ids.length) return { movements: [], low: [] as LowCandidate[] }
-    const products = await t
-      .select()
-      .from(product)
-      .where(and(eq(product.orgId, ctx.orgId), inArray(product.id, ids)))
-    if (products.length !== ids.length) throw notFound()
+    const products = await lockStockProducts(t, ctx.orgId, ids)
     const byId = new Map(products.map((p) => [p.id, p]))
-    const before = new Map<string, number>()
-    for (const r of await t
-      .select({
-        id: stockLevel.productId,
-        qty: sql<number>`sum(${stockLevel.quantityMilli})::bigint`.mapWith(Number),
-      })
-      .from(stockLevel)
-      .where(inArray(stockLevel.productId, ids))
-      .groupBy(stockLevel.productId))
-      before.set(r.id, r.qty)
-
     const current = new Map<string, number>()
     for (const id of ids) current.set(id, await lockLevel(t, ctx.orgId, id, loc.id))
     const short: Record<string, string> = {}
@@ -940,6 +998,8 @@ export async function issueMany(
             productId: id,
             locationId: loc.id,
             kind: "issue",
+            movementId: input.movementId,
+            unitCostCents: input.reason === "used" ? p?.costCents : null,
             delta: -(want.get(id) ?? 0),
             reason: input.reason,
             reference: input.reference,
@@ -950,7 +1010,10 @@ export async function issueMany(
         ),
       )
     }
-    const low = products.map((p) => ({ product: p, before: before.get(p.id) ?? 0 }))
+    const low: LowCandidate[] = []
+    for (const movement of movements) {
+      if (movement) low.push(await recordCrossing(t, ctx, byId.get(movement.productId)!, movement))
+    }
     return { movements, low }
   }
   return tx ? run(tx) : db.transaction(run)
@@ -988,11 +1051,7 @@ export async function receiveMany(
     const items = [...input.items].sort((a, b) => a.productId.localeCompare(b.productId))
     const ids = [...new Set(items.map((i) => i.productId))]
     if (!ids.length) return []
-    const products = await t
-      .select({ id: product.id, unit: product.unit, currency: product.currency })
-      .from(product)
-      .where(and(eq(product.orgId, ctx.orgId), inArray(product.id, ids)))
-    if (products.length !== ids.length) throw notFound()
+    const products = await lockStockProducts(t, ctx.orgId, ids)
     const byId = new Map(products.map((p) => [p.id, p]))
     const movements = []
     for (const i of items) {
@@ -1047,11 +1106,7 @@ export async function restockMany(
     }
     const ids = [...want.keys()].sort()
     if (!ids.length) return []
-    const products = await t
-      .select({ id: product.id, unit: product.unit })
-      .from(product)
-      .where(and(eq(product.orgId, ctx.orgId), inArray(product.id, ids)))
-    if (products.length !== ids.length) throw notFound()
+    const products = await lockStockProducts(t, ctx.orgId, ids)
     const unit = new Map(products.map((p) => [p.id, p.unit]))
     const movements = []
     for (const id of ids) {
@@ -1079,14 +1134,28 @@ export async function restockMany(
   return tx ? run(tx) : db.transaction(run)
 }
 
-type LowCandidate = {
-  product: { id: string; sku: string; name: string; unit: string; reorderPointMilli: number }
-  before: number
-}
-
-/** Sends low-stock alerts for products that crossed their reorder point. Call after the transaction commits. */
+/** Fast path only: the event survives even if the caller exits before this runs. */
 export async function sendLowStockAlerts(ctx: InventoryContext, low: LowCandidate[]) {
-  for (const l of low) await alertIfLow(ctx, l.product, l.before)
+  if (!low.length) return
+  try {
+    const eventIds = low.flatMap((l) => (l.eventId ? [l.eventId] : []))
+    if (eventIds.length) {
+      registerStockAlerts()
+      await dispatchPending({
+        orgId: ctx.orgId,
+        eventIds,
+        subscriberNames: [ALERT, REORDER],
+        limit: eventIds.length,
+      })
+    }
+    // Counts above the point close existing tasks; further issues can reconcile them too.
+    await syncReorderTasks(
+      ctx,
+      low.filter((l) => !l.eventId).map((l) => l.productId),
+    )
+  } catch (error) {
+    console.error("Post-commit stock follow-up failed", error)
+  }
 }
 
 async function ownLocationTx(t: Tx, ctx: ScopedOrg, id: string) {

@@ -13,7 +13,7 @@ This manual covers the modular business system in [the starter](../apps/starter/
 | New business owner       | [Create or join a business](manual/index.html#account)  | [Choose modules](manual/index.html#modules) → [first retail sale](manual/index.html#shop)                                          |
 | Staff                    | [Find your work](manual/index.html#desk)                | [Working with records](manual/index.html#records) → [tasks and projects](manual/index.html#tasks)                                  |
 | Administrator            | [Roles](manual/index.html#roles)                        | [Site access](manual/index.html#sites) → [approval rules](manual/index.html#approvals) → [custom fields](manual/index.html#fields) |
-| Finance or HR lead       | [Balances and cash flow](manual/index.html#finance)     | [Weekly payroll](manual/index.html#payroll) → [end-of-day review](manual/index.html#close)                                         |
+| Finance or HR lead       | [Balances and cash flow](manual/index.html#finance)     | [Payroll](manual/index.html#payroll) → [end-of-day review](manual/index.html#close)                                                |
 | Developer                | [Installation](manual/index.html#install)               | [Architecture](manual/index.html#architecture) → [shared UI](manual/index.html#components) → [tests](manual/index.html#testing)    |
 | Release or support owner | [Environment and jobs](manual/index.html#configuration) | [Deployment and recovery](manual/index.html#launch) → [troubleshooting](manual/index.html#support)                                 |
 
@@ -45,13 +45,15 @@ The [module catalog](../packages/core/src/modules.ts) defines the host keys. The
 
 ## Engineering reference
 
+[Cross-module integration audit](design/2026-12-25-integration-audit.md) — automatic changes, approval boundaries, regression tests and remaining gaps.
+
 [Pre-deployment study: Open Mercato and OpenBooks](design/2026-12-24-erp-comparison.md) compares module boundaries, approval recovery, financial controls and stock reservations with the starter.
 
 - **Host and installation:** [Core and presets](../packages/core/README.md), [organization features](../packages/features/README.md), [standalone service setup](../scripts/standalone/README.md), [environment template](../.env.example). To run a full Desk for only Inventory + POS, choose the shop preset, not the service generator.
 - **Access:** [Authentication and role catalog](../packages/auth/README.md), [site presets](../apps/starter/src/lib/retail-rights.ts), [approval service](../packages/approvals/README.md), [security notes](../SECURITY.md). Check the current [workflow definitions](../apps/starter/src/config/workflows.ts) before changing a handover.
 - **Interface:** [Shell](../packages/shell/README.md), [component examples and API](../packages/ui/README.md), [UI kit](../apps/starter/src/components/ui-kit.tsx), [spreadsheet guide](manual/index.html#sheets), [printing](manual/index.html#print).
 - **Data and automation:** [Schema](../packages/db/src/schema/), [migrations](../packages/db/drizzle/), [audit log](../packages/audit/README.md), [events and retries](../packages/events/README.md), [notifications](../packages/notifications/README.md), [scheduler entry point](../apps/starter/src/app/api/cron/daily/route.ts).
-- **Reporting:** [Dashboard](../packages/reports/README.md), [money ledger](../packages/ledger/README.md), [cash report access policy](../apps/starter/src/lib/cash-report.ts). The cash report is not accrual accounting.
+- **Reporting:** [POS costs and gross profit](design/specs/2026-12-25-pos-accounting-design.md), [Dashboard](../packages/reports/README.md), [money ledger](../packages/ledger/README.md), [cash report access policy](../apps/starter/src/lib/cash-report.ts). The cash report is not accrual accounting.
 - **Quality:** [Integration setup](../tests/README.md), [database checks](../tests/sql/), [CI workflow](../.github/workflows/ci.yml), [past verification evidence](design/VERIFICATION.md). Review the evidence for its date and scope. It is not a current production sign-off.
 - **Design history:** [Overview](design/OVERVIEW.md), [specifications](design/specs/), [implementation plans](design/plans/), [demo screenshots](design/desk/). Design proposals are not promises of shipped behavior.
 

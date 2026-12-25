@@ -85,25 +85,30 @@ export const settingsInputSchema = z.object({
 })
 export type SettingsInput = z.input<typeof settingsInputSchema>
 
-export const serviceInputSchema = z.object({
-  name: required(120, "Give the service a name"),
-  description: text(1000),
-  durationMinutes: int(5, 1440, "Between 5 minutes and 24 hours"),
-  bufferMinutes: int(0, 240, "Between 0 and 240 minutes"),
-  price: z
-    .union([z.string(), z.number()])
-    .nullish()
-    .transform((v, ctx) => {
-      const n = parseMoney(v === null || v === undefined || v === "" ? "0" : String(v))
-      if (n === null) {
-        ctx.addIssue({ code: "custom", message: "Enter an amount like 40 or 39.50" })
-        return z.NEVER
-      }
-      return n
-    }),
-  currency: z.enum(CURRENCIES, "Choose a currency"),
-  resourceIds: z.array(z.uuid()).max(200).default([]),
-})
+export const serviceInputSchema = z
+  .object({
+    name: required(120, "Give the service a name"),
+    description: text(1000),
+    durationMinutes: int(5, 1440, "Between 5 minutes and 24 hours"),
+    bufferMinutes: int(0, 240, "Between 0 and 240 minutes"),
+    price: z
+      .union([z.string(), z.number()])
+      .nullish()
+      .transform((v, ctx) => {
+        const n = parseMoney(v === null || v === undefined || v === "" ? "0" : String(v))
+        if (n === null) {
+          ctx.addIssue({ code: "custom", message: "Enter an amount like 40 or 39.50" })
+          return z.NEVER
+        }
+        return n
+      }),
+    currency: z.enum(CURRENCIES, "Choose a currency"),
+    resourceIds: z.array(z.uuid()).max(200).default([]),
+  })
+  .refine((v) => v.currency !== "JPY" || v.price % 100 === 0, {
+    path: ["price"],
+    message: "Enter a whole yen amount.",
+  })
 export type ServiceInput = z.input<typeof serviceInputSchema>
 
 export const resourceInputSchema = z.object({

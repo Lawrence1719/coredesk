@@ -2,8 +2,10 @@
 
 import "@/lib/retail"
 
-import { AuthError } from "@templates/auth/guards"
+import { AuthError, can } from "@templates/auth/guards"
 import type { Permissions } from "@templates/auth/permissions"
+import { moduleEnabled } from "@templates/features"
+import { InventoryError } from "@templates/inventory"
 import { InvoiceError } from "@templates/invoicing"
 import {
   addOtherCost,
@@ -39,6 +41,9 @@ async function run(fn: () => Promise<{ id?: string } | undefined | void>): Promi
     const r = await fn()
     return { ok: true, ...(r ?? {}) }
   } catch (e) {
+    // Stock shortages are keyed by product ID, not by these forms' input names.
+    if (e instanceof InventoryError)
+      return { ok: false, error: Object.values(e.fieldErrors ?? {}).join(". ") || e.message }
     if (e instanceof JobError || e instanceof InvoiceError)
       return { ok: false, error: e.message, fieldErrors: e.fieldErrors }
     if (e instanceof AuthError) return { ok: false, error: "You don't have permission to do that." }
@@ -128,7 +133,9 @@ export async function logLabourAction(id: string, input: LabourInput) {
 
 export async function useMaterialAction(id: string, input: MaterialInput) {
   return run(async () => {
-    await useMaterial(await ctxWith({ job: ["log"], inventory: ["move"] }), id, input)
+    const ctx = await ctxWith({ job: ["log"] })
+    await requireModulePermission("inventory", { inventory: ["move"] }, ctx.orgId)
+    await useMaterial(ctx, id, input)
   })
 }
 
@@ -140,6 +147,9 @@ export async function addOtherCostAction(id: string, input: OtherCostInput) {
 
 export async function removeCostAction(costId: string) {
   return run(async () => {
-    await removeCost(await ctxWith(write), costId)
+    const ctx = await ctxWith(write)
+    const canReturnStock =
+      (await can({ inventory: ["move"] })) && (await moduleEnabled(ctx.orgId, "inventory"))
+    await removeCost(ctx, costId, { canReturnStock })
   })
 }

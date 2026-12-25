@@ -249,7 +249,7 @@ export function StartMembershipForm({
           !(await confirmForm(e.currentTarget, {
             title: "Start this membership?",
             description: plan
-              ? `${plan.name} · ${formatMoney(plan.priceCents, plan.currency)} · Starts ${str(f, "startDay")}`
+              ? `${plan.name} · ${formatMoney(plan.priceCents, plan.currency)} · Starts ${str(f, "startDay")} · ${PAID_VIA_LABELS[str(f, "paidVia") as (typeof PAID_VIA)[number]]}`
               : undefined,
             confirmLabel: "Start membership",
           }))
@@ -321,7 +321,12 @@ export function StartMembershipForm({
       </fieldset>
       <div className="grid gap-4 sm:grid-cols-2">
         <Input label="Starts" name="startDay" type="date" defaultValue={defaultDay} />
-        <Choice label="Paid" name="paidVia" defaultValue="cash">
+        <Choice
+          label="Payment"
+          name="paidVia"
+          defaultValue="later"
+          hint="Choose Collect later for partial or outstanding payments."
+        >
           {PAID_VIA.map((p) => (
             <option key={p} value={p}>
               {PAID_VIA_LABELS[p]}
@@ -475,7 +480,7 @@ function RenewForm({
         if (
           !(await confirmForm(e.currentTarget, {
             title: "Renew this membership?",
-            description: `Current period ends ${periodEnd}. Check the payment before renewing.`,
+            description: `Current period ends ${periodEnd}. Payment: ${PAID_VIA_LABELS[str(f, "paidVia") as (typeof PAID_VIA)[number]]}.`,
             confirmLabel: "Renew membership",
           }))
         )
@@ -490,7 +495,13 @@ function RenewForm({
         )
       }}
     >
-      <Choice label="Paid" name="paidVia" defaultValue="cash" className="min-w-48">
+      <Choice
+        label="Payment"
+        name="paidVia"
+        defaultValue="later"
+        hint="Choose Collect later for partial or outstanding payments."
+        className="min-w-48"
+      >
         {PAID_VIA.map((p) => (
           <option key={p} value={p}>
             {PAID_VIA_LABELS[p]}

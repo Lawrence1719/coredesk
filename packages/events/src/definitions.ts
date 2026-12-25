@@ -27,7 +27,7 @@ export type EventMap = {
     totalCents: number
     currency: string
   }
-  "stock.low": { productId: string; onHand: number; reorderPoint: number }
+  "stock.low": { movementId?: string; productId: string; onHand: number; reorderPoint: number }
   "booking.completed": { bookingId: string; customerId: string | null; serviceId: string | null }
   "membership.joined": { membershipId: string; customerId: string; planId: string }
   "membership.renewed": { membershipId: string; customerId: string; periodId: string }

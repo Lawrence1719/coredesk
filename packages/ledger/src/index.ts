@@ -36,6 +36,8 @@ export type MoneyInput = {
   refId: string
   customerId?: string | null
   memo?: string | null
+  collectionMethod?: "cash" | "card" | "other"
+  priorCents?: number
   createdBy?: string | null
 }
 
@@ -59,6 +61,8 @@ export async function recordMoney(t: Tx | typeof db, m: MoneyInput) {
       refId: m.refId,
       customerId: m.customerId ?? null,
       memo: m.memo ?? null,
+      collectionMethod: m.collectionMethod,
+      priorCents: m.priorCents,
       createdBy: m.createdBy ?? null,
     })
     .returning()

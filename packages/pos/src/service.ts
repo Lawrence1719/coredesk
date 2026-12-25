@@ -1093,6 +1093,8 @@ export async function refundSale(
       )
       .for("update")
     if (!sale) throw notFound()
+    if (sale.currency !== settings.currency)
+      throw conflict("The receipt currency differs from the register currency.")
     const lines = await tx
       .select()
       .from(posSaleLine)

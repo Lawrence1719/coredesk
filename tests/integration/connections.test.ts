@@ -1,3 +1,7 @@
+import { readFileSync } from "node:fs"
+import { collectServicePayment } from "@/app/actions/service-collections"
+import { serviceBalances } from "@/lib/service-collections"
+import { loadOverview } from "@/lib/workspace-overview"
 import "@/lib/retail"
 
 /**
@@ -18,7 +22,7 @@ import {
 } from "@templates/bookings"
 import { createCustomer, createDeal, moveDeal } from "@templates/crm"
 import { db } from "@templates/db"
-import { booking, moneyEntry, task } from "@templates/db/schema"
+import { booking, invoice, moneyEntry, salesOrder, task } from "@templates/db/schema"
 import { setFeatures } from "@templates/features"
 import {
   clockIn,
@@ -56,9 +60,10 @@ import {
   updatePosSettings,
 } from "@templates/pos"
 import { setTaskRouting } from "@templates/tasks"
-import { and, eq } from "drizzle-orm"
+import { and, eq, sql } from "drizzle-orm"
 import { describe, expect, it } from "vitest"
 
+import { flushEvents } from "@/lib/events"
 import { addMember, newOrgOwner } from "../setup/client"
 
 type Person = { id: string; name: string; email: string }
@@ -211,6 +216,101 @@ describe("one money ledger", () => {
     ])
   })
 
+  it("keeps desk payments available without Invoicing but cannot invoice a sign-up or renewal", async () => {
+    const s = await setup()
+    const input = { customerId: s.mae.id, planId: s.club.id, startDay: todayIn() }
+    await setFeatures(s.ctx, { modules: { invoicing: false } })
+    await expect(startMembership(s.ctx, { ...input, paidVia: "invoice" })).rejects.toThrow(
+      /invoicing/i,
+    )
+    const m = await startMembership(s.ctx, { ...input, paidVia: "cash" })
+    const renewal = { paidVia: "invoice" as const, expectedPeriodEnd: m.periodEnd }
+    await expect(renewMembership(s.ctx, m.id, renewal)).rejects.toThrow(/invoicing/i)
+    expect(await db.select().from(invoice).where(eq(invoice.orgId, s.org.orgId))).toHaveLength(0)
+    await setFeatures(s.ctx, { modules: { invoicing: true } })
+    await renewMembership(s.ctx, m.id, renewal)
+    await expect(renewMembership(s.ctx, m.id, renewal)).rejects.toThrow(/already renewed/i)
+    expect(await db.select().from(invoice).where(eq(invoice.orgId, s.org.orgId))).toHaveLength(1)
+    expect(await ledger(s.org.orgId)).toHaveLength(1)
+  })
+
+  it("rejects fractional yen before opening a charge", async () => {
+    const s = await setup()
+    await expect(
+      savePlan(s.ctx, null, {
+        name: "Monthly",
+        currency: "JPY",
+        price: "100.5",
+        periodUnit: "month",
+        periodCount: 1,
+      }),
+    ).rejects.toMatchObject({ fieldErrors: { price: expect.any(String) } })
+    await expect(
+      saveService(s.ctx, null, {
+        name: "Visit",
+        currency: "JPY",
+        price: "100.5",
+        durationMinutes: 45,
+        bufferMinutes: 0,
+        resourceIds: [],
+      }),
+    ).rejects.toMatchObject({ fieldErrors: { price: expect.any(String) } })
+  })
+
+  it("keeps deferred membership balances separate across renewals and checks access", async () => {
+    const s = await setup()
+    const orgId = s.org.orgId
+    const m = await startMembership(s.ctx, {
+      customerId: s.mae.id,
+      planId: s.club.id,
+      startDay: todayIn(),
+      paidVia: "later",
+    })
+    const [first] = await serviceBalances(orgId, "membership")
+    expect(first).toMatchObject({ dueCents: 2900, periodStart: todayIn() })
+    expect(await ledger(orgId)).toEqual([])
+    await renewMembership(s.ctx, m.id, { paidVia: "later", expectedPeriodEnd: m.periodEnd })
+    const input = {
+      orgId,
+      source: "membership",
+      refId: first!.refId,
+      priorCents: 0,
+      currency: "USD",
+      amount: "9",
+      method: "card",
+    } as const
+    const other = await newOrgOwner("Elsewhere")
+    other.client.asCurrentRequest()
+    expect(await collectServicePayment(input)).toMatchObject({ ok: false })
+    expect(await collectServicePayment({ ...input, orgId: other.orgId })).toMatchObject({
+      ok: false,
+    })
+    s.org.client.asCurrentRequest()
+    await setFeatures(s.ctx, { modules: { memberships: false } })
+    expect(await collectServicePayment(input)).toMatchObject({ ok: false })
+    await setFeatures(s.ctx, { modules: { memberships: true } })
+    expect(await collectServicePayment(input)).toMatchObject({ ok: true })
+    expect((await serviceBalances(orgId, "membership", m.id)).map((b) => b.dueCents)).toEqual([
+      2000, 2900,
+    ])
+    expect(await collectServicePayment({ ...input, amount: "20", priorCents: 900 })).toMatchObject({
+      ok: true,
+    })
+    expect(await serviceBalances(orgId, "membership")).toMatchObject([{ dueCents: 2900 }])
+    const report = await loadOverview("finance", "7d")
+    expect(report.summary).toContainEqual(
+      expect.objectContaining({
+        label: "Unpaid membership periods",
+        value: "1",
+        balances: [{ currency: "USD", count: 1, cents: 2900, overdueCents: 0 }],
+      }),
+    )
+    expect(report.cash?.series[0]?.totals.inCents).toBe(2900)
+    expect((await ledger(orgId)).map((e) => e.amountCents).sort((a, b) => a - b)).toEqual([
+      900, 2000,
+    ])
+  })
+
   it("records club periods paid at the desk, but not invoiced or free ones", async () => {
     const s = await setup()
     const m = await startMembership(s.ctx, {
@@ -352,7 +452,32 @@ describe("bookings, money and staff", () => {
   }
   const hourAgo = () => new Date(Date.now() - 3_600_000).toISOString()
 
-  it("charges a person at the visit, invoices a business, and never charges twice", async () => {
+  it("keeps the booking open when company billing is disabled, then bills once on retry", async () => {
+    const s = await salon()
+    const visit = await createBooking(s.ctx, {
+      serviceId: s.tasting.id,
+      resourceId: s.ana.id,
+      startsAt: hourAgo(),
+      customerName: "Bluebay",
+      customerId: s.bluebay.id,
+    })
+    await setFeatures(s.ctx, { modules: { invoicing: false } })
+    await expect(setBookingStatus(s.ctx, visit.id, "completed")).rejects.toThrow(/invoicing/i)
+    expect(await db.select().from(booking).where(eq(booking.id, visit.id))).toMatchObject([
+      { status: "confirmed", invoiceId: null, chargedAt: null },
+    ])
+    expect(await ledger(s.org.orgId)).toHaveLength(0)
+    await setFeatures(s.ctx, { modules: { invoicing: true } })
+    const attempts = await Promise.allSettled(
+      [1, 2].map(() => setBookingStatus(s.ctx, visit.id, "completed")),
+    )
+    expect(attempts.filter((r) => r.status === "fulfilled")).toHaveLength(1)
+    expect(await db.select().from(invoice).where(eq(invoice.orgId, s.org.orgId))).toMatchObject([
+      { status: "draft", totalCents: 1500 },
+    ])
+  })
+
+  it("completes unpaid, collects once, invoices a business and never charges a free visit", async () => {
     const s = await salon()
     const person = await createBooking(s.ctx, {
       serviceId: s.tasting.id,
@@ -362,6 +487,7 @@ describe("bookings, money and staff", () => {
       customerId: s.mae.id,
     })
     await setBookingStatus(s.ctx, person.id, "completed")
+    expect(await ledger(s.org.orgId)).toEqual([])
     await expect(setBookingStatus(s.ctx, person.id, "completed")).rejects.toMatchObject({
       status: 409,
     })
@@ -381,9 +507,78 @@ describe("bookings, money and staff", () => {
     })
     await setBookingStatus(s.ctx, freebie.id, "completed")
 
-    const rows = await ledger(s.org.orgId)
-    expect(rows.map((r) => [r.source, r.amountCents, r.customerId])).toEqual([
-      ["booking", 1500, s.mae.id],
+    const orgId = s.org.orgId
+    s.org.client.asCurrentRequest()
+    await saveService(s.ctx, s.tasting.id, {
+      name: "Tasting",
+      durationMinutes: 45,
+      bufferMinutes: 0,
+      price: "25",
+      currency: "EUR",
+      resourceIds: [],
+    })
+    expect(await serviceBalances(orgId, "booking")).toMatchObject([
+      { refId: person.id, dueCents: 1500, currency: "USD" },
+    ])
+    const input = {
+      orgId,
+      source: "booking",
+      refId: person.id,
+      priorCents: 0,
+      currency: "USD",
+      amount: "5",
+      method: "cash",
+    } as const
+    for (const patch of [
+      { amount: "0" },
+      { amount: "5.001" },
+      { amount: "-1" },
+      { currency: "EUR" },
+      { refId: company.id },
+      { refId: freebie.id },
+    ])
+      expect(await collectServicePayment({ ...input, ...patch })).toMatchObject({ ok: false })
+    const results = await Promise.all([collectServicePayment(input), collectServicePayment(input)])
+    expect(results.filter((r) => r.ok)).toHaveLength(1)
+    expect(await serviceBalances(orgId, "booking", person.id)).toMatchObject([
+      { paidCents: 500, dueCents: 1000, receipts: [{ method: "cash", cents: 500 }] },
+    ])
+    const report = await loadOverview("finance", "7d")
+    expect(report.summary).toContainEqual(
+      expect.objectContaining({
+        label: "Unpaid bookings",
+        value: "1",
+        balances: [{ currency: "USD", count: 1, cents: 1000, overdueCents: 0 }],
+      }),
+    )
+    expect(report.cash?.series[0]?.totals.inCents).toBe(500)
+    await expect(
+      db.transaction(async (tx) => {
+        await tx.execute(sql`select set_config('test.visit',${person.id},true)`)
+        await tx.execute(
+          sql.raw(readFileSync(new URL("./service-collection-rules.sql", import.meta.url), "utf8")),
+        )
+        tx.rollback()
+      }),
+    ).rejects.toThrow("Rollback")
+    expect(
+      await collectServicePayment({ ...input, priorCents: 500, amount: "10.01" }),
+    ).toMatchObject({ ok: false })
+    expect(
+      await collectServicePayment({ ...input, priorCents: 500, amount: "10", method: "card" }),
+    ).toMatchObject({ ok: true })
+    expect(await serviceBalances(orgId, "booking")).toEqual([])
+    expect(await serviceBalances(orgId, "booking", person.id)).toMatchObject([
+      { dueCents: 0, paidCents: 1500 },
+    ])
+    const rows = await ledger(orgId)
+    expect(
+      rows
+        .sort((a, b) => a.amountCents - b.amountCents)
+        .map((r) => [r.source, r.amountCents, r.customerId]),
+    ).toEqual([
+      ["booking", 500, s.mae.id],
+      ["booking", 1000, s.mae.id],
     ])
     const [b] = await db.select().from(booking).where(eq(booking.id, company.id))
     expect(b?.invoiceId).toBeTruthy()
@@ -449,6 +644,26 @@ describe("bookings, money and staff", () => {
 })
 
 describe("deals, orders and tasks", () => {
+  it("runs the real won-deal subscriber only for enabled handoffs", async () => {
+    const s = await setup()
+    for (const enabled of [false, true]) {
+      await setFeatures(s.ctx, { modules: { orders: enabled } })
+      const d = await createDeal(s.ctx, s.bluebay.id, {
+        title: "Beans",
+        value: "480",
+        currency: "USD",
+        stage: "proposal",
+      })
+      await moveDeal(s.ctx, d.id, "won")
+      await flushEvents(s.org.orgId)
+      await flushEvents(s.org.orgId)
+      const orders = await db.select().from(salesOrder).where(eq(salesOrder.dealId, d.id))
+      expect(orders).toMatchObject(
+        enabled ? [{ status: "draft", customerId: s.bluebay.id, totalCents: 48000 }] : [],
+      )
+    }
+  })
+
   it("turns a won deal into one draft order, even when asked twice at once", async () => {
     const s = await setup()
     const d = await createDeal(s.ctx, s.bluebay.id, {

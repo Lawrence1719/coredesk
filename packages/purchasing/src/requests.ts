@@ -7,6 +7,7 @@ import {
   submitForApproval,
 } from "@templates/approvals"
 import { audit } from "@templates/audit"
+import { integrationEnabled } from "@templates/core/modules"
 import { db, type TableParams, tableWindow } from "@templates/db"
 import {
   customer,
@@ -17,7 +18,6 @@ import {
   purchaseOrderLine,
   purchaseRequisition,
   purchaseRequisitionLine,
-  stockLevel,
   supplierQuote,
   supplierQuoteLine,
   user,
@@ -25,8 +25,7 @@ import {
 import { emit } from "@templates/events"
 import { getFeatures } from "@templates/features"
 import { suggestedOrder } from "@templates/inventory/definitions"
-import { and, asc, desc, eq, inArray, notInArray, sql } from "drizzle-orm"
-
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm"
 import {
   lineTotal,
   quotesNeeded,
@@ -48,9 +47,9 @@ import {
   ownSupplier,
   type PurchasingContext,
   parse,
-  pgCode,
   type Tx,
 } from "./shared"
+import { lockReplenishment, supplyForProducts } from "./supply"
 
 type Line = {
   productId: string | null
@@ -119,8 +118,10 @@ async function writeLines(tx: Tx, orgId: string, requisitionId: string, lines: L
       .values(lines.map((l, position) => ({ orgId, requisitionId, position, ...l })))
 }
 
-export async function createRequest(ctx: PurchasingContext, input: RequestInput) {
-  const row = await db.transaction(async (tx) => {
+export async function createRequest(ctx: PurchasingContext, input: RequestInput, transaction?: Tx) {
+  const insert = async (tx: Tx) => {
+    if (!(await getFeatures(ctx.orgId, tx)).modules.purchasing)
+      throw conflict("Enable Purchasing before requesting materials.")
     const { v, lines, total } = await prepare(tx, ctx.orgId, input)
     const [r] = await tx
       .insert(purchaseRequisition)
@@ -139,8 +140,8 @@ export async function createRequest(ctx: PurchasingContext, input: RequestInput)
     if (!r) throw new Error("insert failed")
     await writeLines(tx, ctx.orgId, r.id, lines)
     return r
-  })
-  return row
+  }
+  return transaction ? insert(transaction) : db.transaction(insert)
 }
 
 async function lockRequest(tx: Tx, orgId: string, id: string) {
@@ -196,8 +197,9 @@ export async function submitRequest(
   ctx: PurchasingContext,
   id: string,
   opts: { canManage: boolean },
+  transaction?: Tx,
 ) {
-  const result = await db.transaction(async (tx) => {
+  const submit = async (tx: Tx) => {
     const r = await lockRequest(tx, ctx.orgId, id)
     mayEdit(ctx, r, opts)
     if (r.status !== "draft") throw conflict("This request has already been sent.")
@@ -230,8 +232,8 @@ export async function submitRequest(
     if (approval.status === "approved")
       await approve(tx, { ...r, status: "submitted" }, ctx.user.id)
     return approval
-  })
-  return result
+  }
+  return transaction ? submit(transaction) : db.transaction(submit)
 }
 
 async function approve(tx: Tx, r: PurchaseRequisition, actorId: string | null) {
@@ -463,54 +465,25 @@ export async function getRequest(orgId: string, id: string) {
  * switched on. Safe to run twice.
  */
 export async function requestLowStock(orgId: string, productId: string) {
-  const f = await getFeatures(orgId)
-  if (!f.modules.purchasing || !f.purchasing.autoRequestOnLowStock) return null
   if (!isUuid(productId)) return null
   return db.transaction(async (tx) => {
-    const [p] = await tx
-      .select()
-      .from(product)
-      .where(and(eq(product.id, productId), eq(product.orgId, orgId)))
-    if (!p || p.status !== "active" || p.replenishment !== "buy" || p.reorderPointMilli <= 0)
+    await lockReplenishment(tx, orgId)
+    const f = await getFeatures(orgId, tx)
+    if (
+      !integrationEnabled(f.modules, "inventory.purchasing") ||
+      !f.purchasing.autoRequestOnLowStock
+    )
       return null
-    const [onHand] = await tx
-      .select({
-        q: sql<number>`coalesce(sum(${stockLevel.quantityMilli}), 0)::bigint`.mapWith(Number),
-      })
-      .from(stockLevel)
-      .where(eq(stockLevel.productId, p.id))
-    const qty = onHand?.q ?? 0
-    if (qty > p.reorderPointMilli) return null
-
-    // Already asked for (open request) or on its way (open order)?
-    const [requested] = await tx
-      .select({ id: purchaseRequisitionLine.id })
-      .from(purchaseRequisitionLine)
-      .innerJoin(
-        purchaseRequisition,
-        eq(purchaseRequisition.id, purchaseRequisitionLine.requisitionId),
-      )
-      .where(
-        and(
-          eq(purchaseRequisitionLine.productId, p.id),
-          inArray(purchaseRequisition.status, ["draft", "submitted", "approved"]),
-        ),
-      )
-      .limit(1)
-    if (requested) return null
-    const [onOrder] = await tx
-      .select({ id: purchaseOrderLine.id })
-      .from(purchaseOrderLine)
-      .innerJoin(purchaseOrder, eq(purchaseOrder.id, purchaseOrderLine.purchaseOrderId))
-      .where(
-        and(
-          eq(purchaseOrderLine.productId, p.id),
-          notInArray(purchaseOrder.status, ["received", "closed", "cancelled"]),
-          sql`${purchaseOrderLine.acceptedMilli} < ${purchaseOrderLine.quantityMilli}`,
-        ),
-      )
-      .limit(1)
-    if (onOrder) return null
+    const [supply] = await supplyForProducts(tx, orgId, [productId])
+    if (!supply || supply.requestedMilli > 0 || supply.onOrderMilli > 0) return null
+    const { product: p, onHandMilli: qty } = supply
+    if (
+      p.status !== "active" ||
+      p.replenishment !== "buy" ||
+      p.reorderPointMilli <= 0 ||
+      qty > p.reorderPointMilli
+    )
+      return null
 
     // The automatic draft (one per org; a unique index settles a race).
     const currency = f.business.currency
@@ -526,23 +499,17 @@ export async function requestLowStock(orgId: string, productId: string) {
       )
       .for("update")
     if (!draft) {
-      try {
-        ;[draft] = await tx
-          .insert(purchaseRequisition)
-          .values({
-            orgId,
-            number: await nextNumber(tx, orgId, "request"),
-            source: "low_stock",
-            title: "Restock low items",
-            reason: "Added automatically as products reached their reorder point.",
-            currency,
-          })
-          .returning()
-      } catch (e) {
-        if (pgCode(e) === "23505")
-          throw new Error("automatic request created at the same time; retry")
-        throw e
-      }
+      ;[draft] = await tx
+        .insert(purchaseRequisition)
+        .values({
+          orgId,
+          number: await nextNumber(tx, orgId, "request"),
+          source: "low_stock",
+          title: "Restock low items",
+          reason: "Added automatically as products reached their reorder point.",
+          currency,
+        })
+        .returning()
     }
     if (!draft) return null
     const supplierId = p.preferredSupplierId

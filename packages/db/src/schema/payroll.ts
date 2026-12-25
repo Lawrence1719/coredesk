@@ -1,15 +1,18 @@
 import { sql } from "drizzle-orm"
 import {
   date,
+  foreignKey,
   index,
   jsonb,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core"
 import { organization } from "./auth"
+import { employee } from "./hr"
 
 // Actor IDs deliberately survive account deletion. The transition guard checks
 // current membership, and the audit log retains the display name at the time.
@@ -41,3 +44,26 @@ export const payrollRun = pgTable(
   ],
 )
 export type PayrollRun = typeof payrollRun.$inferSelect
+
+// Editable inputs only. Submitted runs never read these rows for payment.
+export const payrollAdjustment = pgTable(
+  "payroll_adjustment",
+  {
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    start: date("start_day").notNull(),
+    frequency: text("frequency").notNull(),
+    employeeId: uuid("employee_id").notNull(),
+    currency: text("currency").notNull(),
+    items: jsonb("items").notNull(),
+    updatedBy: uuid("updated_by").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.orgId, t.start, t.frequency, t.employeeId] }),
+    foreignKey({
+      columns: [t.employeeId, t.orgId],
+      foreignColumns: [employee.id, employee.orgId],
+    }).onDelete("cascade"),
+  ],
+)

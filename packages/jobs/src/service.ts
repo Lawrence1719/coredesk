@@ -1,3 +1,4 @@
+import { scopedAccess } from "@templates/db/scope"
 import "server-only"
 
 import { audit } from "@templates/audit"
@@ -14,15 +15,13 @@ import {
   location,
   member,
   product,
+  stockMovement,
   user,
 } from "@templates/db/schema"
 import { emit } from "@templates/events"
 import { getFeatures } from "@templates/features"
 import { issueMany, receiveMany, sendLowStockAlerts, syncReorderTasks } from "@templates/inventory"
-import {
-  createDraft as createInvoiceDraft,
-  deleteDraft as deleteInvoiceDraft,
-} from "@templates/invoicing"
+import { createDraft as createInvoiceDraft } from "@templates/invoicing"
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm"
 import { z } from "zod"
 
@@ -234,28 +233,51 @@ export async function updateJob(ctx: JobsContext, id: string, input: JobInput) {
       throw invalid({ quotedPrice: "The price is fixed once an invoice has been made" })
     if (j.status !== "draft" && v.customerId !== j.customerId)
       throw invalid({ customerId: "A started job keeps its customer" })
+    // Job costs store amounts in the job currency; returns use its source location.
+    if (v.currency !== j.currency || v.locationId !== j.locationId) {
+      const [cost] = await tx
+        .select({ id: jobCost.id })
+        .from(jobCost)
+        .where(
+          and(
+            eq(jobCost.jobId, id),
+            eq(jobCost.orgId, ctx.orgId),
+            v.currency !== j.currency ? undefined : eq(jobCost.kind, "material"),
+          ),
+        )
+        .limit(1)
+      if (cost && v.currency !== j.currency)
+        throw invalid({ currency: "Remove the recorded costs before changing currency" })
+      if (cost)
+        throw invalid({ locationId: "Return the issued materials before changing locations" })
+    }
     await tx.update(job).set(values(v)).where(eq(job.id, id))
   })
 }
 
 async function invoiceFor(
+  tx: Tx,
   ctx: JobsContext,
   j: Job,
   lines: { description: string; amountCents: number }[],
 ) {
-  const inv = await createInvoiceDraft(ctx, "invoice", {
-    customerId: j.customerId,
-    issueDate: today(),
-    dueOn: addDays(today(), 14),
-    currency: j.currency as "USD",
-    lines: lines.map((l) => ({
-      description: l.description,
-      quantity: "1",
-      unitPrice: (l.amountCents / 100).toFixed(2),
-      taxRate: "0",
-    })),
-  })
-  return inv
+  return createInvoiceDraft(
+    ctx,
+    "invoice",
+    {
+      customerId: j.customerId,
+      issueDate: today(),
+      dueOn: addDays(today(), 14),
+      currency: j.currency as "USD",
+      lines: lines.map((l) => ({
+        description: l.description,
+        quantity: "1",
+        unitPrice: (l.amountCents / 100).toFixed(2),
+        taxRate: "0",
+      })),
+    },
+    tx,
+  )
 }
 
 /** Starts work. With a deposit set on a fixed price, a deposit invoice is drafted. */
@@ -263,9 +285,24 @@ export async function startJob(ctx: JobsContext, id: string) {
   const started = await db.transaction(async (tx) => {
     const j = await lockJob(tx, ctx.orgId, id)
     if (j.status !== "draft") throw conflict("This job has already started.")
+    let depositInvoiceId = j.depositInvoiceId
+    if (
+      j.pricing === "fixed" &&
+      j.depositPercent > 0 &&
+      j.quotedPriceCents > 0 &&
+      !depositInvoiceId
+    ) {
+      const inv = await invoiceFor(tx, ctx, j, [
+        {
+          description: `Deposit (${j.depositPercent}%) for ${j.number}: ${j.title}`,
+          amountCents: Math.round((j.quotedPriceCents * j.depositPercent) / 100),
+        },
+      ])
+      depositInvoiceId = inv.id
+    }
     const [row] = await tx
       .update(job)
-      .set({ status: "in_progress", startedAt: new Date() })
+      .set({ status: "in_progress", startedAt: new Date(), depositInvoiceId })
       .where(eq(job.id, id))
       .returning()
     await emit(tx, {
@@ -282,21 +319,6 @@ export async function startJob(ctx: JobsContext, id: string) {
     })
     return row ?? j
   })
-  if (
-    started.pricing === "fixed" &&
-    started.depositPercent > 0 &&
-    started.quotedPriceCents > 0 &&
-    !started.depositInvoiceId
-  ) {
-    const amount = Math.round((started.quotedPriceCents * started.depositPercent) / 100)
-    const inv = await invoiceFor(ctx, started, [
-      {
-        description: `Deposit (${started.depositPercent}%) for ${started.number}: ${started.title}`,
-        amountCents: amount,
-      },
-    ])
-    await db.update(job).set({ depositInvoiceId: inv.id }).where(eq(job.id, id))
-  }
   await audit(ctx, "job.started", `Started ${started.number}: ${started.title}`, {
     target: { type: "job", id },
   })
@@ -415,38 +437,35 @@ export async function deleteJob(ctx: JobsContext, id: string) {
  * invoiced. Once per job, after it's completed.
  */
 export async function invoiceJob(ctx: JobsContext, id: string) {
-  const j = await db.transaction(async (tx) => lockJob(tx, ctx.orgId, id))
-  if (j.status !== "completed") throw conflict("Complete the job before the final invoice.")
-  if (j.finalInvoiceId) throw conflict("This job has already been invoiced.")
-  const price = jobPrice(j)
-  let deposit = 0
-  let depositNumber = ""
-  if (j.depositInvoiceId) {
-    const [d] = await db.select().from(invoice).where(eq(invoice.id, j.depositInvoiceId))
-    if (d && d.status !== "void") {
-      deposit = d.totalCents
-      depositNumber = d.number ?? "draft deposit invoice"
+  const { j, inv } = await db.transaction(async (tx) => {
+    const j = await lockJob(tx, ctx.orgId, id)
+    if (j.status !== "completed") throw conflict("Complete the job before the final invoice.")
+    if (j.finalInvoiceId) throw conflict("This job has already been invoiced.")
+    const price = jobPrice(j)
+    let deposit = 0
+    let depositNumber = ""
+    if (j.depositInvoiceId) {
+      const [d] = await tx
+        .select()
+        .from(invoice)
+        .where(and(eq(invoice.id, j.depositInvoiceId), eq(invoice.orgId, ctx.orgId)))
+        .for("share")
+      if (d && d.status !== "void") {
+        deposit = d.totalCents
+        depositNumber = d.number ?? "draft deposit invoice"
+      }
     }
-  }
-  const lines = [{ description: `${j.number}: ${j.title}`, amountCents: price }]
-  if (deposit > 0)
-    lines.push({ description: `Less deposit (${depositNumber})`, amountCents: -deposit })
-  const inv = await invoiceFor(ctx, j, lines)
-  // Claim it; if someone else invoiced at the same time, theirs stands.
-  const claimed = await db
-    .update(job)
-    .set({ finalInvoiceId: inv.id })
-    .where(and(eq(job.id, id), sql`${job.finalInvoiceId} is null`))
-    .returning({ id: job.id })
-  if (!claimed.length) {
-    // Someone else's invoice stands; don't leave a stray draft behind.
-    await deleteInvoiceDraft(ctx, inv.id).catch(() => {})
-    throw conflict("This job has just been invoiced.")
-  }
+    const lines = [{ description: `${j.number}: ${j.title}`, amountCents: price }]
+    if (deposit > 0)
+      lines.push({ description: `Less deposit (${depositNumber})`, amountCents: -deposit })
+    const inv = await invoiceFor(tx, ctx, j, lines)
+    await tx.update(job).set({ finalInvoiceId: inv.id }).where(eq(job.id, id))
+    return { j, inv }
+  })
   await audit(
     ctx,
     "job.invoiced",
-    `Invoiced ${j.number}: ${formatMoney(price - deposit, j.currency)}`,
+    `Invoiced ${j.number}: ${formatMoney(inv.totalCents, j.currency)}`,
     {
       target: { type: "job", id },
     },
@@ -510,36 +529,72 @@ export async function useMaterial(ctx: JobsContext, id: string, input: MaterialI
   let low: Awaited<ReturnType<typeof issueMany>>["low"] = []
   const row = await db.transaction(async (tx) => {
     const j = await lockJob(tx, ctx.orgId, id)
+    // Serialize retries with the job. A removed cost must stay removed:
+    // its original Inventory movement remains append-only.
+    if (v.requestId) {
+      const [prior] = await tx
+        .select()
+        .from(jobCost)
+        .where(and(eq(jobCost.orgId, ctx.orgId), eq(jobCost.id, v.requestId)))
+      if (prior) {
+        if (
+          prior.jobId !== id ||
+          prior.createdBy !== ctx.user.id ||
+          prior.kind !== "material" ||
+          prior.productId !== v.productId ||
+          prior.quantityMilli !== v.quantity ||
+          prior.incurredOn !== v.incurredOn
+        )
+          throw conflict("That submission was used for a different cost. Refresh to continue.")
+        return prior
+      }
+      const [reversed] = await tx
+        .select({ id: stockMovement.id })
+        .from(stockMovement)
+        .where(and(eq(stockMovement.orgId, ctx.orgId), eq(stockMovement.id, v.requestId)))
+      if (reversed)
+        throw conflict("This issue was already reversed. Refresh before recording new material.")
+    }
     assertOpen(j)
     if (!j.locationId)
       throw invalid({ locationId: "Set where this job's materials come from first" })
-    const [p] = await tx
-      .select()
-      .from(product)
-      .where(and(eq(product.id, v.productId), eq(product.orgId, ctx.orgId)))
-    if (!p) throw invalid({ productId: "Choose a material from the list" })
+    if (!(await scopedAccess(ctx, "inventory.move", j.locationId, tx)).allowed)
+      throw conflict("You cannot move stock at this job’s location.")
     const r = await issueMany(
       ctx,
       {
         locationId: j.locationId,
-        items: [{ productId: p.id, quantityMilli: v.quantity }],
+        movementId: v.requestId,
+        items: [{ productId: v.productId, quantityMilli: v.quantity }],
         reason: "used",
         reference: j.number,
       },
       tx,
     )
     low = r.low
-    const amount = costOf(v.quantity, p.costCents)
+    // Inventory holds the product lock until this transaction commits.
+    const [p] = await tx
+      .select()
+      .from(product)
+      .where(and(eq(product.id, v.productId), eq(product.orgId, ctx.orgId)))
+
+    if (!p) throw invalid({ productId: "Choose a material from the list" })
+    if (p.currency !== j.currency) throw conflict("Choose a material in the job currency.")
+    const movement = r.movements[0]
+    if (!movement || movement.unitCostCents === null)
+      throw new Error("Missing job material movement")
+    const amount = costOf(v.quantity, movement.unitCostCents)
     const [c] = await tx
       .insert(jobCost)
       .values({
         orgId: ctx.orgId,
         jobId: id,
+        id: movement.id,
         kind: "material",
         description: p.name,
         productId: p.id,
         quantityMilli: v.quantity,
-        unitCostCents: p.costCents,
+        unitCostCents: movement.unitCostCents,
         amountCents: amount,
         incurredOn: v.incurredOn,
         createdBy: ctx.user.id,
@@ -552,7 +607,6 @@ export async function useMaterial(ctx: JobsContext, id: string, input: MaterialI
     return c
   })
   await sendLowStockAlerts(ctx, low)
-  await syncReorderTasks(ctx, [v.productId])
   return row
 }
 
@@ -582,17 +636,28 @@ export async function addOtherCost(ctx: JobsContext, id: string, input: OtherCos
 }
 
 /** Removes a cost logged by mistake while the job is open. Materials go back into stock. */
-export async function removeCost(ctx: JobsContext, costId: string) {
+export async function removeCost(
+  ctx: JobsContext,
+  costId: string,
+  { canReturnStock }: { canReturnStock: boolean },
+) {
   if (!isUuid(costId)) throw notFound()
-  await db.transaction(async (tx) => {
+  const returned = await db.transaction(async (tx) => {
     const [c] = await tx
       .select()
       .from(jobCost)
       .where(and(eq(jobCost.id, costId), eq(jobCost.orgId, ctx.orgId)))
+      .for("update")
     if (!c) throw notFound()
     const j = await lockJob(tx, ctx.orgId, c.jobId)
     assertOpen(j)
-    if (c.kind === "material" && c.productId && c.quantityMilli && j.locationId) {
+    if (c.kind === "material") {
+      if (!canReturnStock)
+        throw conflict("You need permission to move inventory to return materials.")
+      if (!c.productId || !c.quantityMilli || !j.locationId)
+        throw conflict("Restore the material location before returning stock.")
+      if (!(await scopedAccess(ctx, "inventory.move", j.locationId, tx)).allowed)
+        throw conflict("You cannot return stock at this job’s location.")
       const [p] = await tx
         .select({ currency: product.currency })
         .from(product)
@@ -630,7 +695,9 @@ export async function removeCost(ctx: JobsContext, costId: string) {
             : { otherCostCents: sql`${job.otherCostCents} - ${c.amountCents}` },
       )
       .where(eq(job.id, j.id))
+    return c.kind === "material" ? c.productId : null
   })
+  if (returned) await syncReorderTasks(ctx, [returned])
 }
 
 // ---------- Reading ----------
@@ -786,7 +853,13 @@ export async function jobOptions(orgId: string) {
       .where(eq(member.organizationId, orgId))
       .orderBy(asc(user.name)),
     db
-      .select({ id: product.id, name: product.name, sku: product.sku, unit: product.unit })
+      .select({
+        id: product.id,
+        name: product.name,
+        sku: product.sku,
+        unit: product.unit,
+        currency: product.currency,
+      })
       .from(product)
       .where(and(eq(product.orgId, orgId), eq(product.status, "active")))
       .orderBy(asc(product.name)),

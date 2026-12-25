@@ -18,6 +18,7 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import { redirect } from "next/navigation"
 import { BusinessStatus } from "@/components/business-status"
+import { Collections } from "@/components/service-collections"
 
 export const metadata: Metadata = { title: "Bookings" }
 
@@ -60,6 +61,7 @@ export default async function BookingsPage({ searchParams }: PageProps<"/booking
           )
         }
       />
+      <Collections orgId={orgId} source="booking" expanded={sp.payments === "open"} />
 
       <dl className="grid gap-3 sm:grid-cols-3">
         {[

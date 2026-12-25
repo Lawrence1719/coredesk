@@ -2,6 +2,7 @@
 
 import { AuthError, can } from "@templates/auth/guards"
 import type { Permissions } from "@templates/auth/permissions"
+import { InvoiceError } from "@templates/invoicing"
 import {
   type CheckInResult,
   cancelMembership,
@@ -45,7 +46,7 @@ async function run(
     const r = await fn()
     return { ok: true, ...(r ?? {}) }
   } catch (e) {
-    if (e instanceof MembershipError)
+    if (e instanceof MembershipError || e instanceof InvoiceError)
       return { ok: false, error: e.message, fieldErrors: e.fieldErrors }
     if (e instanceof AuthError) return { ok: false, error: "You don't have permission to do that." }
     throw e

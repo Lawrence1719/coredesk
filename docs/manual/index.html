@@ -398,11 +398,11 @@
       <p>The submitter or an expense manager can cancel a waiting expense. If rejected, read the decision and correct the underlying issue. If approved but missing from Finance, check the currency, posting date, permissions and <a href="#support">event processing</a> before submitting anything again.</p>
     </article>
 
-    <article id="finance" data-group="Finance" data-nav="Balances and cash flow" data-keys="ledger reporting payments money in out net outstanding overdue amounts currency dashboard">
+    <article id="finance" data-group="Finance" data-nav="Balances and cash flow" data-keys="ledger reporting payments money in out net outstanding overdue amounts currency dashboard POS performance journal COGS gross profit">
       <h1>Read balances and cash flow</h1>
       <p>Open <strong>Finance → Overview</strong>. Balances answer “What is still owed?” Cash flow answers “What money was recorded during this period?” The numbers will often differ.</p>
       <h2>Read outstanding balances</h2>
-      <p>An unpaid invoice contributes its remaining balance, not its original total. Overdue amounts are part of the unpaid amount, not extra. Supplier balances reflect payments and applied credits. Pending reviews are not equivalent to settled payments.</p>
+      <p>Direct booking and membership balances appear separately when outstanding. Only recorded receipts enter cash flow. An unpaid invoice contributes its remaining balance, not its original total. Overdue amounts are part of the unpaid amount, not extra. Supplier balances reflect payments and applied credits. Pending reviews are not equivalent to settled payments.</p>
       <figure><a href="../design/desk/finance-balances.png"><img loading="lazy" width="1366" height="950" src="../design/desk/finance-balances.png" alt="Use the linked records to check the balances for a single currency."></a><figcaption>Use the linked records to check the balances for a single currency.</figcaption></figure>
       <h2>Reconcile cash flow</h2>
       <ol>
@@ -413,6 +413,11 @@
       <figure><a href="../design/desk/finance-cash-flow.png"><img loading="lazy" width="1366" height="950" src="../design/desk/finance-cash-flow.png" alt="Review inflows and outflows without combining different currencies."></a><figcaption>Review inflows and outflows without combining different currencies.</figcaption></figure>
       <h2>Explain a difference</h2>
       <p>Organization-wide reporting requires both invoice and POS read access. Only enabled sources you may read are included; payroll requires HR management rights. A POS manager without invoice access can see a POS-only report. A site-restricted worker should not expect an organization-wide cash report. Dashboard record counts can use UTC boundaries rather than local posting days. Verify business, period, currency and access before investigating a missing posting.</p>
+      <h2>Check POS profit separately</h2>
+      <p>In <strong>Settings → Features → POS accounting</strong>, turn on <strong>Record sales and cost of goods sold</strong> and save. This starts with new receipts only. Set each tracked product’s cost before selling it. A later cost change does not rewrite an earlier sale.</p>
+      <p>Open <strong>Desk → Dashboard</strong> or the trends section of <strong>Finance → Overview</strong>, if available. Look for <strong>POS performance</strong>. Owners and admins have access by default. Other roles need both sales and finance read permissions. Site-restricted staff cannot see or export business-wide profit.</p>
+      <p>Net sales exclude tax and include services. Tracked gross profit subtracts only the cost of tracked goods from their net sales. For example, sell two bags at $5 each with a $3 cost and no tax: gross profit is $4. Refund and restock one bag and it becomes $2. If you do not restock the bag, both bags’ costs remain recognized.</p>
+      <p>A dash means there were no tracked goods or the figures are incomplete. Use <strong>Review receipt</strong> to check missing costs or unposted transactions. Pausing the feature hides the report and stops new postings without deleting history. Resuming does not fill the gap. <strong>Export POS</strong> downloads the same period in CSV or Excel, separately from cash flow.</p>
       <aside><strong>Net cash is not profit.</strong> There is no currency conversion implied by these totals. This report is not a general ledger, a bank statement or a tax calculation.</aside>
     </article>
 
@@ -465,25 +470,30 @@
       <p>HR can record authorized leave and adjust balances for carry-over or corrections. Review the year, leave type and reason. Recheck any payroll draft affected by the change. Approved payroll does not recalculate automatically.</p>
     </article>
 
-    <article id="payroll" data-group="Staff &amp; HR" data-nav="Weekly payroll" data-keys="salary wages gross overtime payslip pay run hr manage payment">
-      <h1>Review and record weekly payroll</h1>
-      <p>Payroll calculates <strong>gross pay</strong>. It does not transfer money, calculate deductions or process partial payroll payments. Arrange two different authorized HR managers for submission and approval.</p>
-      <h2>Prepare the week</h2>
-      <p>In <strong>HR → Payroll</strong> or <strong>Attendance → Review payroll</strong>, choose any day of the target Monday–Sunday week in the HR time zone. The default is the last completed week. Check the dates carefully: even an older draft uses current rates and setup.</p>
+    <article id="payroll" data-group="Staff &amp; HR" data-nav="Payroll" data-keys="salary wages gross net overtime payslip pay run hr manage payment adjustments deductions contributions taxes bonuses allowances monthly semi-monthly journal">
+      <h1>Review and record payroll</h1>
+      <p>Payroll calculates <strong>gross and net pay</strong> using attendance, leave, rates and the adjustments you enter. It does not calculate statutory rates, remit deductions, transfer funds or process partial payments. Arrange two different authorized HR managers for submission and approval.</p>
+      <h2>Prepare the pay period</h2>
+      <p>In <strong>HR → Payroll</strong> or <strong>Attendance → Review payroll</strong>, choose Weekly (Monday–Sunday), Twice monthly (1–15 or 16–month end) or Monthly. Select any date in the period. The default is the last completed week in the HR time zone. Check the dates carefully: even an older draft uses current rates and setup.</p>
       <ul>
-        <li><strong>Hourly:</strong> completed shift minutes count toward the weekly threshold. Choose 1×, 1.25×, 1.5× or 2× for overtime. A paid leave day adds weekly hours divided by workdays; leave itself does not create overtime.</li>
-        <li><strong>Salary:</strong> annual salary divided by 52, prorated for scheduled days employed, less unpaid leave. Paid leave is already included.</li>
+        <li><strong>Hourly:</strong> completed shift minutes count toward the Monday–Sunday threshold even if the pay period starts midweek. Only shifts starting within the period are paid. Choose 1×, 1.25×, 1.5× or 2× for overtime. A paid leave day adds weekly hours divided by workdays; leave itself does not create overtime.</li>
+        <li><strong>Salary:</strong> annual salary divided by 52 for weekly, 24 for twice monthly or 12 for monthly pay, prorated for scheduled days employed, less unpaid leave. Paid leave is already included.</li>
       </ul>
       <p>For a 40-hour, five-day week, 32 worked hours plus one paid day at ₱185 gives ₱7,400. At ₱220, 45 worked hours with a 1.5× multiplier give ₱10,450. Review currencies separately.</p>
+      <h2>Enter adjustments</h2>
+      <p>Choose <strong>Add adjustment</strong> on the employee’s row. Give each amount a description. Enter positive amounts in the employee’s pay currency. Allowances and bonuses increase gross pay; deductions, tax withheld and employee contributions reduce net pay. Choose <strong>Save adjustments</strong>. These entries apply only to this period.</p>
+      <p>Example: $160 base pay plus $10 for meals and a $30 bonus gives $200 gross. Subtract a $15 advance and $5 withheld to get <strong>$180 net</strong>. Use your own verified amounts.</p>
       <h2>Resolve holds and submit</h2>
-      <p>Fix open shifts, missing rates, pending leave, work outside employment or conflicting shifts and leave. Held employees appear in exports with blank gross pay, not zero. Refresh the draft. Only a completed week with positive pay and no unresolved employees can be submitted.</p>
+      <p>Fix open shifts, missing rates, pending leave, work outside employment or conflicting shifts and leave. Check for deductions above gross pay or a changed currency. Held employees appear in exports with blank gross and net pay, not zero. Refresh the draft. Live runs cannot overlap. Clear or finish any conflicting draft adjustments before switching periods. Only a completed period with positive pay and no unresolved employees can be submitted.</p>
       <h2>Review independently</h2>
-      <p>The second manager checks the saved figures, employee breakdown and overtime. Return with a reason if wrong or stale. The submitter can withdraw a pending run. Correct the underlying records and submit again. Approval permanently locks the snapshot but posts no money.</p>
+      <p>The second manager checks the saved figures, employee breakdown and overtime. Return with a reason if wrong or stale. The submitter can withdraw a pending run. Correct the underlying records and submit again. Approval permanently locks the snapshot. The payroll journal shows gross wages, net wages payable and deductions payable, but no cash moves yet.</p>
       <figure><a href="../design/desk/payroll-approval.png"><img loading="lazy" width="1366" height="950" src="../design/desk/payroll-approval.png" alt="A second HR manager checks the saved run before approving it."></a><figcaption>A second HR manager checks the saved run before approving it.</figcaption></figure>
+      <h2>Print an individual payslip</h2>
+      <p>After approval, choose <strong>View payslip</strong> beside the employee, check their pay period, breakdown and payment status, then select <strong>Print</strong> or <strong>Download PDF</strong>. The link requires HR management access in the same business. Keep copies confidential.</p>
       <h2>Record payment once</h2>
-      <p>Pay the full approved amounts outside Desk first. Then choose <strong>Record payment</strong>, verify totals and enter the payment reference. Check Paid status, the audit entry and one Finance outflow per nonzero currency on the posting date. Never enter the same payroll as an expense.</p>
+      <p>Pay the full approved net amounts outside CoreDesk first. Then choose <strong>Record payment</strong>, verify totals and enter the payment reference. Check Paid status, the audit entry and one Finance outflow per nonzero net currency on the posting date. Deductions remain payable until handled separately. Never enter the same payroll as an expense.</p>
       <figure><a href="../design/desk/payroll-payment.png"><img loading="lazy" width="1366" height="950" src="../design/desk/payroll-payment.png" alt="Record the external payment reference only after payment is complete."></a><figcaption>Record the external payment reference only after payment is complete.</figcaption></figure>
-      <p>If a locked week is wrong, preserve the run and escalate to the payroll owner for a documented correction. Editing a timesheet will not rewrite an approved week.</p>
+      <p>If a locked period is wrong, preserve the run and escalate to the payroll owner for a documented correction. Editing a timesheet will not rewrite an approved period.</p>
     </article>
 
     <article id="bookings" data-group="Services &amp; operations" data-nav="Bookings" data-keys="appointments schedule availability gap public calendar service no show">
@@ -498,6 +508,9 @@
       <figure class="phone"><a href="../design/desk/calendar-booking.png"><img loading="lazy" width="360" height="800" src="../design/desk/calendar-booking.png" alt="Select the appointment date and check available times for that service."></a><figcaption>Select the appointment date and check available times for that service.</figcaption></figure>
       <h2>Run an appointment</h2>
       <p>Use the agenda for walk-ins and existing customers. Confirm waiting bookings. After the appointment, mark it completed or a no-show. Record a reason for cancellation. When invoicing is available, check the linked invoice before billing again. Completed does not mean paid.</p>
+      <h2>Collect a visit balance</h2>
+      <p>For a walk-in or individual, completing a visit fixes its price and currency. Open <strong>Bookings → Outstanding payments</strong>, select the visit and choose <strong>Record payment</strong>. Enter only what you received, select the method and review before confirming. A receipt records money you already collected. It does not charge a card.</p>
+      <p>For a 35.00 visit, receiving 10.00 leaves 25.00 due. Return to the visit for the rest. If the connection drops, reload and check the receipts first. Free visits have no balance. For a company, enable Invoicing and use the linked invoice instead.</p>
       <h2>Investigate unavailable times</h2>
       <p>Check hours, existing bookings including their gaps, time off, notice rules and time zone. A 45-minute appointment with a 15-minute gap needs room for the gap as well. A slot can be taken while the calendar is open. Refresh before retrying.</p>
       <p>Treat the customer’s <code>/book/manage/&lt;token&gt;</code> link as private. It allows viewing or cancellation until the configured cutoff.</p>
@@ -507,7 +520,8 @@
       <h1>Enroll and check in members</h1>
       <p>A club or plan membership is a customer relationship, not a user’s permission to enter Desk.</p>
       <h2>Create a plan and enroll</h2>
-      <p>In <strong>Services → Membership plans</strong>, choose the price, period and unlimited or limited visits. Sign up the correct customer. Record cash, card, other or free as applicable, or create a draft invoice. If using an invoice, collect against it instead of recording the same payment twice.</p>
+      <p>In <strong>Services → Membership plans</strong>, choose the price, period and unlimited or limited visits. Sign up the correct customer. Choose <strong>Collect later</strong> to start access without recording money. Choose cash, card or other only for a full payment already received. You can also waive the charge or create a draft invoice. If using an invoice, collect against it instead of recording the same payment twice.</p>
+      <p>For partial payments, open <strong>Memberships → Outstanding payments</strong>. Under <strong>Payments by period</strong>, check the dates, choose <strong>Record payment</strong> and confirm the amount received. Renewing does not clear an older period’s balance.</p>
       <p>Share the member’s <code>/m/&lt;token&gt;</code> card privately. Replace a lost card and verify the previous one no longer works.</p>
       <h2>Check in</h2>
       <p>In <strong>Services → Check-in desk</strong>, scan or type the card code or search by name. Check the result before trying again. For a refusal, check the current period, remaining visits and paused or cancelled status. Undo mistaken entries in today’s visits.</p>
@@ -523,6 +537,7 @@
       <p>For fixed billing, starting a job with a deposit can draft a deposit invoice. For cost-plus, check the actual costs and agreed markup. A draft deposit invoice is not proof of payment.</p>
       <h2>Log work</h2>
       <p>Complete the copied stages in order and leave handover notes. Record minutes against the worker, materials taken from the right stock location and other costs. Compare actuals to estimates. Do not issue the same materials independently in Inventory.</p>
+      <p>Under <strong>Material from stock</strong>, choose a product in the job currency. Three meters at $8 per meter add $24 to actual costs and remove three meters from stock. To undo a mistake, remove the entry before closing the job. Both actions require permission to move stock at that location.</p>
       <h2>Close and invoice</h2>
       <p>Record customer sign-off when required. Complete the job and create the final invoice once. For a fixed price of 1,000 and an invoiced deposit of 200, expect 800 before any other adjustments. Check the status of both invoices to see what was actually paid.</p>
     </article>
@@ -537,9 +552,9 @@
       <p>When releasing, check whether automatic requests for shortages are enabled before raising another <a href="#purchasing">purchase request</a>.</p>
       <h2>Issue, report and finish</h2>
       <ol>
-        <li>With manual issue, record actual material usage. With backflush, materials are consumed when reporting output. Do not issue them twice.</li>
+        <li>Use the same currency for materials and output. With manual issue, take enough of each material for good units and scrap. With automatic consumption (backflush), CoreDesk deducts only the difference after crediting prior issues. A shortage stops the whole report.</li>
         <li>Record good units, scrap and labor. Verify the good units entered stock and inspect material, labor and overhead cost. Check whether settings update the product’s cost.</li>
-        <li>Finish once complete, or review the shortfall before finishing early. Cancellation is available only before consumption. Check remaining commitments and movements before starting another batch.</li>
+        <li>Check <strong>Still needed</strong> for replacement materials after scrap. Review unassigned cost before finishing early: closing does not return stock. Cancellation is available only before consumption. Check remaining commitments and movements before starting another batch.</li>
       </ol>
     </article>
 

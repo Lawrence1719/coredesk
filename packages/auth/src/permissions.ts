@@ -8,6 +8,7 @@ import { defaultStatements } from "better-auth/plugins/organization/access"
 export const statements = {
   ...defaultStatements,
   billing: ["read", "update"],
+  finance: ["read"],
   audit: ["read", "retry"],
   file: ["read", "upload", "delete"],
   form: ["read", "manage"],
@@ -48,6 +49,7 @@ export const admin = ac.newRole({
   // Admins create and edit roles, but never with more access than they have themselves.
   ac: ["create", "read", "update", "delete"],
   billing: ["read"],
+  finance: ["read"],
   audit: ["read", "retry"],
   file: ["read", "upload", "delete"],
   form: ["read", "manage"],

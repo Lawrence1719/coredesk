@@ -1,4 +1,5 @@
 import { AuthError } from "@templates/auth/guards"
+import { payKinds, payLabels } from "@templates/hr/definitions"
 import { payrollReview } from "@/lib/payroll"
 import { spreadsheetResponse } from "@/lib/spreadsheet-export"
 
@@ -8,6 +9,7 @@ export async function GET(request: Request) {
   const data = await payrollReview(
     params.get("week") ?? undefined,
     params.get("overtime") ?? undefined,
+    params.get("frequency") ?? undefined,
   ).catch((e) => {
     if (e instanceof AuthError) return null
     throw e
@@ -23,13 +25,13 @@ export async function GET(request: Request) {
           ? "Submitted"
           : null
   if (params.get("revision") !== revision)
-    return new Response("Payroll changed. Reload the week and review it before exporting.", {
+    return new Response("Payroll changed. Reload the period and review it before exporting.", {
       status: 409,
       headers,
     })
   return spreadsheetResponse(request, `payroll-review-${report.week}`, [
     [
-      "Week starting",
+      "Period starting",
       "Time zone",
       "Employee ID",
       "Employee",
@@ -46,6 +48,12 @@ export async function GET(request: Request) {
       "Weekly hours",
       status ? "Gross pay" : "Estimated gross",
       "Review",
+      "Period ending",
+      "Frequency",
+      "Base pay",
+      ...payKinds.map((k) => payLabels[k]),
+      "Net pay",
+      "Adjustment details",
     ],
     ...report.people.map((p) => [
       report.week,
@@ -66,7 +74,17 @@ export async function GET(request: Request) {
       p.grossCents === null ? null : p.grossCents / 100,
       status ||
         p.flags.join("; ") ||
-        (report.week >= report.current ? "Week not closed" : "Calculated"),
+        (report.week >= report.current ? "Period not closed" : "Calculated"),
+      report.end,
+      data.frequency,
+      p.baseCents === null ? null : (p.baseCents ?? p.grossCents ?? 0) / 100,
+      ...payKinds.map(
+        (k) => (p.items ?? []).filter((i) => i.kind === k).reduce((n, i) => n + i.cents, 0) / 100,
+      ),
+      p.grossCents === null ? null : (p.netCents ?? p.grossCents) / 100,
+      (p.items ?? [])
+        .map((i) => payLabels[i.kind] + ": " + i.label + " " + (i.cents / 100).toFixed(2))
+        .join("; "),
     ]),
   ])
 }

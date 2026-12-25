@@ -39,3 +39,4 @@ export {
   supplierOptions,
   updateSupplier,
 } from "./suppliers"
+export { lockReplenishment, supplyForProducts } from "./supply"

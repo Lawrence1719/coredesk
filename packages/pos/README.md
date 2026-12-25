@@ -68,6 +68,10 @@ const { sale, changeCents } = await checkout(ctx, {
 
 `pnpm --filter @templates/db db:migrate` creates the tables and triggers. The starter uses Auth, Audit log and Notifications. POS can run without Inventory, CRM, HR, Tasks, Memberships or Invoicing. Use [the catalog](../catalog) for non-stock items. A host selling tracked products must install the stock connector, as in [the starter](../../apps/starter/src/lib/retail.ts). Checkout refuses tracked lines without the connector or a location. See [isolated workflows](../core).
 
+## Optional POS accounting
+
+After migration 0045, enable **Settings → Features → POS accounting** to post new receipts and returns. This is off by default. The [journal](../../docs/design/specs/2026-12-25-pos-accounting-design.md) records tender, net sales, tax and tracked costs without adding a second cash entry. Refunds reverse costs only on restock. Services have no stock cost. Missing costs or skipped transactions withhold tracked profit. See the [Finance guide](../../docs/manual/index.html#finance) for access, examples and downloads.
+
 ## Price changes during a sale
 
 The [starter till](../../apps/starter/src/components/pos-till.tsx) sends `expectedPriceCents` on each referenced item, plus `expectedTotalCents` and `expectedCurrency` for the basket. These optional checks let other hosts protect the amount shown to the cashier. [Checkout](./src/service.ts) still calculates prices and totals on the server, checks active items under lock before committing, and returns the original sale on a successful retry.

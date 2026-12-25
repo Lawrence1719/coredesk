@@ -470,6 +470,7 @@ export function IssueForm({
     name: string
     unit: string
     remainingMilli: number
+    issuedMilli: number
     onHandMilli: number
   }[]
 }) {
@@ -501,7 +502,11 @@ export function IssueForm({
           return
         submit(() =>
           issueMaterialsAction(id, {
-            items: materials.map((m) => ({ materialId: m.id, quantity: values[m.id] || "0" })),
+            items: materials.map((m) => ({
+              materialId: m.id,
+              expectedIssuedMilli: m.issuedMilli,
+              quantity: values[m.id] || "0",
+            })),
           }),
         )
       }}
@@ -516,7 +521,8 @@ export function IssueForm({
             </span>
           </p>
           <Input
-            label="Take"
+            label={m.remainingMilli ? "Take" : "Take extra"}
+            aria-label={`Take ${m.name} (${m.unit})`}
             value={values[m.id] ?? ""}
             inputMode="decimal"
             error={errors[`items.${i}.quantity`]}
@@ -524,6 +530,11 @@ export function IssueForm({
           />
         </div>
       ))}
+      {materials.some((m) => !m.remainingMilli) && (
+        <p className="text-xs text-muted-foreground">
+          Only take extra material for scrap or additional output.
+        </p>
+      )}
       <ErrorText>{errors.quantity ?? errors.items ?? formError}</ErrorText>
       <FormActions>
         <SubmitButton variant="ghost">Take from stock</SubmitButton>
@@ -534,6 +545,7 @@ export function IssueForm({
 }
 
 export function CompleteForm({
+  issuedVersion,
   id,
   unit,
   remainingMilli,
@@ -544,9 +556,12 @@ export function CompleteForm({
   unit: string
   remainingMilli: number
   standardMinutes: number
+  issuedVersion: string
   backflush: boolean
 }) {
   const { pending, submit, errors, formError, ok } = useModuleAction<ProductionResult>()
+  // A successful issue invalidates a shortage warning, not the operator’s draft output.
+  const [submittedVersion, setSubmittedVersion] = useState(issuedVersion)
   const [key, setKey] = useState(() => crypto.randomUUID())
   return (
     <ActionForm
@@ -566,6 +581,7 @@ export function CompleteForm({
           }))
         )
           return
+        setSubmittedVersion(issuedVersion)
         submit(
           () =>
             completeWorkOrderAction(id, {
@@ -595,11 +611,11 @@ export function CompleteForm({
       </div>
       <p className="text-xs text-muted-foreground">
         {backflush
-          ? "The materials for this output are taken from stock now."
-          : "Uses the materials already taken from stock."}{" "}
+          ? "Stock is deducted only for materials not already issued, including those needed for scrap."
+          : "Issue enough material for both good units and scrap before reporting output."}{" "}
         Good units go into stock at what they cost.
       </p>
-      <ErrorText>{formError}</ErrorText>
+      <ErrorText>{submittedVersion === issuedVersion ? formError : null}</ErrorText>
       <FormActions>
         <SubmitButton pendingLabel="Recording…">Report output</SubmitButton>
         {ok && <span className="text-sm text-success">Recorded and put into stock</span>}
@@ -608,26 +624,19 @@ export function CompleteForm({
   )
 }
 
-export function PlanningActions({
-  canRequest,
-  hasBought,
-  hasMade,
-}: {
-  canRequest: boolean
-  hasBought: boolean
-  hasMade: boolean
-}) {
+export function PlanningActions({ hasBought, hasMade }: { hasBought: boolean; hasMade: boolean }) {
   const router = useRouter()
   const req = useModuleAction<ProductionResult>()
   const sub = useModuleAction<ProductionResult>()
   return (
     <div className="grid gap-2">
       <div className="flex flex-wrap gap-2">
-        {canRequest && hasBought && (
+        {hasBought && (
           <ConfirmButton
             confirmation={{
               title: "Request missing materials?",
-              description: "This creates a purchase request for shortages.",
+              description:
+                "This submits a request only for quantities not already requested or on order. Approval rules still apply.",
               confirmLabel: "Create request",
             }}
             disabled={req.pending}
@@ -640,7 +649,7 @@ export function PlanningActions({
               )
             }
           >
-            Ask Purchasing for what&apos;s short
+            Request missing materials
           </ConfirmButton>
         )}
         {hasMade && (

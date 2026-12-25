@@ -115,7 +115,13 @@ export type WorkOrderInput = z.input<typeof workOrderInputSchema>
 
 export const issueInputSchema = z.object({
   items: z
-    .array(z.object({ materialId: z.uuid(), quantity: quantity({ allowZero: true }) }))
+    .array(
+      z.object({
+        materialId: z.uuid(),
+        expectedIssuedMilli: z.number().int().nonnegative().optional(),
+        quantity: quantity({ allowZero: true }),
+      }),
+    )
     .min(1, "Choose what to issue"),
 })
 export type IssueInput = z.input<typeof issueInputSchema>
@@ -148,9 +154,21 @@ export function componentNeed(
   outputQtyMilli: number,
   quantityMilli: number,
 ) {
-  return Math.ceil(
-    (c.quantityMilli * quantityMilli * (100 + c.scrapPercent)) / (outputQtyMilli * 100),
+  return ceilRatio(
+    BigInt(c.quantityMilli) * BigInt(quantityMilli) * BigInt(100 + c.scrapPercent),
+    BigInt(outputQtyMilli) * 100n,
   )
+}
+
+function ceilRatio(n: bigint, d: bigint) {
+  const result = Number((n + d - 1n) / d)
+  if (!Number.isSafeInteger(result)) throw new RangeError("Material quantity is too large")
+  return result
+}
+
+// Round the cumulative requirement once, not once per reported batch.
+export function materialTarget(requiredMilli: number, outputMilli: number, plannedMilli: number) {
+  return ceilRatio(BigInt(requiredMilli) * BigInt(outputMilli), BigInt(plannedMilli))
 }
 
 /** Cost of a quantity in thousandths at a unit cost, to the cent. */

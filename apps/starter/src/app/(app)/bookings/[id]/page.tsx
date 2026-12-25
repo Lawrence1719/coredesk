@@ -14,8 +14,11 @@ import { notFound, redirect } from "next/navigation"
 import { BookingStatusActions } from "@/components/bookings"
 import { BusinessStatus } from "@/components/business-status"
 import { RecordDetail } from "@/components/record-detail"
+import { ServicePayment } from "@/components/service-collections"
 import { timeAgo } from "@/components/time-ago"
+import { deskAccess } from "@/lib/desk-access"
 import { bookingFlow } from "@/lib/record-workflows"
+import { serviceBalances } from "@/lib/service-collections"
 
 export const metadata: Metadata = { title: "Booking" }
 
@@ -36,6 +39,9 @@ export default async function BookingPage({ params }: PageProps<"/bookings/[id]"
     createdByName,
   } = data
   const canWrite = await can({ booking: ["write"] })
+  const [bill] =
+    b.chargeCents && !b.invoiceId ? await serviceBalances(ctx.orgId, "booking", id) : []
+  const showInvoice = b.invoiceId && (await deskAccess()).allowed.includes("/invoices")
 
   return (
     <div className="mx-auto grid w-full max-w-3xl gap-6">
@@ -69,6 +75,11 @@ export default async function BookingPage({ params }: PageProps<"/bookings/[id]"
           { at: b.chargedAt, label: "Charged" },
         ]}
       >
+        {bill && (
+          <Card className="p-4">
+            <ServicePayment bill={bill} canCollect={canWrite} />
+          </Card>
+        )}
         <Card className="grid gap-3 text-sm">
           <dl className="grid grid-cols-[8rem_minmax(0,1fr)] gap-x-4 gap-y-2">
             <dt className="text-muted-foreground">Status</dt>
@@ -81,16 +92,22 @@ export default async function BookingPage({ params }: PageProps<"/bookings/[id]"
                 <dd>{b.cancelReason}</dd>
               </>
             )}
-            {b.chargedAt && (
+            {b.status === "completed" && !bill && (
               <>
-                <dt className="text-muted-foreground">Charged</dt>
+                <dt className="text-muted-foreground">Billing</dt>
                 <dd>
                   {b.invoiceId ? (
-                    <Link href={`/invoices/${b.invoiceId}`} className="underline">
-                      Invoiced to the customer (draft)
-                    </Link>
+                    showInvoice ? (
+                      <Link href={`/invoices/${b.invoiceId}`} className="underline">
+                        View invoice
+                      </Link>
+                    ) : (
+                      "Handled in Invoicing"
+                    )
+                  ) : b.chargedAt ? (
+                    "Paid at the visit"
                   ) : (
-                    `Paid at the visit: ${formatMoney(priceCents, currency)}, in today's takings`
+                    "No charge"
                   )}
                 </dd>
               </>
@@ -128,8 +145,12 @@ export default async function BookingPage({ params }: PageProps<"/bookings/[id]"
                 </dd>
               </>
             )}
-            <dt className="text-muted-foreground">Price</dt>
-            <dd>{formatMoney(priceCents, currency)}</dd>
+            {b.status !== "completed" && (
+              <>
+                <dt className="text-muted-foreground">Price</dt>
+                <dd>{formatMoney(priceCents, currency)}</dd>
+              </>
+            )}
             {b.notes && (
               <>
                 <dt className="text-muted-foreground">Notes</dt>

@@ -1,4 +1,5 @@
 import { can, requirePermission } from "@templates/auth/guards"
+import { scopedAccess } from "@templates/db/scope"
 import { formatMoney, formatQuantity, getJob, jobOptions } from "@templates/jobs"
 import { Card, PageHeader } from "@templates/ui/card"
 import type { Metadata } from "next"
@@ -22,17 +23,25 @@ export const metadata: Metadata = { title: "Job" }
 
 export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
   const { id } = await params
-  const { orgId } = await requirePermission({ job: ["read"] }).catch(() => redirect("/dashboard"))
+  const { orgId, user } = await requirePermission({ job: ["read"] }).catch(() =>
+    redirect("/dashboard"),
+  )
   const j = await getJob(orgId, id)
   if (!j) notFound()
-  const [canWrite, canLog, canManage, canInvoice, f, o] = await Promise.all([
+  const [canWrite, canLog, canManage, canInvoice, canMove, f, o] = await Promise.all([
     can({ job: ["write"] }),
     can({ job: ["log"] }),
     can({ job: ["manage"] }),
     can({ job: ["manage"], invoice: ["write"] }),
+    can({ inventory: ["move"] }),
     currentFeatures(),
     jobOptions(orgId),
   ])
+  const canUseStock =
+    canMove &&
+    f.modules.inventory &&
+    !!j.locationId &&
+    (await scopedAccess({ orgId, user }, "inventory.move", j.locationId)).allowed
   const open = j.status === "in_progress" || j.status === "awaiting_signoff"
   const stagesLeft = j.stages.length - j.stagesDone
   const needsSignOff = f.jobs.requireSignOff && !j.signedOffAt
@@ -201,9 +210,9 @@ export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
             {open && canLog && (
               <LogWork
                 id={j.id}
-                materials={o.materials}
+                materials={canUseStock ? o.materials.filter((m) => m.currency === j.currency) : []}
                 people={o.people}
-                hasLocation={!!j.locationId}
+                hasLocation={canUseStock}
                 canOther={canWrite}
               />
             )}
@@ -225,7 +234,9 @@ export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
                     </span>
                     <span className="flex items-center gap-2">
                       {canManage && <span className="tabular-nums">{money(x.amountCents)}</span>}
-                      {open && canWrite && <RemoveCost id={x.id} />}
+                      {open && canWrite && (x.kind !== "material" || canUseStock) && (
+                        <RemoveCost id={x.id} />
+                      )}
                     </span>
                   </li>
                 ))}

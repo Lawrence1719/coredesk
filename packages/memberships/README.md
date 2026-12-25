@@ -5,7 +5,7 @@ Plans, sign-ups, renewals and a front-desk check-in for gyms, studios, clubs and
 ## Features
 
 - **Plans**: a price per period (days, weeks, months or years), with unlimited visits or a limit per period (class packs)
-- **Sign-ups** with payment recorded as cash, card, other, free, or a draft invoice from the Invoicing module
+- **Sign-ups and renewals** with Collect later, cash, card, other, free, or a draft invoice from Invoicing
 - **Renewals** that start the day after the period ends, or today if it lapsed. Price changes apply from each member's next renewal
 - **Pause and resume**: the paused days are added back to the end date
 - **Cancel**, with a reason, and a full history of who did what
@@ -23,7 +23,7 @@ Plans, sign-ups, renewals and a front-desk check-in for gyms, studios, clubs and
 | Double scans and shared cards | A second check-in within the cooldown (60 minutes by default) is refused. Check-ins run under a row lock: four scans at once on a 2-visit pack let in exactly two                                       |
 | Renewing twice                | Each renewal names the period end it saw; a second click or a second person gets "already renewed". Three at once: one renewal                                                                          |
 | Guessing card codes           | 24 characters from a 32-letter alphabet (~119 bits). Lost cards can be replaced; the old code stops working at once. Card pages are `noindex` and `no-referrer`, and show only that member's own status |
-| Rewriting what happened       | Triggers make paid periods and history append-only, let a check-in be voided once but never edited or deleted, and make cancelled memberships final                                                     |
+| Rewriting what happened       | Triggers make billing periods and history append-only, let a check-in be voided once but never edited or deleted, and make cancelled memberships final                                                  |
 | Undoing visits                | Staff can undo their own check-ins for 15 minutes; after that, only managers                                                                                                                            |
 | Abusing the scheduled job     | It needs `Authorization: Bearer $CRON_SECRET` (compared in constant time) and is off until the secret is set. Running it twice changes nothing more                                                     |
 | Other organizations' data     | Every query filters by the session's org, card lookups included; memberships, periods, check-ins and history use composite `(…, org_id)` foreign keys                                                   |
@@ -50,6 +50,7 @@ if (!r.ok) console.log(r.reason) // "Already checked in at 9:02."
 
 ## Connections
 
+- **Collect later** (`paidVia: "later"`) starts access without recording income. Sellers can record part or all of the balance in **Payments by period**. A renewal does not settle or replace an older balance. Check-ins do not imply payment.
 - Periods paid at the desk (cash, card, other) post to the **money ledger**. Invoiced periods post when the invoice is paid; free ones move no money.
 - **Point of sale:** set a plan's _till discount_ and members get it automatically at the till.
 

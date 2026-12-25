@@ -59,6 +59,8 @@ Each call throws `InventoryError` with field errors like `{ quantity: "Only 2 kg
 
 ## Connections
 
+A downward crossing of a positive reorder point is recorded with the stock movement, across all locations. A transfer alone cannot trigger it. For batch issues, pass the returned `low` list to `sendLowStockAlerts` **after commit** for immediate delivery. The [starter](../../apps/starter/src/lib/events.ts) also registers the alert and task subscribers on its scheduled worker. Other hosts can call `registerStockAlerts()` before [dispatching pending events](../events/README.md) to recover missed callbacks. Do not repeat a sale to retry a notification.
+
 - **Tasks:** while a product is at or below its reorder point, whoever handles reorders has one open task for it; a delivery that lifts stock back above closes it.
 
 ## Make it yours

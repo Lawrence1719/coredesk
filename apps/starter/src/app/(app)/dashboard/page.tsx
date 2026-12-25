@@ -9,6 +9,7 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import { DeskReports } from "@/components/desk-reports"
 import { MoneyFlow } from "@/components/money-flow"
+import { PosPerformance } from "@/components/pos-performance"
 import { loadDashboard } from "@/lib/dashboard"
 
 export const metadata: Metadata = { title: "Dashboard" }
@@ -116,6 +117,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
         </section>
       )}
       {money && money.length > 0 && <MoneyFlow series={money} days={range.days} />}
+      <PosPerformance range={range} />
       {breakdowns.length > 0 && (
         <div className="grid gap-4 lg:grid-cols-3">
           {breakdowns.map((b) => (

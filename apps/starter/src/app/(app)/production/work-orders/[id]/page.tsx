@@ -1,4 +1,5 @@
 import { can, requirePermission } from "@templates/auth/guards"
+import { scopedAccess } from "@templates/db/scope"
 import {
   formatMoney,
   formatQuantity,
@@ -25,17 +26,21 @@ export const metadata: Metadata = { title: "Work order" }
 
 export default async function WorkOrderPage({ params }: PageProps<"/production/work-orders/[id]">) {
   const { id } = await params
-  const { orgId } = await requirePermission({ production: ["read"] }).catch(() =>
+  const { orgId, user } = await requirePermission({ production: ["read"] }).catch(() =>
     redirect("/dashboard"),
   )
   const wo = await getWorkOrder(orgId, id)
   if (!wo) notFound()
-  const [canWrite, canComplete, f, options] = await Promise.all([
+  const [canWrite, allowedToComplete, f, options, movement, stockRead] = await Promise.all([
     can({ production: ["write"] }),
     can({ production: ["complete"] }),
     currentFeatures(),
     productionOptions(orgId),
+    scopedAccess({ orgId, user }, "inventory.move", wo.locationId),
+    scopedAccess({ orgId, user }, "inventory.read", wo.locationId),
   ])
+  const canComplete = allowedToComplete && movement.allowed
+  const issuedVersion = wo.materials.map((m) => m.id + ":" + m.issuedMilli).join(",")
   const running = wo.status === "released" || wo.status === "in_progress"
   const nothingUsed = wo.materials.every((m) => m.issuedMilli === 0) && wo.producedMilli === 0
   const totalCost = wo.absorbedMaterialCents + wo.labourCostCents + wo.overheadCostCents
@@ -114,8 +119,9 @@ export default async function WorkOrderPage({ params }: PageProps<"/production/w
               <thead className="border-b text-left text-xs text-muted-foreground">
                 <tr>
                   <th className="py-2 pr-4 font-medium">Material</th>
-                  <th className="py-2 pr-4 text-right font-medium">Needed</th>
-                  <th className="py-2 pr-4 text-right font-medium">Used</th>
+                  <th className="py-2 pr-4 text-right font-medium">Planned</th>
+                  <th className="py-2 pr-4 text-right font-medium">Issued</th>
+                  {running && <th className="py-2 pr-4 text-right font-medium">Still needed</th>}
                   <th className="py-2 text-right font-medium">On hand here</th>
                 </tr>
               </thead>
@@ -131,18 +137,35 @@ export default async function WorkOrderPage({ params }: PageProps<"/production/w
                     <td className="py-2 pr-4 text-right tabular-nums">
                       {formatQuantity(m.issuedMilli, m.unit)}
                     </td>
+                    {running && (
+                      <td className="py-2 pr-4 text-right tabular-nums">
+                        {formatQuantity(m.remainingMilli, m.unit)}
+                      </td>
+                    )}
                     <td
-                      className={`py-2 text-right tabular-nums ${running && m.onHandMilli < m.remainingMilli ? "text-danger" : ""}`}
+                      className={`py-2 text-right tabular-nums ${stockRead.allowed && running && m.onHandMilli < m.remainingMilli ? "text-danger" : ""}`}
                     >
-                      {formatQuantity(m.onHandMilli, m.unit)}
+                      {stockRead.allowed ? formatQuantity(m.onHandMilli, m.unit) : "—"}
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+          {wo.materialCostCents > wo.absorbedMaterialCents && (
+            <p className="text-sm text-muted-foreground">
+              Issued: {formatMoney(wo.materialCostCents, wo.currency)} ·{" "}
+              {formatMoney(wo.materialCostCents - wo.absorbedMaterialCents, wo.currency)} not
+              assigned to output
+            </p>
+          )}
+          {running && wo.scrapMilli > 0 && (
+            <p className="text-sm text-muted-foreground">
+              Still needed includes materials to replace scrapped units.
+            </p>
+          )}
           {running && !backflush && canComplete && (
-            <IssueForm id={wo.id} materials={wo.materials.filter((m) => m.remainingMilli > 0)} />
+            <IssueForm key={issuedVersion} id={wo.id} materials={wo.materials} />
           )}
         </Card>
 
@@ -150,6 +173,8 @@ export default async function WorkOrderPage({ params }: PageProps<"/production/w
           <Card className="grid gap-3 p-5">
             <h2 className="font-semibold">Report output</h2>
             <CompleteForm
+              key={wo.producedMilli + ":" + wo.scrapMilli}
+              issuedVersion={issuedVersion}
               id={wo.id}
               unit={wo.unit}
               remainingMilli={Math.max(0, wo.quantityMilli - wo.producedMilli)}
@@ -173,7 +198,7 @@ export default async function WorkOrderPage({ params }: PageProps<"/production/w
                 </p>
               )}
             </div>
-            <dl className="grid grid-cols-3 gap-3 text-sm">
+            <dl className="grid gap-3 text-sm sm:grid-cols-3">
               <div className="rounded-lg border p-3">
                 <dt className="text-xs text-muted-foreground">Materials</dt>
                 <dd className="font-semibold tabular-nums">

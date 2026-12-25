@@ -21,7 +21,6 @@ import { emit } from "@templates/events"
 import { getFeatures, moduleEnabled } from "@templates/features"
 import {
   createDraft as createInvoiceDraft,
-  deleteDraft as deleteInvoiceDraft,
   getSettings as getInvoiceSettings,
 } from "@templates/invoicing"
 import { recordMoney } from "@templates/ledger"
@@ -237,7 +236,7 @@ async function paidAtDesk(
   plan: { name: string; priceCents: number; currency: string },
   customerId: string,
 ) {
-  if (!periodId || paidVia === "invoice" || paidVia === "free") return
+  if (!periodId || paidVia === "later" || paidVia === "invoice" || paidVia === "free") return
   await recordMoney(tx, {
     orgId: ctx.orgId,
     amountCents: plan.priceCents,
@@ -245,6 +244,8 @@ async function paidAtDesk(
     source: "membership",
     refType: "membership_period",
     refId: periodId,
+    collectionMethod: paidVia,
+    priorCents: 0,
     customerId,
     memo: plan.name,
     createdBy: ctx.user.id,
@@ -295,32 +296,44 @@ async function planOf(ctx: Org, planId: string) {
 
 /** A draft invoice for one period, for "send an invoice" payments. Staff send it from Invoicing. */
 async function periodInvoice(
+  tx: Tx,
   ctx: MembershipContext,
   customerId: string,
   plan: { name: string; priceCents: number; currency: string },
   start: string,
   end: string,
 ) {
-  const settings = await getInvoiceSettings(ctx)
+  const settings = await getInvoiceSettings(ctx, tx)
   const issue = today()
-  return createInvoiceDraft(ctx, "invoice", {
-    customerId,
-    issueDate: issue,
-    dueOn: addDays(issue, settings.defaultDueDays),
-    currency: plan.currency as never,
-    notes: `Membership: ${plan.name}`,
-    lines: [
-      {
-        description: `${plan.name}, ${start} to ${end}`,
-        quantity: "1",
-        unitPrice: (plan.priceCents / 100).toFixed(2),
-        taxRate: "0",
-      },
-    ],
-  })
+  return createInvoiceDraft(
+    ctx,
+    "invoice",
+    {
+      customerId,
+      issueDate: issue,
+      dueOn: addDays(issue, settings.defaultDueDays),
+      currency: plan.currency as never,
+      notes: `Membership: ${plan.name}`,
+      lines: [
+        {
+          description: `${plan.name}, ${start} to ${end}`,
+          quantity: "1",
+          unitPrice: (plan.priceCents / 100).toFixed(2),
+          taxRate: "0",
+        },
+      ],
+    },
+    tx,
+  )
 }
 
-/** Signs a customer up. Payment is recorded with the first period; "invoice" makes a draft invoice. */
+// Older plan prices could include fractional yen. Don't open an uncollectible period.
+function checkPlanPrice(plan: { priceCents: number; currency: string }, via: PaidVia) {
+  if (via !== "free" && plan.currency === "JPY" && plan.priceCents % 100)
+    throw conflict("Update the plan price to whole yen before billing.")
+}
+
+/** Signs a customer up. Each period has its own payment choice. */
 export async function startMembership(ctx: MembershipContext, input: StartInput) {
   const v = parse(startInputSchema, input)
   const settings = await getMembershipSettings(ctx)
@@ -339,64 +352,60 @@ export async function startMembership(ctx: MembershipContext, input: StartInput)
   if (v.startDay < addDays(t, -31)) errors.startDay = "Can't start more than a month ago"
   if (v.startDay > addDays(t, 365)) errors.startDay = "Can't start more than a year ahead"
   if (Object.keys(errors).length || !c || !plan) throw invalid(errors)
+  checkPlanPrice(plan, v.paidVia)
 
   const end = periodEndFor(v.startDay, plan)
-  const inv = v.paidVia === "invoice" ? await periodInvoice(ctx, c.id, plan, v.startDay, end) : null
-  try {
-    const row = await db.transaction(async (tx) => {
-      const [m] = await tx
-        .insert(membership)
-        .values({
-          orgId: ctx.orgId,
-          customerId: c.id,
-          planId: plan.id,
-          startedOn: v.startDay,
-          periodStart: v.startDay,
-          periodEnd: end,
-          autoRenew: v.autoRenew,
-          cardToken: newCardToken(),
-          createdBy: ctx.user.id,
-        })
-        .returning()
-      if (!m) throw new Error("insert failed")
-      const [period] = await tx
-        .insert(membershipPeriod)
-        .values({
-          orgId: ctx.orgId,
-          membershipId: m.id,
-          startDay: v.startDay,
-          endDay: end,
-          priceCents: plan.priceCents,
-          currency: plan.currency,
-          paidVia: v.paidVia,
-          invoiceId: inv?.id ?? null,
-          createdBy: ctx.user.id,
-        })
-        .returning({ id: membershipPeriod.id })
-      await paidAtDesk(tx, ctx, period?.id, v.paidVia, plan, c.id)
-      await emit(tx, {
+  const row = await db.transaction(async (tx) => {
+    const inv =
+      v.paidVia === "invoice" ? await periodInvoice(tx, ctx, c.id, plan, v.startDay, end) : null
+    const [m] = await tx
+      .insert(membership)
+      .values({
         orgId: ctx.orgId,
-        type: "membership.joined",
-        payload: { membershipId: m.id, customerId: c.id, planId: plan.id },
-        ref: { type: "membership", id: m.id },
-        actorId: ctx.user.id,
+        customerId: c.id,
+        planId: plan.id,
+        startedOn: v.startDay,
+        periodStart: v.startDay,
+        periodEnd: end,
+        autoRenew: v.autoRenew,
+        cardToken: newCardToken(),
+        createdBy: ctx.user.id,
       })
-      await event(
-        tx,
-        ctx,
-        m.id,
-        "started",
-        `${ctx.user.name} started ${plan.name} (${v.paidVia === "free" ? "free" : formatMoney(plan.priceCents, plan.currency)}), until ${longDay(end)}`,
-      )
-      return m
+      .returning()
+    if (!m) throw new Error("insert failed")
+    const [period] = await tx
+      .insert(membershipPeriod)
+      .values({
+        orgId: ctx.orgId,
+        membershipId: m.id,
+        startDay: v.startDay,
+        endDay: end,
+        priceCents: plan.priceCents,
+        currency: plan.currency,
+        paidVia: v.paidVia,
+        invoiceId: inv?.id ?? null,
+        createdBy: ctx.user.id,
+      })
+      .returning({ id: membershipPeriod.id })
+    await paidAtDesk(tx, ctx, period?.id, v.paidVia, plan, c.id)
+    await emit(tx, {
+      orgId: ctx.orgId,
+      type: "membership.joined",
+      payload: { membershipId: m.id, customerId: c.id, planId: plan.id },
+      ref: { type: "membership", id: m.id },
+      actorId: ctx.user.id,
     })
-    await emailMember(ctx, row, "welcome")
-    return row
-  } catch (e) {
-    // Don't leave an orphan draft invoice behind if the membership wasn't saved.
-    if (inv) await deleteInvoiceDraft(ctx, inv.id).catch(() => {})
-    throw e
-  }
+    await event(
+      tx,
+      ctx,
+      m.id,
+      "started",
+      `${ctx.user.name} started ${plan.name} (${v.paidVia === "free" ? "free" : formatMoney(plan.priceCents, plan.currency)}), until ${longDay(end)}`,
+    )
+    return m
+  })
+  await emailMember(ctx, row, "welcome")
+  return row
 }
 
 /**
@@ -417,58 +426,54 @@ export async function renewMembership(ctx: MembershipContext, id: string, input:
     throw conflict("This membership was already renewed. Reload to see it.")
   const plan = await planOf(ctx, pre.planId)
   if (!plan) throw notFound()
+  checkPlanPrice(plan, v.paidVia)
   const settings = await getMembershipSettings(ctx)
   const start = nextPeriodStart(pre.periodEnd, today(settings.timeZone))
   const end = periodEndFor(start, plan)
-  const inv =
-    v.paidVia === "invoice" ? await periodInvoice(ctx, pre.customerId, plan, start, end) : null
-  try {
-    return await db.transaction(async (tx) => {
-      const m = await lockMembership(tx, ctx, id)
-      if (m.status !== "active") throw conflict("This membership can't be renewed now.")
-      if (m.periodEnd !== v.expectedPeriodEnd)
-        throw conflict("This membership was already renewed. Reload to see it.")
-      const [row] = await tx
-        .update(membership)
-        .set({ periodStart: start, periodEnd: end, remindedFor: null })
-        .where(eq(membership.id, id))
-        .returning()
-      const [period] = await tx
-        .insert(membershipPeriod)
-        .values({
-          orgId: ctx.orgId,
-          membershipId: id,
-          startDay: start,
-          endDay: end,
-          priceCents: plan.priceCents,
-          currency: plan.currency,
-          paidVia: v.paidVia,
-          invoiceId: inv?.id ?? null,
-          createdBy: ctx.user.id,
-        })
-        .returning({ id: membershipPeriod.id })
-      await paidAtDesk(tx, ctx, period?.id, v.paidVia, plan, pre.customerId)
-      if (period)
-        await emit(tx, {
-          orgId: ctx.orgId,
-          type: "membership.renewed",
-          payload: { membershipId: id, customerId: pre.customerId, periodId: period.id },
-          ref: { type: "membership", id },
-          actorId: ctx.user.id,
-        })
-      await event(
-        tx,
-        ctx,
-        id,
-        "renewed",
-        `${ctx.user.name} renewed ${plan.name} (${v.paidVia === "free" ? "free" : formatMoney(plan.priceCents, plan.currency)}): ${longDay(start)} to ${longDay(end)}`,
-      )
-      return row as Membership
-    })
-  } catch (e) {
-    if (inv) await deleteInvoiceDraft(ctx, inv.id).catch(() => {})
-    throw e
-  }
+  return db.transaction(async (tx) => {
+    const m = await lockMembership(tx, ctx, id)
+    if (m.status !== "active") throw conflict("This membership can't be renewed now.")
+    if (m.periodEnd !== v.expectedPeriodEnd)
+      throw conflict("This membership was already renewed. Reload to see it.")
+    const inv =
+      v.paidVia === "invoice" ? await periodInvoice(tx, ctx, m.customerId, plan, start, end) : null
+    const [row] = await tx
+      .update(membership)
+      .set({ periodStart: start, periodEnd: end, remindedFor: null })
+      .where(eq(membership.id, id))
+      .returning()
+    const [period] = await tx
+      .insert(membershipPeriod)
+      .values({
+        orgId: ctx.orgId,
+        membershipId: id,
+        startDay: start,
+        endDay: end,
+        priceCents: plan.priceCents,
+        currency: plan.currency,
+        paidVia: v.paidVia,
+        invoiceId: inv?.id ?? null,
+        createdBy: ctx.user.id,
+      })
+      .returning({ id: membershipPeriod.id })
+    await paidAtDesk(tx, ctx, period?.id, v.paidVia, plan, pre.customerId)
+    if (period)
+      await emit(tx, {
+        orgId: ctx.orgId,
+        type: "membership.renewed",
+        payload: { membershipId: id, customerId: pre.customerId, periodId: period.id },
+        ref: { type: "membership", id },
+        actorId: ctx.user.id,
+      })
+    await event(
+      tx,
+      ctx,
+      id,
+      "renewed",
+      `${ctx.user.name} renewed ${plan.name} (${v.paidVia === "free" ? "free" : formatMoney(plan.priceCents, plan.currency)}): ${longDay(start)} to ${longDay(end)}`,
+    )
+    return row as Membership
+  })
 }
 
 /** Freezes a membership. The days it's paused are added back when it resumes. */

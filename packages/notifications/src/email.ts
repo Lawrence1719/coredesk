@@ -26,7 +26,7 @@ export const devOutbox: Email[] = []
  * Sends through Resend when RESEND_API_KEY is set, otherwise logs.
  * Swap this function to use another provider (SES, Postmark, SMTP).
  */
-export async function sendEmail(email: Email): Promise<void> {
+export async function sendEmail(email: Email, idempotencyKey?: string): Promise<void> {
   const { RESEND_API_KEY, EMAIL_FROM } = env()
   if (!RESEND_API_KEY) {
     devOutbox.push(email)
@@ -37,7 +37,11 @@ export async function sendEmail(email: Email): Promise<void> {
   }
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
-    headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
+    headers: {
+      ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
+      Authorization: `Bearer ${RESEND_API_KEY}`,
+      "Content-Type": "application/json",
+    },
     body: JSON.stringify({ from: EMAIL_FROM, ...email }),
   })
   if (!res.ok) throw new Error(`Email provider error ${res.status}: ${await res.text()}`)

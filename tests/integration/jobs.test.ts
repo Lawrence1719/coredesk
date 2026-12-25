@@ -1,3 +1,4 @@
+import "@/lib/retail"
 /**
  * Jobs: custom work from a quote or from scratch, stages, customer sign-off,
  * materials and labour against the job, estimate vs actual, and billing at a
@@ -5,7 +6,16 @@
  */
 import { createCustomer } from "@templates/crm"
 import { db } from "@templates/db"
-import { invoice, invoiceLine, job, jobCost, jobStageLog, stockLevel } from "@templates/db/schema"
+import {
+  invoice,
+  invoiceLine,
+  job,
+  jobCost,
+  jobStageLog,
+  stockLevel,
+  stockMovement,
+  task,
+} from "@templates/db/schema"
 import { setFeatures } from "@templates/features"
 import { createLocation, createProduct, receiveStock } from "@templates/inventory"
 import { createDraft, sendInvoice } from "@templates/invoicing"
@@ -22,12 +32,22 @@ import {
   removeCost,
   signOff,
   startJob,
+  updateJob,
   useMaterial,
 } from "@templates/jobs"
 import { asc, eq, sql } from "drizzle-orm"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
-import { newOrgOwner } from "../setup/client"
+import { removeCostAction, useMaterialAction } from "@/app/actions/jobs"
+import { changeAccess } from "@/lib/retail-access"
+import { JOBS } from "@/lib/retail-rights"
+import { addMember, newOrgOwner } from "../setup/client"
+
+// after() requires a Next HTTP response; keep the real event subscribers and guards.
+vi.mock("@/lib/events", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/events")>()),
+  flushEventsLater: vi.fn(),
+}))
 
 type Person = { id: string; name: string; email: string }
 const ctxOf = (orgId: string, u: Person) => ({
@@ -48,6 +68,7 @@ async function setup() {
       currency: "USD",
       cost: "8",
       price: "0",
+      reorderPoint: "40",
     }),
     createCustomer(ctx, { kind: "person", name: "Mae Santos", status: "active" }),
   ])
@@ -130,7 +151,7 @@ describe("jobs", () => {
       quantity: "5",
       incurredOn: today(),
     })
-    await removeCost(s.ctx, extra!.id)
+    await removeCost(s.ctx, extra!.id, { canReturnStock: true })
     expect(await onHand(s.steel.id)).toBe(38_000)
     expect((await getJob(s.org.orgId, j.id))?.materialCostCents).toBe(9600)
 
@@ -243,4 +264,168 @@ describe("jobs", () => {
     ).rejects.toMatchObject({ status: 400 })
     void invoice
   })
+})
+
+it("does not start a deposit job without Invoicing and drafts one final bill under concurrent clicks", async () => {
+  const s = await setup()
+  const j = await gate(s, { depositPercent: "25" })
+  await setFeatures(s.ctx, { modules: { invoicing: false } })
+  await expect(startJob(s.ctx, j.id)).rejects.toThrow(/invoicing/i)
+  expect(await db.select().from(job).where(eq(job.id, j.id))).toMatchObject([
+    { status: "draft", depositInvoiceId: null },
+  ])
+  await setFeatures(s.ctx, { modules: { invoicing: true } })
+  await startJob(s.ctx, j.id)
+  await finishStages(s, j.id)
+  await completeJob(s.ctx, j.id)
+  const results = await Promise.allSettled([invoiceJob(s.ctx, j.id), invoiceJob(s.ctx, j.id)])
+  expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1)
+  const bills = await db.select().from(invoice).where(eq(invoice.orgId, s.org.orgId))
+  expect(bills.map((b) => b.totalCents).sort((a, b) => a - b)).toEqual([30000, 90000])
+})
+
+it("returns mistaken material once, reverses its cost and closes the reorder task", async () => {
+  const s = await setup()
+  const j = await gate(s)
+  await startJob(s.ctx, j.id)
+  const c = await useMaterial(s.ctx, j.id, {
+    productId: s.steel.id,
+    quantity: "12",
+    incurredOn: today(),
+  })
+  const reorders = () => db.select().from(task).where(eq(task.sourceId, s.steel.id))
+  expect(await reorders()).toHaveLength(1)
+  // A second cost leaves enough balance that a duplicate reversal could otherwise succeed.
+  const second = await useMaterial(s.ctx, j.id, {
+    productId: s.steel.id,
+    quantity: "12",
+    incurredOn: today(),
+  })
+  const results = await Promise.allSettled([
+    removeCost(s.ctx, c!.id, { canReturnStock: true }),
+    removeCost(s.ctx, c!.id, { canReturnStock: true }),
+  ])
+  expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1)
+  expect(await onHand(s.steel.id)).toBe(38000)
+  expect((await getJob(s.org.orgId, j.id))?.materialCostCents).toBe(9600)
+  await removeCost(s.ctx, second!.id, { canReturnStock: true })
+  expect(await onHand(s.steel.id)).toBe(50000)
+  expect((await getJob(s.org.orgId, j.id))?.materialCostCents).toBe(0)
+  expect(await reorders()).toMatchObject([{ status: "done" }])
+})
+
+it("never treats material cost as an amount in another job currency", async () => {
+  const s = await setup()
+  const j = await gate(s, { currency: "EUR" })
+  await startJob(s.ctx, j.id)
+  await expect(
+    useMaterial(s.ctx, j.id, { productId: s.steel.id, quantity: "1", incurredOn: today() }),
+  ).rejects.toThrow(/currency/i)
+  expect(await onHand(s.steel.id)).toBe(50000)
+})
+
+it("preserves the source location and currency while a job holds issued stock", async () => {
+  const s = await setup()
+  const j = await gate(s)
+  await startJob(s.ctx, j.id)
+  const cost = await useMaterial(s.ctx, j.id, {
+    productId: s.steel.id,
+    quantity: "1",
+    incurredOn: today(),
+  })
+  const input = {
+    customerId: s.mae.id,
+    title: "New title",
+    pricing: "fixed" as const,
+    currency: "USD" as const,
+  }
+  await expect(updateJob(s.ctx, j.id, input)).rejects.toMatchObject({
+    fieldErrors: { locationId: expect.any(String) },
+  })
+  await expect(
+    updateJob(s.ctx, j.id, { ...input, currency: "EUR", locationId: s.shop.id }),
+  ).rejects.toMatchObject({ fieldErrors: { currency: expect.any(String) } })
+  await removeCost(s.ctx, cost!.id, { canReturnStock: true })
+  await updateJob(s.ctx, j.id, input)
+  expect(await onHand(s.steel.id)).toBe(50000)
+})
+
+it("posts one job material issue per submission and never replays a reversed issue", async () => {
+  const s = await setup()
+  const j = await gate(s)
+  await startJob(s.ctx, j.id)
+  const input = {
+    productId: s.steel.id,
+    quantity: "3",
+    incurredOn: today(),
+    requestId: crypto.randomUUID(),
+  }
+  const [a, b] = await Promise.all([
+    useMaterial(s.ctx, j.id, input),
+    useMaterial(s.ctx, j.id, input),
+  ])
+  expect(a?.id).toBe(b?.id)
+  expect(await onHand(s.steel.id)).toBe(47000)
+  expect((await getJob(s.org.orgId, j.id))?.materialCostCents).toBe(2400)
+  const movements = await db
+    .select()
+    .from(stockMovement)
+    .where(eq(stockMovement.orgId, s.org.orgId))
+  expect(movements.filter((m) => m.kind === "issue")).toMatchObject([
+    { unitCostCents: 800, quantityMilli: -3000 },
+  ])
+  await expect(useMaterial(s.ctx, j.id, { ...input, quantity: "4" })).rejects.toThrow(/different/i)
+  await expect(removeCost(s.ctx, a!.id, { canReturnStock: false })).rejects.toThrow(/permission/)
+  expect(await onHand(s.steel.id)).toBe(47000)
+  await removeCost(s.ctx, a!.id, { canReturnStock: true })
+  await expect(useMaterial(s.ctx, j.id, input)).rejects.toThrow(/reversed/i)
+  expect(await onHand(s.steel.id)).toBe(50000)
+})
+
+it("shows stock shortages and blocks material issues and returns if Inventory is disabled", async () => {
+  const s = await setup()
+  const j = await gate(s)
+  await startJob(s.ctx, j.id)
+  s.org.client.asCurrentRequest()
+  const input = { productId: s.steel.id, quantity: "51", incurredOn: today() }
+  const result = await useMaterialAction(j.id, input)
+  expect(result).toMatchObject({ ok: false, error: expect.stringMatching(/Only .*Steel/i) })
+  expect(result).not.toHaveProperty("fieldErrors")
+  const cost = await useMaterial(s.ctx, j.id, { ...input, quantity: "1" })
+  await setFeatures(s.ctx, { modules: { inventory: false } })
+  expect(await useMaterialAction(j.id, { ...input, quantity: "1" })).toMatchObject({ ok: false })
+  expect(await removeCostAction(cost!.id)).toMatchObject({ ok: false })
+  expect(await onHand(s.steel.id)).toBe(49000)
+  await setFeatures(s.ctx, { modules: { inventory: true } })
+  expect(await removeCostAction(cost!.id)).toMatchObject({ ok: true })
+  expect(await onHand(s.steel.id)).toBe(50000)
+})
+
+it("checks the actual stock location even when staff can move stock elsewhere", async () => {
+  const s = await setup()
+  const other = await createLocation(s.ctx, { name: "Other site" })
+  const staff = await addMember(s.org, "member")
+  const grant = (target: string, revision: number) =>
+    changeAccess(s.ctx, {
+      type: "profile",
+      id: staff.memberId,
+      revision,
+      grants: [{ kind: "location", target, rights: JOBS["Stock clerk"]! }],
+    })
+  await grant(other.id, 0)
+  staff.client.asCurrentRequest()
+
+  const j = await gate(s)
+  await startJob(s.ctx, j.id)
+  const input = { productId: s.steel.id, quantity: "1", incurredOn: today() }
+  const use = () => useMaterialAction(j.id, input)
+  expect(await use()).toMatchObject({ ok: false, error: expect.stringMatching(/location/i) })
+  const cost = await useMaterial(s.ctx, j.id, input)
+  await expect(
+    removeCost(ctxOf(s.org.orgId, staff), cost!.id, { canReturnStock: true }),
+  ).rejects.toThrow(/location/i)
+  expect(await onHand(s.steel.id)).toBe(49000)
+  await grant(s.shop.id, 1)
+  expect(await use()).toMatchObject({ ok: true })
+  expect(await onHand(s.steel.id)).toBe(48000)
 })

@@ -25,7 +25,7 @@ const orgId = () =>
 
 export const PERIOD_UNITS = ["day", "week", "month", "year"] as const
 export const MEMBERSHIP_STATUSES = ["active", "paused", "cancelled"] as const
-export const PAID_VIA = ["cash", "card", "other", "invoice", "free"] as const
+export const PAID_VIA = ["later", "cash", "card", "other", "invoice", "free"] as const
 export const MEMBERSHIP_EVENT_KINDS = [
   "started",
   "renewed",
@@ -120,7 +120,7 @@ export const membership = pgTable(
   ],
 )
 
-/** Each paid period: what was charged and how. Append-only. */
+/** Each period: the agreed charge and collection route. Append-only. */
 export const membershipPeriod = pgTable(
   "membership_period",
   {

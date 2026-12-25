@@ -6,6 +6,15 @@ import {
   today,
 } from "@templates/core"
 import { documentDetails, type Features } from "@templates/features/definitions"
+import type { PayrollWeek } from "@templates/hr"
+import {
+  formatDays,
+  formatHours,
+  frequencyLabels,
+  PAY_LABELS,
+  payLabels,
+  signedPayItem,
+} from "@templates/hr/definitions"
 import type { getPublicInvoice } from "@templates/invoicing"
 import { invoiceState, STATE_LABELS } from "@templates/invoicing/definitions"
 import type { getOrder } from "@templates/orders"
@@ -344,4 +353,63 @@ export function documentFilename(d: BusinessDocument) {
     .replace(/-$/, "")
     .slice(0, 100)
   return stem + ".pdf"
+}
+
+/** Only one employee's locked figures reach the preview and PDF controls. */
+export function payslipDocument(
+  report: PayrollWeek,
+  p: PayrollWeek["people"][number],
+  paidAt: Date | null,
+  brand: Brand,
+): BusinessDocument | null {
+  if (!p.currency || p.grossCents === null || !p.payType || !p.rateCents || p.minutes === null)
+    return null
+  const currency = p.currency
+  const net = p.netCents ?? p.grossCents
+  return {
+    brand,
+    title: "Payslip",
+    number: report.week + "-" + p.id.slice(0, 8),
+    status: paidAt ? "Paid" : "Approved · not yet paid",
+    party: {
+      label: "Employee",
+      name: p.name,
+      details: formatMoney(p.rateCents, currency) + " " + PAY_LABELS[p.payType],
+    },
+    facts: [
+      ["Pay period", formatDay(report.week) + " – " + formatDay(report.end)],
+      ["Frequency", frequencyLabels[report.frequency ?? "weekly"]],
+      ["Currency", currency],
+      ...optional("Recorded paid", paidAt ? stamp(paidAt, report.timeZone) : undefined),
+    ],
+    columns: ["Description", "Type", "Amount"],
+    rows: [
+      [
+        "Base pay including applicable overtime and leave",
+        "Earnings",
+        formatMoney(p.baseCents ?? p.grossCents, currency),
+      ],
+      ...(p.items ?? []).map((item) => [
+        item.label,
+        payLabels[item.kind],
+        formatMoney(signedPayItem(item), currency),
+      ]),
+    ],
+    totals: [
+      ["Gross pay", formatMoney(p.grossCents, currency)],
+      ["Total deductions", formatMoney(p.grossCents - net, currency)],
+      ["Net pay", formatMoney(net, currency), true],
+    ],
+    notes: [
+      [
+        "Attendance",
+        formatHours(p.minutes) +
+          " worked" +
+          (p.payType === "hourly"
+            ? " · " + formatHours(p.overtimeMinutes ?? 0) + " overtime at " + report.overtime + "×"
+            : ""),
+      ],
+      ["Leave", formatDays(p.paid) + " paid · " + formatDays(p.unpaid) + " unpaid"],
+    ],
+  }
 }

@@ -159,7 +159,9 @@ it("keeps old receipts stockless and posts reviewed returns once against origina
   }
   expect((await refundSale(ctx, before.id, refund)).restocked).toBe(false)
   expect(await stock()).toBe(8500)
+  await setFeatures(ctx, { automation: { posJournal: true } })
   const after = (await sell(true)).sale
+  const journal = () => db.execute(sql`select id from pos_journal where sale_id=${after.id}`)
   expect(await stock()).toBe(6500)
   const line = (await getSale(ctx, after.id)).lines[0]!
   await createRule(ctx, { docType: "pos_refund", name: "All returns", steps })
@@ -183,7 +185,9 @@ it("keeps old receipts stockless and posts reviewed returns once against origina
     cause: { code: "23514", message: "Incomplete or repeated reviewed refund lines" },
   })
   expect((await retailRequest(ctx, request)).executedAt).toBeNull()
+  expect(await journal()).toHaveLength(1)
   await refundSale(ctx, after.id, data, request)
+  expect(await journal()).toHaveLength(2)
   await expect(refundSale(ctx, after.id, data, request)).rejects.toThrow()
   expect(await stock()).toBe(7500)
   expect((await getSale(ctx, after.id)).lines[0]?.refundedCents).toBe(500)

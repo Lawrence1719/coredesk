@@ -48,7 +48,7 @@ await createBooking(ctx, {
 
 ## Connections
 
-- Marking a booking **completed** charges it once: a person pays at the visit (money ledger); a business customer gets a draft invoice (Invoicing). Free services aren't charged.
+- **Completed** freezes the visit price and currency, not a payment. For a person or walk-in, use **Bookings → Outstanding payments** and record only the amount received. Writers can record one or more receipts. A company gets a draft invoice instead; collect against that invoice only. Free visits create neither. Historical visits without a frozen price are not reopened.
 - **Staff & HR:** when a bookable person is linked to a user with an employee record, their approved leave removes their slots and staff can't book them on those days.
 
 ## Make it yours
@@ -57,7 +57,7 @@ await createBooking(ctx, {
 - **Reminders**: run a job every hour that finds confirmed bookings starting in 24 hours and emails the manage link.
 - **Rescheduling**: add a "change time" step to the manage page that books the new slot and cancels the old one in one transaction.
 - **Classes and group sessions**: add a capacity to services and count bookings per slot instead of using the exclusion constraint.
-- **Invoices**: when a booking is completed, create a draft invoice with the Invoicing module.
+- **Invoices**: customize the notes and terms on the company draft rather than creating another bill.
 
 ## Setup
 

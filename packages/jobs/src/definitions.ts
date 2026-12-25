@@ -126,6 +126,7 @@ export const labourInputSchema = z.object({
 export type LabourInput = z.input<typeof labourInputSchema>
 
 export const materialInputSchema = z.object({
+  requestId: z.uuid().optional(),
   productId: z.uuid("Choose a material"),
   quantity: z.union([z.string(), z.number()]).transform((v, ctx) => {
     const n = parseQuantity(String(v))

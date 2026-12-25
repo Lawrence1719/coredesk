@@ -295,6 +295,7 @@ export const posRefundLine = pgTable(
   },
   (t) => [
     index("pos_refund_line_refund_idx").on(t.refundId),
+    index("pos_refund_line_sale_idx").on(t.saleLineId),
     foreignKey({
       name: "pos_refund_line_refund_fk",
       columns: [t.refundId, t.orgId],
@@ -316,3 +317,56 @@ export type PosSaleLine = typeof posSaleLine.$inferSelect
 export type PosPayment = typeof posPayment.$inferSelect
 export type PosRefund = typeof posRefund.$inferSelect
 export type PosTender = (typeof POS_TENDERS)[number]
+
+// Private reporting tables. Only the database posting triggers write these.
+// Never join this cost information into the cashier's receipt projection.
+export const posJournalStart = pgTable("pos_journal_start", {
+  orgId: orgId().primaryKey(),
+  startedAt: timestamp("started_at", { withTimezone: true }).defaultNow().notNull(),
+})
+
+export const posJournal = pgTable(
+  "pos_journal",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    orgId: orgId(),
+    saleId: uuid("sale_id").notNull(),
+    refundId: uuid("refund_id"),
+    currency: text("currency").notNull(),
+    postedAt: timestamp("posted_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    unique("pos_journal_id_org_uq").on(t.id, t.orgId),
+    uniqueIndex("pos_journal_sale_uq").on(t.saleId).where(sql`${t.refundId} is null`),
+    unique("pos_journal_refund_uq").on(t.refundId),
+    index("pos_journal_period_idx").on(t.orgId, t.postedAt),
+    foreignKey({ columns: [t.saleId, t.orgId], foreignColumns: [posSale.id, posSale.orgId] }),
+    foreignKey({ columns: [t.refundId, t.orgId], foreignColumns: [posRefund.id, posRefund.orgId] }),
+  ],
+)
+
+export const posJournalLine = pgTable(
+  "pos_journal_line",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    orgId: orgId(),
+    journalId: uuid("journal_id").notNull(),
+    saleLineId: uuid("sale_line_id"),
+    account: text("account").notNull(),
+    // Positive = debit, negative = credit. A zero sales line can be a free item.
+    amountCents: bigint("amount_cents", { mode: "number" }).notNull(),
+    unitCostCents: bigint("unit_cost_cents", { mode: "number" }),
+    missingCost: boolean("missing_cost").notNull().default(false),
+  },
+  (t) => [
+    index("pos_journal_line_header_idx").on(t.journalId),
+    foreignKey({
+      columns: [t.journalId, t.orgId],
+      foreignColumns: [posJournal.id, posJournal.orgId],
+    }),
+    foreignKey({
+      columns: [t.saleLineId, t.orgId],
+      foreignColumns: [posSaleLine.id, posSaleLine.orgId],
+    }),
+  ],
+)

@@ -18,9 +18,10 @@ export { addDays, CURRENCIES, daysBetween, formatMoney, isDay, isValidTimeZone, 
 export const PERIOD_UNITS = ["day", "week", "month", "year"] as const
 export type PeriodUnit = (typeof PERIOD_UNITS)[number]
 
-export const PAID_VIA = ["cash", "card", "other", "invoice", "free"] as const
+export const PAID_VIA = ["later", "cash", "card", "other", "invoice", "free"] as const
 export type PaidVia = (typeof PAID_VIA)[number]
 export const PAID_VIA_LABELS: Record<PaidVia, string> = {
+  later: "Collect later",
   cash: "Cash",
   card: "Card",
   other: "Other",
@@ -31,7 +32,7 @@ export const PAID_VIA_LABELS: Record<PaidVia, string> = {
 export const MEMBERSHIP_STATUSES = ["active", "paused", "cancelled"] as const
 export type MembershipStatus = (typeof MEMBERSHIP_STATUSES)[number]
 
-/** What staff see: status plus whether the paid period has run out. */
+/** What staff see: status plus whether the access period has run out. */
 export type MembershipState =
   "active" | "expiring" | "expired" | "paused" | "cancelled" | "upcoming"
 export const STATE_LABELS: Record<MembershipState, string> = {
@@ -127,50 +128,55 @@ const money = z
     return Number(m[1]) * 100 + Number((m[2] ?? "").padEnd(2, "0"))
   })
 
-export const planInputSchema = z.object({
-  name: required(80, "Name the plan"),
-  description: text(500),
-  price: money,
-  currency: z.enum(CURRENCIES, "Choose a currency"),
-  periodUnit: z.enum(PERIOD_UNITS, "Choose how long a period is"),
-  periodCount: z.coerce
-    .number("Enter a number like 1")
-    .int("Whole numbers only")
-    .min(1, "At least 1")
-    .max(1000, "At most 1000"),
-  /** Blank means unlimited. */
-  visitLimit: z
-    .union([z.string(), z.number()])
-    .nullish()
-    .transform((v, ctx) => {
-      const s = v === null || v === undefined ? "" : String(v).trim()
-      if (!s) return null
-      const n = Number(s)
-      if (!Number.isInteger(n) || n < 1 || n > 10_000) {
-        ctx.addIssue({
-          code: "custom",
-          message: "Enter visits like 10, or leave blank for unlimited",
-        })
-        return z.NEVER
-      }
-      return n
-    }),
-  /** Point of sale: percent off at the till for members on this plan. Blank means none. */
-  tillDiscount: z
-    .union([z.string(), z.number()])
-    .nullish()
-    .transform((v, ctx) => {
-      const s = v === null || v === undefined ? "" : String(v).replace("%", "").trim()
-      if (!s) return 0
-      const m = /^(\d{1,3})(?:\.(\d{1,2}))?$/.exec(s)
-      const bp = m ? Number(m[1]) * 100 + Number((m[2] ?? "").padEnd(2, "0")) : NaN
-      if (!m || bp > 10_000) {
-        ctx.addIssue({ code: "custom", message: "Enter a percent like 10, or leave blank" })
-        return z.NEVER
-      }
-      return bp
-    }),
-})
+export const planInputSchema = z
+  .object({
+    name: required(80, "Name the plan"),
+    description: text(500),
+    price: money,
+    currency: z.enum(CURRENCIES, "Choose a currency"),
+    periodUnit: z.enum(PERIOD_UNITS, "Choose how long a period is"),
+    periodCount: z.coerce
+      .number("Enter a number like 1")
+      .int("Whole numbers only")
+      .min(1, "At least 1")
+      .max(1000, "At most 1000"),
+    /** Blank means unlimited. */
+    visitLimit: z
+      .union([z.string(), z.number()])
+      .nullish()
+      .transform((v, ctx) => {
+        const s = v === null || v === undefined ? "" : String(v).trim()
+        if (!s) return null
+        const n = Number(s)
+        if (!Number.isInteger(n) || n < 1 || n > 10_000) {
+          ctx.addIssue({
+            code: "custom",
+            message: "Enter visits like 10, or leave blank for unlimited",
+          })
+          return z.NEVER
+        }
+        return n
+      }),
+    /** Point of sale: percent off at the till for members on this plan. Blank means none. */
+    tillDiscount: z
+      .union([z.string(), z.number()])
+      .nullish()
+      .transform((v, ctx) => {
+        const s = v === null || v === undefined ? "" : String(v).replace("%", "").trim()
+        if (!s) return 0
+        const m = /^(\d{1,3})(?:\.(\d{1,2}))?$/.exec(s)
+        const bp = m ? Number(m[1]) * 100 + Number((m[2] ?? "").padEnd(2, "0")) : NaN
+        if (!m || bp > 10_000) {
+          ctx.addIssue({ code: "custom", message: "Enter a percent like 10, or leave blank" })
+          return z.NEVER
+        }
+        return bp
+      }),
+  })
+  .refine((v) => v.currency !== "JPY" || v.price % 100 === 0, {
+    path: ["price"],
+    message: "Enter a whole yen amount.",
+  })
 export type PlanInput = z.input<typeof planInputSchema>
 
 export const settingsInputSchema = z.object({
@@ -192,7 +198,7 @@ export const startInputSchema = z.object({
   customerId: z.uuid("Choose a customer"),
   planId: z.uuid("Choose a plan"),
   startDay: requiredDay("Pick the first day"),
-  paidVia: z.enum(PAID_VIA, "Choose how they paid"),
+  paidVia: z.enum(PAID_VIA, "Choose a payment option"),
   autoRenew: z
     .boolean()
     .nullish()
@@ -201,7 +207,7 @@ export const startInputSchema = z.object({
 export type StartInput = z.input<typeof startInputSchema>
 
 export const renewInputSchema = z.object({
-  paidVia: z.enum(PAID_VIA, "Choose how they paid"),
+  paidVia: z.enum(PAID_VIA, "Choose a payment option"),
   /** The period end the screen showed, so a double click can't renew twice. */
   expectedPeriodEnd: requiredDay("Reload and try again"),
 })

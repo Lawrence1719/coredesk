@@ -24,7 +24,7 @@ export const MONEY_SOURCES = [...MONEY_IN_SOURCES, ...MONEY_OUT_SOURCES] as cons
 
 /**
  * Money in and out, from every module, in one append-only ledger. A sale at the till,
- * an invoice payment, a finished booking and a club renewal paid at the desk
+ * an invoice payment, a booking receipt and a club renewal paid at the desk
  * each add a row in the same transaction as the record they come from.
  * Refunds and reversals are negative rows; nothing is ever edited.
  */
@@ -45,11 +45,16 @@ export const moneyEntry = pgTable(
     refId: uuid("ref_id").notNull(),
     customerId: uuid("customer_id"),
     memo: text("memo"),
+    collectionMethod: text("collection_method", { enum: ["cash", "card", "other"] }),
+    priorCents: bigint("prior_cents", { mode: "number" }),
     createdBy: uuid("created_by").references(() => user.id, { onDelete: "set null" }),
   },
   (t) => [
     index("money_entry_org_time_idx").on(t.orgId, t.occurredAt.desc()),
     index("money_entry_customer_idx").on(t.customerId),
+    uniqueIndex("money_entry_collection_step")
+      .on(t.orgId, t.source, t.refId, t.priorCents)
+      .where(sql`${t.priorCents} is not null`),
     uniqueIndex("money_entry_payroll_currency")
       .on(t.orgId, t.refId, t.currency)
       .where(sql`${t.source}='payroll'`),

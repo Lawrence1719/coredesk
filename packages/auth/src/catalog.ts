@@ -63,6 +63,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
   ]),
   g("pos", "Point of sale", "pos", [
     ["pos", "read", "See sales and shifts"],
+    ["finance", "read", "See and export POS costs and profit (requires sales access)"],
     ["pos", "sell", "Ring up sales and run a shift"],
     ["pos", "refund", "Give refunds"],
     ["pos", "manage", "Set up tills, big discounts and tax"],
@@ -78,13 +79,13 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
   ]),
   g("bookings", "Bookings", "bookings", [
     ["booking", "read", "See the booking calendar"],
-    ["booking", "write", "Book, confirm and cancel"],
+    ["booking", "write", "Book, confirm, cancel and record visit payments"],
     ["booking", "manage", "Set services, hours and booking rules"],
   ]),
   g("memberships", "Memberships", "memberships", [
     ["membership", "read", "See members and plans"],
     ["membership", "checkin", "Check people in"],
-    ["membership", "sell", "Sign up, renew and pause"],
+    ["membership", "sell", "Sign up, renew, pause and record membership payments"],
     ["membership", "manage", "Set plans, cancel and undo check-ins"],
   ]),
   g("inventory", "Inventory", "inventory", [
@@ -239,6 +240,7 @@ export const PRESET_ROLES: PresetRole[] = [
     permission: {
       audit: ["read"],
       billing: ["read"],
+      finance: ["read"],
       approval: ["read"],
       file: ["read", "upload"],
       form: ["read"],

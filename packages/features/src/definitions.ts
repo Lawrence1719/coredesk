@@ -127,6 +127,7 @@ export const featuresSchema = z.object({
   }),
   /** What happens on its own when something happens elsewhere. */
   automation: z.object({
+    posJournal: z.boolean(),
     /** A won deal becomes a draft sales order. */
     wonDealCreatesOrder: z.boolean(),
   }),
@@ -201,7 +202,7 @@ export const FEATURE_DEFAULTS: Features = {
     depositPercent: 0,
     labourRateCents: 1500,
   },
-  automation: { wonDealCreatesOrder: true },
+  automation: { wonDealCreatesOrder: true, posJournal: false },
 }
 
 /** A partial change, e.g. `{ modules: { pos: false } }`. */

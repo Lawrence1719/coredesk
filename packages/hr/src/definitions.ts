@@ -3,6 +3,7 @@
  */
 import {
   addDays,
+  addMonths,
   CURRENCIES,
   daysBetween,
   formatMoney,
@@ -435,4 +436,38 @@ export function fieldErrors(error: z.ZodError) {
   const out: Record<string, string> = {}
   for (const i of error.issues) out[i.path.join(".") || "_form"] ??= i.message
   return out
+}
+
+export const frequencies = ["weekly", "semi-monthly", "monthly"] as const
+export type PayFrequency = (typeof frequencies)[number]
+export function payPeriod(day: string, frequency: PayFrequency) {
+  if (frequency === "weekly") {
+    const week = weekStart(day)
+    return { week, end: addDays(week, 6) }
+  }
+  const first = day.slice(0, 8) + "01"
+  const half = frequency === "semi-monthly"
+  const second = half && day.slice(8) >= "16"
+  const week = second ? addDays(first, 15) : first
+  const end = half && !second ? addDays(first, 14) : addDays(addMonths(first, 1), -1)
+  return { week, end }
+}
+
+export const payKinds = ["allowance", "bonus", "deduction", "tax", "contribution"] as const
+export const payLabels = {
+  allowance: "Allowance",
+  bonus: "Bonus",
+  deduction: "Deduction",
+  tax: "Tax withheld",
+  contribution: "Employee contribution",
+}
+export type PayItem = { kind: (typeof payKinds)[number]; label: string; cents: number }
+
+export const frequencyLabels = {
+  weekly: "Weekly",
+  "semi-monthly": "Twice monthly",
+  monthly: "Monthly",
+}
+export function signedPayItem(item: PayItem) {
+  return item.kind === "bonus" || item.kind === "allowance" ? item.cents : -item.cents
 }

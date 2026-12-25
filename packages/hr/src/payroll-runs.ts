@@ -1,19 +1,49 @@
 import "server-only"
 import { createHash } from "node:crypto"
+import { parseMoney } from "@templates/core"
 import { db, type Transaction } from "@templates/db"
-import { type PayrollRun, payrollRun, user } from "@templates/db/schema"
+import { type PayrollRun, payrollAdjustment, payrollRun, user } from "@templates/db/schema"
 import { and, desc, eq, inArray, sql } from "drizzle-orm"
 import { z } from "zod"
-import { isDay, weekStart } from "./definitions"
-import { type PayrollWeek, payrollWeek, readPayroll } from "./payroll"
+import {
+  frequencies,
+  isDay,
+  type PayFrequency,
+  payKinds,
+  payPeriod,
+  signedPayItem,
+} from "./definitions"
+import {
+  netTotals,
+  type PayrollOptions,
+  type PayrollWeek,
+  payrollWeek,
+  readPayroll,
+} from "./payroll"
 import { getHrSettings, type HrContext, HrError } from "./service"
 
 const command = z.object({
   orgId: z.uuid(),
-  week: z.string().refine((day) => isDay(day) && weekStart(day) === day),
+  week: z.string().refine(isDay),
+  frequency: z.enum(frequencies).default("weekly"),
   overtime: z.string(),
   revision: z.string().length(64),
-  action: z.enum(["submit", "approve", "return", "pay"]),
+  action: z.enum(["submit", "approve", "return", "pay", "adjust"]),
+  employeeId: z.uuid().optional(),
+  currency: z.string().optional(),
+  items: z
+    .array(
+      z.object({
+        kind: z.enum(payKinds),
+        label: z.string().trim().min(1).max(80),
+        amount: z
+          .string()
+          .trim()
+          .regex(/^\d{1,11}(?:\.\d{1,2})?$/),
+      }),
+    )
+    .max(32)
+    .optional(),
   detail: z.string().trim().max(500).optional(),
 })
 export type PayrollCommand = z.input<typeof command>
@@ -23,16 +53,31 @@ function fingerprint(...values: unknown[]) {
 }
 
 // The current week moves while a request is waiting; it is not a pay input.
-function inputs(orgId: string, report: PayrollWeek) {
+function inputs(orgId: string, report: PayrollWeek, legacy = false) {
+  if (legacy) {
+    // Recompute the original fingerprint for submissions already awaiting review at upgrade.
+    const { frequency: _, ...old } = report
+    const people = report.people.map(
+      ({ items, baseCents, netCents, adjustmentCurrency, ...person }) => person,
+    )
+    return fingerprint(orgId, { ...old, people, current: undefined })
+  }
   return fingerprint(orgId, { ...report, current: undefined })
 }
-const stale = () => new HrError("Payroll changed. Reload the week and review it again.", 409)
+const stale = () => new HrError("Payroll changed. Reload the period and review it again.", 409)
 
-async function lastRun(tx: Transaction, orgId: string, week: string, lock = false) {
+export const cadence = sql<PayFrequency>`coalesce(${payrollRun.snapshot}->>'frequency','weekly')`
+async function lastRun(
+  tx: Transaction,
+  orgId: string,
+  week: string,
+  frequency: PayFrequency,
+  lock = false,
+) {
   const query = tx
     .select()
     .from(payrollRun)
-    .where(and(eq(payrollRun.orgId, orgId), eq(payrollRun.week, week)))
+    .where(and(eq(payrollRun.orgId, orgId), eq(payrollRun.week, week), eq(cadence, frequency)))
     .orderBy(desc(payrollRun.submittedAt), desc(payrollRun.id))
     .limit(1)
   return (await (lock ? query.for("update") : query))[0]
@@ -44,22 +89,22 @@ function version(orgId: string, run: PayrollRun | undefined, source: string) {
 }
 
 function eligibility(report: PayrollWeek) {
-  if (report.week >= report.current) return "The week must end before payroll can be submitted."
+  if (report.week >= report.current) return "The period must end before payroll can be submitted."
   if (report.blocked) return "Resolve all review items before submitting payroll."
-  if (!report.totals.some((t) => t.cents > 0)) return "There is no pay to submit for this week."
+  if (!report.totals.some((t) => t.cents > 0)) return "There is no pay to submit for this period."
   if (report.totals.some((t) => !Number.isSafeInteger(t.cents)))
     return "Check the pay rates before submitting payroll."
   return null
 }
 
 /** The caller must check HR management access. Never expose the snapshot to the general inbox. */
-export async function payrollDesk(ctx: HrContext, opts: { week?: string; overtime?: string } = {}) {
+export async function payrollDesk(ctx: HrContext, opts: PayrollOptions = {}) {
   return db.transaction(
     async (tx) => {
       const settings = await getHrSettings(ctx, tx)
-      const { week } = payrollWeek(opts, settings.timeZone)
+      const { week, frequency, end } = payrollWeek(opts, settings.timeZone)
       const { orgId } = ctx
-      const run = await lastRun(tx, orgId, week)
+      const run = await lastRun(tx, orgId, week, frequency)
       const frozen = run && run.status !== "returned"
       // Reopening a returned week must not silently replace its agreed overtime basis.
       const report = frozen
@@ -69,17 +114,56 @@ export async function payrollDesk(ctx: HrContext, opts: { week?: string; overtim
             ctx,
             {
               week,
+              frequency,
               overtime: opts.overtime ?? (run?.snapshot as PayrollWeek | undefined)?.overtime,
             },
             settings,
           )
       const changed =
         run?.status === "submitted" &&
-        inputs(orgId, await readPayroll(tx, ctx, { week, overtime: report.overtime }, settings)) !==
-          run.revision
+        inputs(
+          orgId,
+          await readPayroll(tx, ctx, { week, frequency, overtime: report.overtime }, settings),
+          !report.frequency,
+        ) !== run.revision
       const revision = version(orgId, run, frozen ? run.revision : inputs(orgId, report))
+      const [activeOverlap] = frozen
+        ? []
+        : await tx
+            .select({ week: payrollRun.week, frequency: cadence })
+            .from(payrollRun)
+            .where(
+              and(
+                eq(payrollRun.orgId, orgId),
+                sql`status <> 'returned' and daterange(week,payroll_end(week,${cadence}),'[]') && daterange(${week}::date,${end}::date,'[]')`,
+              ),
+            )
+            .limit(1)
+      const draftOverlap =
+        frozen || activeOverlap
+          ? undefined
+          : (
+              await tx.execute<{ week: string; frequency: PayFrequency }>(
+                sql`select week::text,frequency from conflicting_pay_draft(${orgId},${week}::date,${frequency})`,
+              )
+            )[0]
+      const overlap = activeOverlap ?? draftOverlap
+      const journal =
+        run && (run.status === "approved" || run.status === "paid")
+          ? Array.from(
+              await tx.execute<{
+                currency: string
+                account: string
+                cents: string
+                posted_at: string
+              }>(sql`
+          select currency,account,cents,posted_at from payroll_journal where org_id=${orgId} and run_id=${run.id}
+          order by posted_at,currency,cents desc`),
+              (r) => ({ ...r, cents: Number(r.cents) }),
+            )
+          : []
       const queue = await tx
-        .select({ week: payrollRun.week, status: payrollRun.status })
+        .select({ week: payrollRun.week, status: payrollRun.status, frequency: cadence })
         .from(payrollRun)
         .where(
           and(eq(payrollRun.orgId, orgId), inArray(payrollRun.status, ["submitted", "approved"])),
@@ -97,6 +181,7 @@ export async function payrollDesk(ctx: HrContext, opts: { week?: string; overtim
               and(
                 eq(payrollRun.orgId, orgId),
                 eq(payrollRun.week, week),
+                eq(cadence, frequency),
                 eq(payrollRun.status, "returned"),
               ),
             )
@@ -126,9 +211,18 @@ export async function payrollDesk(ctx: HrContext, opts: { week?: string; overtim
         queue,
         previous: previous.filter((item) => item.id !== run?.id),
         changed,
-        blockedReason: eligibility(report),
+        frequency,
+        overlap,
+        journal,
+        netTotals: netTotals(report),
+        blockedReason: draftOverlap
+          ? "Another pay period has saved adjustments. Review or clear them before switching periods."
+          : overlap
+            ? "This period overlaps another payroll. Open that run to review it."
+            : eligibility(report),
         run: run
           ? {
+              id: run.id,
               status: run.status,
               submittedBy: names.get(run.submittedBy) ?? "Former manager",
               mine: run.submittedBy === ctx.user.id,
@@ -151,16 +245,17 @@ export async function payrollDesk(ctx: HrContext, opts: { week?: string; overtim
 export async function changePayroll(ctx: HrContext, input: PayrollCommand) {
   const parsed = command.safeParse(input)
   if (!parsed.success || parsed.data.orgId !== ctx.orgId) throw stale()
-  const { orgId, week, overtime, revision, action, detail } = parsed.data
+  const { orgId, week, frequency, overtime, revision, action, detail } = parsed.data
+  if (payPeriod(week, frequency).week !== week) throw stale()
   const actor = ctx.user.id
   try {
     await db.transaction(
       async (tx) => {
         await tx.execute(sql`select set_config('app.payroll_actor',${actor},true)`)
-        const run = await lastRun(tx, orgId, week, true)
-        if (action === "submit") {
+        const run = await lastRun(tx, orgId, week, frequency, true)
+        if (action === "submit" || action === "adjust") {
           if (run && run.status !== "returned") throw stale()
-          const report = await readPayroll(tx, ctx, { week, overtime })
+          const report = await readPayroll(tx, ctx, { week, frequency, overtime })
           const source = inputs(orgId, report)
           if (
             report.week !== week ||
@@ -168,6 +263,43 @@ export async function changePayroll(ctx: HrContext, input: PayrollCommand) {
             version(orgId, run, source) !== revision
           )
             throw stale()
+          if (action === "adjust") {
+            const { employeeId, currency, items } = parsed.data
+            const person = report.people.find((p) => p.id === employeeId)
+            if (!person || !employeeId || !currency || person.currency !== currency || !items)
+              throw stale()
+            const amounts = items.map(({ kind, label, amount }) => {
+              const cents = parseMoney(amount)
+              if (!cents || (currency === "JPY" && cents % 100))
+                throw new HrError(
+                  "Use positive amounts in the employee’s currency. Yen must be whole numbers.",
+                  400,
+                )
+              return { kind, label, cents }
+            })
+            if (
+              person.baseCents !== null &&
+              amounts.reduce((n, item) => n + signedPayItem(item), person.baseCents) < 0
+            )
+              throw new HrError("Deductions exceed gross earnings.", 400)
+            const a = payrollAdjustment
+            await tx
+              .insert(a)
+              .values({
+                orgId,
+                start: week,
+                frequency,
+                employeeId,
+                currency,
+                items: amounts,
+                updatedBy: actor,
+              })
+              .onConflictDoUpdate({
+                target: [a.orgId, a.start, a.frequency, a.employeeId],
+                set: { currency, items: amounts, updatedBy: actor },
+              })
+            return
+          }
           const problem = eligibility(report)
           if (problem) throw new HrError(problem, 409)
           await tx
@@ -204,15 +336,23 @@ export async function changePayroll(ctx: HrContext, input: PayrollCommand) {
         } else {
           if (run.submittedBy === actor)
             throw new HrError("A different HR manager must approve this payroll.", 403)
-          if (inputs(orgId, await readPayroll(tx, ctx, { week, overtime })) !== run.revision)
-            throw new HrError("Pay inputs changed. Return this week for a new review.", 409)
+          if (
+            inputs(
+              orgId,
+              await readPayroll(tx, ctx, { week, frequency, overtime }),
+              !snapshot.frequency,
+            ) !== run.revision
+          )
+            throw new HrError("Pay inputs changed. Return this period for a new review.", 409)
           await tx.update(payrollRun).set({ status: "approved", reviewedBy: actor }).where(target)
         }
       },
-      { isolationLevel: "repeatable read" },
+      { isolationLevel: "serializable" },
     )
   } catch (error) {
     const e = error as { code?: string; cause?: { code?: string } }
+    if ((e.cause?.code ?? e.code) === "23P01")
+      throw new HrError("Another payroll already covers part of this period.", 409)
     if (["40001", "23505", "40P01", "23514"].includes(e.cause?.code ?? e.code ?? "")) throw stale()
     throw error
   }

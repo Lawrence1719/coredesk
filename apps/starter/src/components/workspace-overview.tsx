@@ -12,6 +12,7 @@ import { type Section, type Workspace, workspaces } from "@/config/workspace-ove
 import { loadOverview } from "@/lib/workspace-overview"
 import { DeskReports } from "./desk-reports"
 import { MoneyFlow } from "./money-flow"
+import { PosPerformance } from "./pos-performance"
 import { WorkspaceEditor } from "./workspace-editor"
 
 const actionLabels: Record<string, string> = {
@@ -203,6 +204,7 @@ export async function WorkspaceOverview({
         {data.cash && (
           <MoneyFlow series={data.cash.series} days={range.days} timeZone={data.cash.timeZone} />
         )}
+        {workspace === "finance" && <PosPerformance range={range} />}
         {workspace === "finance" && (
           <h3 className="mt-2 text-sm font-semibold">
             Records created <span className="font-normal text-muted-foreground">· UTC days</span>

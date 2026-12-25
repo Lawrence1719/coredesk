@@ -9,9 +9,10 @@ export const metadata: Metadata = {
   referrer: "no-referrer",
 }
 
-export default async function PrintPage({ params }: PageProps<"/print/[kind]/[id]">) {
+export default async function PrintPage({ params, searchParams }: PageProps<"/print/[kind]/[id]">) {
   const { kind, id } = await params
-  const doc = await printRecord(kind, id)
+  const employee = (await searchParams).employee
+  const doc = await printRecord(kind, id, typeof employee === "string" ? employee : undefined)
   if (!doc) notFound()
   return <DocumentPreview doc={doc} />
 }

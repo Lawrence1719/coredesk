@@ -61,6 +61,12 @@ export default async function RecipePage({ params }: PageProps<"/production/reci
           by: v.byName,
         }))}
       >
+        {r.active && !r.cost && (
+          <p className="text-sm text-danger">
+            Cost unavailable. Check that all materials and subassemblies use the product currency (
+            {p.currency}) and that the recipe is complete.
+          </p>
+        )}
         {r.cost && (
           <Card className="grid gap-3 p-5">
             <h2 className="text-sm font-semibold">Cost to make one {p.unit}</h2>

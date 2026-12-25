@@ -442,6 +442,7 @@ export function LogWork({
   hasLocation: boolean
   canOther: boolean
 }) {
+  const [requestId, setRequestId] = useState(() => crypto.randomUUID())
   const [tab, setTab] = useState<"labour" | "material" | "other">("labour")
   const { pending, submit, errors, formError, ok } = useModuleAction<JobResult>()
   return (
@@ -511,11 +512,15 @@ export function LogWork({
             submit(
               () =>
                 useMaterialAction(id, {
+                  requestId,
                   productId: s("productId"),
                   quantity: s("quantity"),
                   incurredOn: s("incurredOn"),
                 }),
-              reset,
+              () => {
+                reset()
+                setRequestId(crypto.randomUUID())
+              },
             )
           else
             submit(

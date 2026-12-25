@@ -2,8 +2,10 @@
 
 import "@/lib/retail"
 
+import { ApprovalError } from "@templates/approvals"
 import { AuthError } from "@templates/auth/guards"
 import type { Permissions } from "@templates/auth/permissions"
+import { InventoryError } from "@templates/inventory"
 import {
   archiveBom,
   type BomInput,
@@ -39,7 +41,10 @@ async function run(
     const r = await fn()
     return { ok: true, ...(r ?? {}) }
   } catch (e) {
-    if (e instanceof ProductionError || e instanceof PurchasingError)
+    // Stock shortages are keyed by product ID, not by these forms' input names.
+    if (e instanceof InventoryError)
+      return { ok: false, error: Object.values(e.fieldErrors ?? {}).join(". ") || e.message }
+    if (e instanceof ProductionError || e instanceof PurchasingError || e instanceof ApprovalError)
       return { ok: false, error: e.message, fieldErrors: e.fieldErrors }
     if (e instanceof AuthError) return { ok: false, error: "You don't have permission to do that." }
     throw e
@@ -126,7 +131,7 @@ export async function requestShortagesAction() {
   return run(async () => {
     const ctx = await ctxWith({ production: ["manage"], purchase: ["request"] })
     const r = await requestShortages(ctx)
-    return r ? { id: r.id } : { message: "Nothing bought is short." }
+    return r ? { id: r.id } : { message: "No additional materials need to be requested." }
   })
 }
 

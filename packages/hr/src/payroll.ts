@@ -1,12 +1,28 @@
 import "server-only"
 import { db, type Transaction } from "@templates/db"
-import { employee, hrHoliday, leaveRequest, leaveType } from "@templates/db/schema"
+import {
+  employee,
+  hrHoliday,
+  leaveRequest,
+  leaveType,
+  payrollAdjustment,
+} from "@templates/db/schema"
 import { and, asc, eq, gte, inArray, isNull, lte, or } from "drizzle-orm"
-import { addDays, countLeave, isDay, isoWeekday, today, weekStart } from "./definitions"
+import {
+  addDays,
+  countLeave,
+  frequencies,
+  isDay,
+  isoWeekday,
+  type PayItem,
+  payPeriod,
+  today,
+  weekStart,
+} from "./definitions"
 import { getHrSettings, type HrContext, readTimesheet } from "./service"
 
 type Org = Pick<HrContext, "orgId">
-type Options = { week?: string; overtime?: string }
+export type PayrollOptions = { week?: string; overtime?: string; frequency?: string }
 const multipliers = ["1", "1.25", "1.5", "2"] as const
 
 // Round the final amount once, not each shift or each fraction of a leave day.
@@ -17,31 +33,100 @@ function prorate(rate: number, units: number, denominator: number, currency: str
 }
 
 /** Private HR report. Read the clock, rates and leave from one database snapshot. */
-export async function weeklyPayroll(ctx: Org, opts: Options = {}) {
+export async function weeklyPayroll(ctx: Org, opts: PayrollOptions = {}) {
   return db.transaction((tx) => readPayroll(tx, ctx, opts), { isolationLevel: "repeatable read" })
 }
 export type PayrollWeek = Awaited<ReturnType<typeof weeklyPayroll>>
 
-export function payrollWeek(opts: Options, timeZone: string) {
-  const current = weekStart(today(timeZone))
-  const week =
+export function payrollWeek(opts: PayrollOptions, timeZone: string) {
+  const frequency = frequencies.find((f) => f === opts.frequency) ?? "weekly"
+  const current = payPeriod(today(timeZone), frequency).week
+  const day =
     opts.week && isDay(opts.week) && opts.week >= "1900-01-01" && opts.week < "9999-01-01"
-      ? weekStart(opts.week)
-      : addDays(current, -7)
-  return { week, current }
+      ? opts.week
+      : addDays(current, -1)
+  return { ...payPeriod(day, frequency), current, frequency }
 }
+
+// Use the same local start-day convention as Attendance. Within a split week,
+// only minutes falling inside this period are paid, but prior hours use up the threshold.
+async function periodClock(
+  tx: Transaction,
+  ctx: Org,
+  settings: Awaited<ReturnType<typeof getHrSettings>>,
+  start: string,
+  end: string,
+) {
+  const days: string[] = []
+  const clock = new Map<
+    string,
+    { totalMinutes: number; overtimeMinutes: number; open: boolean; days: Map<string, number> }
+  >()
+  const threshold = settings.weeklyHours * 60
+  for (let week = weekStart(start); week <= end; week = addDays(week, 7)) {
+    const sheet = await readTimesheet(ctx, { week }, settings, tx)
+    days.push(...sheet.days.filter((d) => d >= start && d <= end))
+    for (const p of sheet.people) {
+      if (!p.entries.some((e) => e.day >= start && e.day <= end)) continue
+      const row = clock.get(p.employeeId) ?? {
+        totalMinutes: 0,
+        overtimeMinutes: 0,
+        open: false,
+        days: new Map<string, number>(),
+      }
+      row.open ||= p.entries.some((e) => e.day <= end && !e.clockOut)
+      let used = 0
+      for (const { day, minutes } of p.days) {
+        if (day > end) break
+        if (day >= start) {
+          row.days.set(day, minutes)
+          row.totalMinutes += minutes
+          row.overtimeMinutes += Math.max(0, minutes - Math.max(0, threshold - used))
+        }
+        used += minutes
+      }
+      clock.set(p.employeeId, row)
+    }
+  }
+  return { days, clock }
+}
+
+export function netTotals(report: PayrollWeek) {
+  const totals = new Map<string, number>()
+  for (const p of report.people) {
+    const net = p.netCents ?? p.grossCents
+    if (p.currency && net !== null) totals.set(p.currency, (totals.get(p.currency) ?? 0) + net)
+  }
+  return report.totals.map((t) => ({ currency: t.currency, cents: totals.get(t.currency) ?? 0 }))
+}
+
 export async function readPayroll(
   tx: Transaction,
   ctx: Org,
-  opts: Options,
+  opts: PayrollOptions,
   config?: Awaited<ReturnType<typeof getHrSettings>>,
 ) {
   const settings = config ?? (await getHrSettings(ctx, tx))
-  const { week, current } = payrollWeek(opts, settings.timeZone)
-  const end = addDays(week, 6)
+  const { week, end, current, frequency } = payrollWeek(opts, settings.timeZone)
   const overtime = multipliers.find((v) => v === opts.overtime) ?? "1"
-  const sheet = await readTimesheet(ctx, { week }, settings, tx)
-  const clock = new Map(sheet.people.map((p) => [p.employeeId, p]))
+  const { days, clock } = await periodClock(tx, ctx, settings, week, end)
+  const adjustments = await tx
+    .select()
+    .from(payrollAdjustment)
+    .where(
+      and(
+        eq(payrollAdjustment.orgId, ctx.orgId),
+        eq(payrollAdjustment.start, week),
+        eq(payrollAdjustment.frequency, frequency),
+      ),
+    )
+  const byPerson = new Map(
+    adjustments
+      .filter((row) => Array.isArray(row.items) && row.items.length)
+      .map((row) => [row.employeeId, row]),
+  )
+  const periods = frequency === "weekly" ? 52 : frequency === "monthly" ? 12 : 24
+  const periodDays = days.filter((day) => settings.workDays.includes(isoWeekday(day))).length
   const staff = await tx
     .select({
       id: employee.id,
@@ -62,6 +147,7 @@ export async function readPayroll(
             or(isNull(employee.endDate), gte(employee.endDate, week)),
           ),
           clock.size ? inArray(employee.id, [...clock.keys()]) : undefined,
+          byPerson.size ? inArray(employee.id, [...byPerson.keys()]) : undefined,
         ),
       ),
     )
@@ -109,9 +195,11 @@ export async function readPayroll(
     let pendingId: string | null = null
     const flags = new Set<string>()
     if (!rateCents || !currency || !payType) flags.add("Set pay rate")
+    if (byPerson.has(id) && (person.start > end || (person.end && person.end < week)))
+      flags.add("Check employment dates")
     if (times?.open) flags.add("Close shift")
-    for (const day of sheet.days) {
-      const worked = times?.days.find((d) => d.day === day)?.minutes ?? 0
+    for (const day of days) {
+      const worked = times?.days.get(day) ?? 0
       if (day < person.start || (person.end && day > person.end)) {
         if (worked) flags.add("Check employment dates")
         continue
@@ -138,7 +226,7 @@ export async function readPayroll(
       const quarters = minutes * 4 + overtimeMinutes * (Number(overtime) * 4 - 4)
       grossCents =
         payType === "salary"
-          ? prorate(rateCents, scheduled * 2 - unpaid, 52 * workDays * 2, currency)
+          ? prorate(rateCents, scheduled * 2 - unpaid, periods * periodDays * 2, currency)
           : prorate(
               rateCents,
               quarters * workDays + paid * settings.weeklyHours * 120,
@@ -150,8 +238,27 @@ export async function readPayroll(
         grossCents = null
       }
     }
+    const baseCents = grossCents
+    const adjustment = byPerson.get(id)
+    const items = (adjustment?.items ?? []) as PayItem[]
+    let netCents: number | null = null
+    if (items.length && adjustment?.currency !== currency) flags.add("Review adjustment currency")
+    if (grossCents !== null) {
+      let deductions = 0
+      for (const item of items) {
+        if (item.kind === "bonus" || item.kind === "allowance") grossCents += item.cents
+        else deductions += item.cents
+      }
+      netCents = grossCents - deductions
+      if (netCents < 0 || !Number.isSafeInteger(grossCents)) flags.add("Review adjustments")
+      if (flags.size) grossCents = netCents = null
+    }
     return {
       ...person,
+      items,
+      baseCents,
+      netCents,
+      adjustmentCurrency: items.length ? adjustment?.currency : null,
       pendingId,
       minutes: times?.open ? null : minutes,
       overtimeMinutes: times?.open ? null : overtimeMinutes,
@@ -168,6 +275,7 @@ export async function readPayroll(
       totals.set(p.currency, (totals.get(p.currency) ?? 0) + p.grossCents)
   return {
     week,
+    frequency,
     end,
     current,
     timeZone: settings.timeZone,

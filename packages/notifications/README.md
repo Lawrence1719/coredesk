@@ -14,7 +14,7 @@ In-app notifications (bell + inbox) and email, with per-user preferences. Built-
   - Someone joins → owners and admins
   - Your role changes → you
   - You're removed → you (email only, always on)
-- **Never breaks the action**: a failed notification is logged, not thrown
+- **Direct notices** log failures without breaking the action. A post-commit worker can pass an `eventId` to deduplicate inbox rows and report failures to the retry queue.
 
 ## Tables
 

@@ -19,7 +19,9 @@ import {
   VoidCheckInButton,
 } from "@/components/memberships"
 import { RecordDetail } from "@/components/record-detail"
+import { ServicePayment } from "@/components/service-collections"
 import { deskAccess } from "@/lib/desk-access"
+import { serviceBalances } from "@/lib/service-collections"
 
 export const metadata: Metadata = { title: "Membership" }
 
@@ -39,6 +41,9 @@ export default async function MembershipPage({ params }: PageProps<"/memberships
     if (e instanceof MembershipError && e.status === 404) notFound()
     throw e
   })
+  const charges = new Map(
+    (await serviceBalances(orgId, "membership", id)).map((bill) => [bill.refId, bill]),
+  )
   const [canSell, canDesk, canManage] = await Promise.all([
     can({ membership: ["sell"] }),
     can({ membership: ["checkin"] }),
@@ -99,31 +104,10 @@ export default async function MembershipPage({ params }: PageProps<"/memberships
             </section>
             <section aria-labelledby="history" className="grid content-start gap-3">
               <h2 id="history" className="font-semibold">
-                Payments and history
+                Membership history
               </h2>
               <Card className="grid gap-4 p-4 text-sm">
-                <ul className="grid gap-1.5">
-                  {data.periods.map((p) => (
-                    <li key={p.id} className="flex justify-between gap-2">
-                      <span>
-                        {longDay(p.startDay)} – {longDay(p.endDay)}
-                      </span>
-                      <span className="tabular-nums">
-                        {p.paidVia === "free" ? "Free" : formatMoney(p.priceCents, p.currency)}{" "}
-                        {p.invoiceId && showInvoices ? (
-                          <Link href={`/invoices/${p.invoiceId}`} className="underline">
-                            invoice
-                          </Link>
-                        ) : (
-                          <span className="text-muted-foreground">
-                            {PAID_VIA_LABELS[p.paidVia].toLowerCase()}
-                          </span>
-                        )}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-                <ol className="grid gap-1.5 border-t pt-3 text-muted-foreground">
+                <ol className="grid gap-1.5 text-muted-foreground">
                   {data.events.map((e) => (
                     <li key={e.id}>
                       <span className="text-foreground">{e.body}</span> ·{" "}
@@ -212,6 +196,44 @@ export default async function MembershipPage({ params }: PageProps<"/memberships
                 {c.email && <span className="text-muted-foreground"> · {c.email}</span>}
               </p>
             )}
+          </Card>
+          <Card className="grid gap-3 p-5 text-sm md:col-span-2">
+            <h2 className="font-semibold">Payments by period</h2>
+            <ul className="grid divide-y">
+              {data.periods.map((p) => {
+                const bill = charges.get(p.id)
+                return (
+                  <li key={p.id} className="grid gap-2 py-3 first:pt-0 last:pb-0">
+                    <div className="flex flex-wrap justify-between gap-2">
+                      <span>
+                        {longDay(p.startDay)} – {longDay(p.endDay)}
+                      </span>
+                      {!bill && (
+                        <span className="tabular-nums">
+                          {p.paidVia === "free" || !p.priceCents ? (
+                            "Free"
+                          ) : (
+                            <>
+                              {formatMoney(p.priceCents, p.currency)} ·{" "}
+                              {p.invoiceId && showInvoices ? (
+                                <Link href={`/invoices/${p.invoiceId}`} className="underline">
+                                  View invoice
+                                </Link>
+                              ) : p.invoiceId ? (
+                                "Invoiced"
+                              ) : (
+                                PAID_VIA_LABELS[p.paidVia]
+                              )}
+                            </>
+                          )}
+                        </span>
+                      )}
+                    </div>
+                    {bill && <ServicePayment bill={bill} canCollect={canSell} />}
+                  </li>
+                )
+              })}
+            </ul>
           </Card>
         </div>
       </RecordDetail>

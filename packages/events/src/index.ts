@@ -116,16 +116,26 @@ const recoverable = sql<boolean>`(
  * cron): each (event, subscriber) is claimed before it runs.
  * Returns how many deliveries succeeded and failed.
  */
-export async function dispatchPending(opts: { orgId?: string; limit?: number } = {}) {
+export async function dispatchPending(
+  opts: {
+    orgId?: string
+    limit?: number
+    /** After commit, deliver just this action's effects using the same leases as cron. */
+    eventIds?: string[]
+    subscriberNames?: string[]
+  } = {},
+) {
   const limit = Math.min(Math.max(opts.limit ?? 100, 1), 1000)
   const result = { done: 0, failed: 0 }
   for (const sub of registry.values()) {
+    if (opts.subscriberNames && !opts.subscriberNames.includes(sub.name)) continue
     const due = await db
       .select()
       .from(businessEvent)
       .where(
         and(
           inArray(businessEvent.type, sub.types),
+          opts.eventIds ? inArray(businessEvent.id, opts.eventIds) : undefined,
           opts.orgId ? eq(businessEvent.orgId, opts.orgId) : undefined,
           inWindow,
           sql`not exists (

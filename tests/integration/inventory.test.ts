@@ -1,6 +1,17 @@
+import "@/lib/retail"
 import { listAuditLog } from "@templates/audit"
 import { db } from "@templates/db"
-import { MOVEMENT_KINDS as DB_KINDS, stockLevel, stockMovement } from "@templates/db/schema"
+import {
+  businessEvent,
+  businessEventDelivery,
+  MOVEMENT_KINDS as DB_KINDS,
+  purchaseRequisitionLine,
+  stockLevel,
+  stockMovement,
+  task,
+} from "@templates/db/schema"
+import { retryDeliveryNow } from "@templates/events"
+import { setFeatures } from "@templates/features"
 import {
   countStock,
   createLocation,
@@ -8,6 +19,7 @@ import {
   deleteProduct,
   getProduct,
   inventorySummary,
+  issueMany,
   issueStock,
   listLocations,
   listMovements,
@@ -26,9 +38,10 @@ import {
   transferStock,
   updateProduct,
 } from "@templates/inventory"
-import { listNotifications } from "@templates/notifications"
-import { eq } from "drizzle-orm"
+import { listNotifications, markRead } from "@templates/notifications"
+import { and, eq } from "drizzle-orm"
 import { describe, expect, it } from "vitest"
+import { flushEvents } from "@/lib/events"
 
 import { addMember, newOrgOwner } from "../setup/client"
 
@@ -249,6 +262,122 @@ describe("the ledger is append-only", () => {
 })
 
 describe("alerts and reports", () => {
+  it("commits the crossing with stock, recovers without the callback and rechecks retry settings", async () => {
+    const { org, ctx, p, main } = await setup()
+    await setFeatures(ctx, { purchasing: { autoRequestOnLowStock: true } })
+    await receiveStock(ctx, p.id, { locationId: main.id, quantity: "12" })
+    const input = {
+      locationId: main.id,
+      items: [{ productId: p.id, quantityMilli: 2000 }],
+      reason: "sold" as const,
+    }
+    const events = () =>
+      db
+        .select()
+        .from(businessEvent)
+        .where(and(eq(businessEvent.orgId, org.orgId), eq(businessEvent.type, "stock.low")))
+    await expect(
+      db.transaction(async (tx) => {
+        await issueMany(ctx, input, tx)
+        throw new Error("roll back checkout")
+      }),
+    ).rejects.toThrow("roll back checkout")
+    expect(await events()).toHaveLength(0)
+    expect(await onHandAt(p.id, main.id)).toBe(12000)
+    // Simulate a process exiting after commit: never invoke sendLowStockAlerts.
+    await db.transaction((tx) => issueMany(ctx, input, tx))
+    expect(await events()).toMatchObject([{ payload: { productId: p.id, onHand: 10000 } }])
+    const event = (await events())[0]!
+    const notices = async () =>
+      (await listNotifications({ userId: org.id, orgId: org.orgId })).filter(
+        (n) => n.type === "stock.low",
+      )
+    expect(await notices()).toHaveLength(0)
+    await Promise.all([flushEvents(org.orgId), flushEvents(org.orgId)])
+    expect(await notices()).toHaveLength(1)
+    expect(await db.select().from(task).where(eq(task.sourceId, p.id))).toHaveLength(1)
+    const requested = () =>
+      db.select().from(purchaseRequisitionLine).where(eq(purchaseRequisitionLine.productId, p.id))
+    expect(await requested()).toHaveLength(1)
+    // Replay after the effect succeeded but before the worker acknowledged it.
+    const interrupt = (subscriber: string) =>
+      db
+        .update(businessEventDelivery)
+        .set({ status: "failed", nextAttemptAt: null })
+        .where(
+          and(
+            eq(businessEventDelivery.eventId, event.id),
+            eq(businessEventDelivery.subscriber, subscriber),
+          ),
+        )
+    const noticeId = (await notices())[0]!.id
+    expect(noticeId).toMatch(
+      /^[a-f0-9]{8}-[a-f0-9]{4}-8[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/,
+    )
+    await markRead({ userId: org.id, orgId: org.orgId }, [noticeId])
+    await interrupt("inventory.low-stock-alert")
+    expect(await retryDeliveryNow(org.orgId, event.id, "inventory.low-stock-alert", 1)).toBe("done")
+    expect(await notices()).toMatchObject([{ id: noticeId, readAt: expect.any(Date) }])
+    const subscriber = "purchasing.low-stock-request"
+    await interrupt(subscriber)
+    await setFeatures(ctx, { modules: { purchasing: false } })
+    expect(await retryDeliveryNow(org.orgId, event.id, subscriber, 1)).toBe("disabled")
+    await setFeatures(ctx, { modules: { purchasing: true } })
+    expect(await retryDeliveryNow(org.orgId, event.id, subscriber, 1)).toBe("done")
+    expect(await requested()).toHaveLength(1)
+    expect(await onHandAt(p.id, main.id)).toBe(10000)
+  })
+
+  it("does not raise stale alerts or drafts if a delivery beat recovery", async () => {
+    const { org, ctx, p, main } = await setup()
+    await setFeatures(ctx, { purchasing: { autoRequestOnLowStock: true } })
+    await receiveStock(ctx, p.id, { locationId: main.id, quantity: "12" })
+    await issueMany(ctx, {
+      locationId: main.id,
+      items: [{ productId: p.id, quantityMilli: 3000 }],
+      reason: "sold",
+    })
+    await receiveStock(ctx, p.id, { locationId: main.id, quantity: "4" })
+    expect((await flushEvents(org.orgId)).failed).toBe(0)
+    expect(
+      await db
+        .select()
+        .from(purchaseRequisitionLine)
+        .where(eq(purchaseRequisitionLine.productId, p.id)),
+    ).toHaveLength(0)
+    expect(await db.select().from(task).where(eq(task.sourceId, p.id))).toHaveLength(0)
+    expect(
+      await listNotifications({ userId: org.id, orgId: org.orgId, types: ["stock.low"] }),
+    ).toHaveLength(0)
+  })
+
+  it("serializes threshold crossings across locations, ignoring transfers and upward counts", async () => {
+    const { org, ctx, p, main, store } = await setup()
+    await receiveStock(ctx, p.id, { locationId: main.id, quantity: "12" })
+    await transferStock(ctx, p.id, {
+      fromLocationId: main.id,
+      toLocationId: store.id,
+      quantity: "6",
+    })
+    await Promise.all(
+      [main, store].map((loc) =>
+        issueStock(ctx, p.id, { locationId: loc.id, quantity: "2", reason: "sold" }),
+      ),
+    )
+    const events = () =>
+      db
+        .select()
+        .from(businessEvent)
+        .where(and(eq(businessEvent.orgId, org.orgId), eq(businessEvent.type, "stock.low")))
+    expect(await events()).toMatchObject([{ payload: { onHand: 10000 } }])
+    await countStock(ctx, p.id, { locationId: main.id, counted: "8" })
+    await countStock(ctx, p.id, { locationId: main.id, counted: "5" })
+    expect((await events()).map((e) => e.payload)).toEqual(
+      expect.arrayContaining([expect.objectContaining({ onHand: 9000 })]),
+    )
+    expect(await events()).toHaveLength(2)
+  })
+
   it("tells owners and admins once when stock crosses the reorder point", async () => {
     const { org, ctx, p, main } = await setup()
     const admin = await addMember(org, "admin")

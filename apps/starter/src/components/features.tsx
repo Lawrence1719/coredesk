@@ -137,10 +137,12 @@ export function FeaturesForm({
                 labourRateCents: Math.round(Number(f.get("jobs.rate") || 0) * 100),
               }
             : undefined,
-          automation:
-            initial.modules.crm && initial.modules.orders
+          automation: {
+            ...(initial.modules.crm && initial.modules.orders
               ? { wonDealCreatesOrder: on("automation.dealOrder") }
-              : undefined,
+              : {}),
+            ...(initial.modules.pos ? { posJournal: on("automation.posJournal") } : {}),
+          },
         }
         if (
           !(await confirmForm(e.currentTarget, {
@@ -473,6 +475,18 @@ export function FeaturesForm({
               />
             </div>
           </div>
+        </section>
+      )}
+
+      {initial.modules.pos && (
+        <section className="grid gap-3">
+          <h2 className="font-semibold">POS accounting</h2>
+          <Toggle
+            name="automation.posJournal"
+            defaultChecked={initial.automation.posJournal}
+            title="Record sales and cost of goods sold"
+            description="Starts with new receipts. Set a nonzero cost for each tracked product to see gross profit. Turning this off pauses posting and hides reports without deleting history."
+          />
         </section>
       )}
 

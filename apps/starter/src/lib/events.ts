@@ -1,4 +1,5 @@
 import "server-only"
+import "./retail"
 
 import { enabledDocuments, notifyApprovers, notifyRequester } from "@templates/approvals"
 import { integrationEnabled } from "@templates/core/modules"
@@ -7,6 +8,7 @@ import { member, user } from "@templates/db/schema"
 import { dispatchPending, type Event, subscribe } from "@templates/events"
 import { settleExpense } from "@templates/expenses"
 import { getFeatures } from "@templates/features"
+import { registerStockAlerts } from "@templates/inventory"
 import { OrderError, orderFromDeal } from "@templates/orders"
 import { settleBill } from "@templates/payables"
 import { workOrderForLowStock, workOrdersForSalesOrder } from "@templates/production"
@@ -42,6 +44,7 @@ let registered = false
 export function registerSubscribers() {
   if (registered) return
   registered = true
+  registerStockAlerts()
 
   // Sales → Orders: a won deal becomes a draft order (one per deal).
   subscribe(

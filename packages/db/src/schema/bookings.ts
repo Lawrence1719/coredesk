@@ -184,7 +184,10 @@ export const booking = pgTable(
       .default("staff"),
     notes: text("notes"),
     cancelReason: text("cancel_reason"),
-    /** Set when a finished booking is charged: paid at the visit, or invoiced. */
+    /** Frozen at completion. Null for historical visits; never infer debt from a current price. */
+    chargeCents: bigint("charge_cents", { mode: "number" }),
+    chargeCurrency: text("charge_currency"),
+    /** When the visit was billed, not evidence of payment. */
     chargedAt: timestamp("charged_at", { withTimezone: true }),
     invoiceId: uuid("invoice_id"),
     /** Unguessable link the customer uses to view or cancel. */
