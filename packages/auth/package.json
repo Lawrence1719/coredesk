@@ -7,6 +7,7 @@
     ".": "./src/index.ts",
     "./client": "./src/client.ts",
     "./demo-policy": "./src/demo-policy.ts",
+    "./organization-pictures": "./src/organization-pictures.ts",
     "./permissions": "./src/permissions.ts",
     "./guards": "./src/guards.ts",
     "./roles": "./src/roles.ts",

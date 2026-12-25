@@ -551,3 +551,9 @@ The [CI configuration](../../.github/workflows/ci.yml) now includes this rehears
 26 December 2026 · Before pushing to main, verified that Neon staging (coredesk-staging, production branch) and production (coredesk-production, main branch) each matched all 54 journal entries through 0053. Backed up both outside the repository, recorded checksums, restored each into isolated PostgreSQL 17 and rehearsed the migration and [SQL contract](../../tests/sql/automatic-references.sql) there.
 
 Applied 0054 to staging first, then production. Both hosted journals matched 55/55 timestamps and checksums. Both had 17 record-reference triggers and two SKU triggers, with no unowned claims or missing current labels. The nine monitored table counts, item labels and document numbers matched their respective pre-upgrade checks. Both hosted catalogs were empty, so populated-label preservation was tested on the development copy. No hosted test transactions or historical backfill were performed.
+
+## Organization pictures · 26 December 2026
+
+- **Scope:** The [business picture workflow](../manual/index.html#account) uses the existing organization logo field. No migration, external photo service or document branding change.
+- **Automated:** 675 tests passed in 70 files, 31 typecheck tasks passed, lint and production build passed. [Picture tests](../../tests/integration/organization-pictures.test.ts) check bundled assets, permitted updates, member visibility, rename and reset, cross-organization denial and rejection of unlisted URLs.
+- **Browser:** On a local production build with disposable data, verified selection, save, reload, mobile drawer at 375 px, switching between two businesses, keyboard reset, combined rename and photo update, and selection after signing back in. Checked the [settings screenshot](desk/organization-picture.png), search and print layout in both manual editions.

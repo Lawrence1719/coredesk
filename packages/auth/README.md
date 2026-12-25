@@ -7,7 +7,7 @@ Built on [Better Auth](https://better-auth.com) with the organization plugin and
 ## Features
 
 - Email + password auth (10+ char passwords, hashed), 7-day sessions in httpOnly cookies
-- Organizations (tenants): create, switch, multiple per user
+- Organizations (tenants): create, switch, multiple per user. In [Settings → Organization](../../docs/manual/index.html#account), users with organization update permission can set the shared picture. The existing organization logo field holds a [bundled picture path](src/organization-pictures.ts) or null for the initial. Creation and updates reject unlisted paths; the shell never loads arbitrary URLs.
 - Invitations by email with role, 48h expiry, accept / decline / cancel
 - Roles: **owner**, **admin**, **member** built in, plus ready-made job roles (**Manager**, **Cashier**, **Accountant**, **Warehouse**, **Viewer**) each business can edit, and roles a business makes itself
 - Nobody can hand out more access than they have (invites, role changes, role edits)

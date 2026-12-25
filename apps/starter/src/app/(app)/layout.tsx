@@ -32,7 +32,12 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           image: user.image,
           demo: user.email === demoEmail,
         }}
-        orgs={orgs.map((o) => ({ id: o.id, name: o.name, locked: user.email === demoEmail }))}
+        orgs={orgs.map((o) => ({
+          id: o.id,
+          name: o.name,
+          logo: o.logo,
+          locked: user.email === demoEmail,
+        }))}
         activeOrgId={orgId}
         // Keyed by org so switching orgs resets the count.
         topbarActions={

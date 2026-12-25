@@ -9,7 +9,7 @@ import Link from "next/link"
 import { redirect } from "next/navigation"
 
 import { CancelInvite, InviteForm, MemberActions } from "@/components/org"
-import { OrgNameForm } from "@/components/settings"
+import { OrganizationForm } from "@/components/settings"
 
 export const metadata: Metadata = { title: "Organization" }
 
@@ -29,10 +29,16 @@ export default async function OrganizationSettingsPage() {
 
   return (
     <div className="grid gap-6">
-      <PageHeader title="Organization" description="Name, members and invitations." />
+      <PageHeader title="Organization" description="Name, picture, members and invitations." />
 
       <Card className="max-w-xl">
-        <OrgNameForm name={org.name} disabled={!canEdit} />
+        <OrganizationForm
+          key={org.id}
+          id={org.id}
+          name={org.name}
+          logo={org.logo}
+          disabled={!canEdit}
+        />
       </Card>
 
       <Card>

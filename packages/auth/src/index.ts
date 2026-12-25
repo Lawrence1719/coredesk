@@ -2,6 +2,7 @@ import { db } from "@templates/db"
 import * as schema from "@templates/db/schema"
 import { betterAuth } from "better-auth"
 import { drizzleAdapter } from "better-auth/adapters/drizzle"
+import { APIError } from "better-auth/api"
 import { nextCookies } from "better-auth/next-js"
 import { organization } from "better-auth/plugins"
 import { eq } from "drizzle-orm"
@@ -10,11 +11,18 @@ import { auditHooks, type GetSession, leaveAuditHook } from "./audit-hooks"
 import { demoOrgId, demoPlugin, guardDemo } from "./demo"
 import { env } from "./env"
 import { combineHooks, notificationHooks, sendInvitationEmail } from "./notification-hooks"
+import { organizationPicture } from "./organization-pictures"
 import { ac, roles } from "./permissions"
 import { roleHooks } from "./role-hooks"
 
 // Defined before `auth` so its type doesn't depend on itself; only called at request time.
 const getSessionLazy: GetSession = (h) => auth.api.getSession({ headers: h })
+
+async function validatePicture({ organization }: { organization: { logo?: string | null } }) {
+  if (organization.logo != null && !organizationPicture(organization.logo)) {
+    throw new APIError("BAD_REQUEST", { message: "Choose a built-in organization picture." })
+  }
+}
 
 export const auth = betterAuth({
   secret: env.BETTER_AUTH_SECRET,
@@ -80,6 +88,7 @@ export const auth = betterAuth({
       invitationExpiresIn: 60 * 60 * 48, // 48 hours
       // Every org change lands in the audit log.
       organizationHooks: combineHooks(
+        { beforeCreateOrganization: validatePicture, beforeUpdateOrganization: validatePicture },
         roleHooks(getSessionLazy),
         auditHooks(getSessionLazy),
         notificationHooks,

@@ -1,6 +1,7 @@
 "use client"
 
 import { organization } from "@templates/auth/client"
+import { OrganizationPicture, type ShellOrg } from "@templates/shell"
 import { Button } from "@templates/ui/button"
 import { confirmForm } from "@templates/ui/confirm"
 import { friendlyError } from "@templates/ui/errors"
@@ -18,7 +19,7 @@ const slugify = (s: string) =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "")
 
-export function ChooseOrganization({ orgs }: { orgs: { id: string; name: string }[] }) {
+export function ChooseOrganization({ orgs }: { orgs: ShellOrg[] }) {
   const [pending, setPending] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -50,7 +51,7 @@ export function ChooseOrganization({ orgs }: { orgs: { id: string; name: string 
           disabled={pending !== null}
           onClick={() => openOrganization(org.id)}
         >
-          <Building2 aria-hidden className="shrink-0 text-[var(--link)]" />
+          <OrganizationPicture name={org.name} logo={org.logo} />
           <span className="min-w-0 flex-1 wrap-anywhere">
             {pending === org.id ? "Opening…" : org.name}
           </span>

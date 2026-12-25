@@ -28,6 +28,7 @@ import { usePathname, useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
 import { CommandPalette, useOpenPalette } from "./command-palette"
 import { currentPage, NavLinks } from "./nav"
+import { OrganizationPicture } from "./organization-picture"
 import { useSignOut } from "./sign-out"
 import { ThemeToggle } from "./theme"
 import type { NavGroup, RecordSearch, ShellOrg, ShellUser } from "./types"
@@ -115,7 +116,10 @@ function OrgSwitcher({ orgs, activeOrgId }: { orgs: ShellOrg[]; activeOrgId: str
   if (active?.locked)
     return (
       <div className="px-1.5 py-1">
-        <p className="truncate text-sm font-medium">{active.name}</p>
+        <div className="flex items-center gap-2">
+          <OrganizationPicture name={active.name} logo={active.logo} />
+          <p className="truncate text-sm font-medium">{active.name}</p>
+        </div>
         <p className="text-xs text-muted-foreground">Shared demo · Fictional data only</p>
       </div>
     )
@@ -126,9 +130,7 @@ function OrgSwitcher({ orgs, activeOrgId }: { orgs: ShellOrg[]; activeOrgId: str
           type="button"
           className="flex w-full items-center gap-2 rounded-md p-1.5 text-left hover:bg-accent"
         >
-          <span className="grid size-7 shrink-0 place-items-center rounded-md bg-primary text-xs font-semibold text-primary-foreground">
-            {active?.name.charAt(0).toUpperCase()}
-          </span>
+          {active && <OrganizationPicture name={active.name} logo={active.logo} />}
           <span className="flex-1 truncate text-sm font-medium">{active?.name}</span>
           <ChevronsUpDown className="size-4 text-muted-foreground" />
         </button>
@@ -152,6 +154,7 @@ function OrgSwitcher({ orgs, activeOrgId }: { orgs: ShellOrg[]; activeOrgId: str
               router.refresh()
             }}
           >
+            <OrganizationPicture name={o.name} logo={o.logo} className="size-6" />
             <span className="flex-1 truncate">{o.name}</span>
             {o.id === activeOrgId && <Check />}
           </DropdownItem>

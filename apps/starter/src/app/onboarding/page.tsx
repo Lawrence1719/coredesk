@@ -28,7 +28,7 @@ export default async function OnboardingPage() {
             <p className={styles.description}>
               Welcome back, {user.name}. Which workspace would you like to open?
             </p>
-            <ChooseOrganization orgs={orgs.map(({ id, name }) => ({ id, name }))} />
+            <ChooseOrganization orgs={orgs.map(({ id, name, logo }) => ({ id, name, logo }))} />
             <details className="group mt-6 border-t pt-4">
               <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-semibold text-[var(--link)]">
                 <Plus aria-hidden size={18} className="group-open:rotate-45" />

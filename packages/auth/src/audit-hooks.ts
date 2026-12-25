@@ -5,6 +5,7 @@ import { createAuthMiddleware } from "better-auth/api"
 import type { OrganizationOptions } from "better-auth/plugins"
 import { eq } from "drizzle-orm"
 import { headers } from "next/headers"
+import { organizationPicture } from "./organization-pictures"
 
 type Hooks = NonNullable<OrganizationOptions["organizationHooks"]>
 type Actor = { id: string; name: string; email: string } | null
@@ -37,13 +38,14 @@ export function auditHooks(getSession: GetSession): Hooks {
     },
     async afterUpdateOrganization({ organization }) {
       if (!organization) return
+      const picture = organizationPicture(organization.logo)?.name ?? "Initial"
       await recordAudit({
         orgId: organization.id,
         actor: await actor(),
         action: "organization.updated",
         target: { type: "organization", id: organization.id },
-        summary: `Updated organization settings (name: ${organization.name})`,
-        metadata: { name: organization.name },
+        summary: `Updated organization settings (name: ${organization.name}, picture: ${picture})`,
+        metadata: { name: organization.name, picture },
       })
     },
     async afterCreateInvitation({ invitation, inviter, organization }) {

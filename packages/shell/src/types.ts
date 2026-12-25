@@ -19,7 +19,7 @@ export type NavGroup = { label?: string; rail?: string; icon?: LucideIcon; items
 
 /** Serializable version sent to client components (icons resolved by name). */
 export type ShellUser = { name: string; email: string; image?: string | null; demo?: boolean }
-export type ShellOrg = { id: string; name: string; locked?: boolean }
+export type ShellOrg = { id: string; name: string; logo?: string | null; locked?: boolean }
 
 /** Optional, host-provided live matches. The shell never imports a business module. */
 export type RecordMatch = {
