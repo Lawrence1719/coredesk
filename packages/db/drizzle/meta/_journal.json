@@ -400,6 +400,13 @@
       "when": 1798226628849,
       "tag": "0056_coredesk_ai",
       "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1798229273876,
+      "tag": "0057_contacts_directory",
+      "breakpoints": true
     }
   ]
 }

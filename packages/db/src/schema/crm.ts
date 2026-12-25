@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm"
 import {
   bigint,
   boolean,
+  check,
   date,
   foreignKey,
   index,
@@ -81,6 +82,7 @@ export const customerContact = pgTable(
     customerId: uuid("customer_id").notNull(),
     name: text("name").notNull(),
     title: text("title"),
+    salutation: text("salutation"),
     email: text("email"),
     phone: text("phone"),
     isPrimary: boolean("is_primary").notNull().default(false),
@@ -162,3 +164,29 @@ export type CustomerContact = typeof customerContact.$inferSelect
 export type Deal = typeof deal.$inferSelect
 export type DealStage = (typeof DEAL_STAGES)[number]
 export type CrmActivity = typeof crmActivity.$inferSelect
+
+// One reversible directory identity; operational records never change owners.
+export const contactLink = pgTable(
+  "contact_link",
+  {
+    orgId: orgId(),
+    sourceId: uuid("source_id").primaryKey(),
+    primaryId: uuid("primary_id").notNull(),
+    linkedBy: uuid("linked_by").notNull(),
+    linkedAt: timestamp("linked_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    foreignKey({
+      name: "contact_link_source",
+      columns: [t.sourceId, t.orgId],
+      foreignColumns: [customer.id, customer.orgId],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "contact_link_primary",
+      columns: [t.primaryId, t.orgId],
+      foreignColumns: [customer.id, customer.orgId],
+    }).onDelete("cascade"),
+    check("contact_link_distinct", sql`${t.sourceId}<>${t.primaryId}`),
+    index("contact_link_primary_idx").on(t.orgId, t.primaryId),
+  ],
+)

@@ -47,11 +47,11 @@
         <tr><th>Prepare a release</th><td><a href="#install">Run locally</a> and <a href="#launch">check deployment readiness</a></td></tr>
       </table>
       <h2>How Desk fits together</h2>
-      <p>The first sidebar switches workspaces. Buying opens Purchasing, Services contains Bookings, Memberships and Jobs, and Work groups Tasks, Projects, Files and Forms. The second sidebar lists the pages you can use there. If two people see different menus, check the active business, modules, role and site assignments before changing permissions.</p>
+      <p>The first sidebar switches workspaces. <a href="#contacts">Contacts</a> brings customers and suppliers together. Buying opens Purchasing, Services contains Bookings, Memberships and Jobs, and Work groups Tasks, Projects, Files and Forms. The second sidebar lists the pages you can use there. If two people see different menus, check the active business, modules, role and site assignments before changing permissions.</p>
       <figure><a href="../design/desk/dashboard-owner.png"><img loading="lazy" width="1360" height="900" src="../design/desk/dashboard-owner.png" alt="Desk dashboard in a demo business. Your metrics depend on your access."></a><figcaption>Desk dashboard in a demo business. Your metrics depend on your access.</figcaption></figure>
       <h2>Using this manual</h2>
       <p>Search by action, such as “refund” or “clock in”. Select a screenshot to enlarge it. Copy the address of a page or section to share within the same installation. Print page prints the current topic, not the entire manual.</p>
-      <p><strong>Edition: 25 December 2026.</strong> Screenshots show demo records, not your company’s settings.</p>
+      <p><strong>Edition: 26 December 2026.</strong> Screenshots show demo records, not your company’s settings.</p>
     </article>
 
     <article id="account" data-group="Getting started" data-nav="Account and business" data-keys="onboarding sign up sign in notifications preferences profile reminders settings password email switch organization picture photo avatar initial">
@@ -365,9 +365,34 @@
       <figure><a href="../design/desk/retail-stale-count.png"><img loading="lazy" width="1280" height="830" src="../design/desk/retail-stale-count.png" alt="A changed stock balance requires a fresh check, not a repeated confirmation."></a><figcaption>A changed stock balance requires a fresh check, not a repeated confirmation.</figcaption></figure>
     </article>
 
+    <article id="contacts" data-group="Sales &amp; purchasing" data-nav="Contacts" data-keys="shared directory people companies suppliers customers contact code addresses duplicates merge separate tags salutation export">
+      <h1>Find a contact across Sales and Buying</h1>
+      <p>Start in <strong>Contacts → All contacts</strong> when you know a name but not which team works with them. Search by name, contact code, email or phone. Open the profile to see the records you can access in the current business.</p>
+      <figure><a href="../design/desk/contacts.png"><img loading="lazy" width="1320" height="770" src="../design/desk/contacts.png" alt="The Contacts overview shows Harbor Supply Co. once, with both Customer and Supplier beside its name."></a><figcaption>Six profiles, four customers and four suppliers. Two businesses have both roles. People also counts named representatives, so the totals need not add up.</figcaption></figure>
+      <h2>Use one record for both roles</h2>
+      <p>Suppose you buy boxes from Eastwood Packaging. Now they want to order from you. Search before adding a customer.</p>
+      <ol>
+        <li>Open Eastwood’s supplier-only profile. Choose <strong>Add customer role</strong>, complete any required fields and choose <strong>Add to Sales</strong>. This needs permission to write customers and place purchase orders. The code and addresses stay the same.</li>
+        <li>For the reverse, choose <strong>Open customer</strong>, select <strong>We also buy from them (supplier)</strong> and confirm. If neither record exists, use <strong>Add customer</strong> or <strong>Add supplier</strong> once. CoreDesk assigns a contact code.</li>
+        <li>Continue in <a href="#crm">Sales → Customers</a> or <a href="#purchasing">Buying → Suppliers</a> to edit details and transact. Return via <strong>View contact profile</strong> on a customer or <strong>Contact profile</strong> on a supplier. The profile shows recent activity and links to available documents. Receivables and payables are shown separately by currency, not offset against each other.</li>
+      </ol>
+      <h2>Find a person or delivery address</h2>
+      <p>Use <strong>People</strong> for individuals and named representatives. For a company’s buyer, open the customer and add a person under Contacts, including an optional salutation such as Dr. Use <strong>Types &amp; tags</strong> to browse labels. Edit customer tags in Sales.</p>
+      <p>Filter the <strong>Address book</strong> by type or by billing or shipping default. A Shipping label alone does not make an address the default. Change the <a href="#crm">address and defaults</a> on the original record.</p>
+      <h2>Review a possible duplicate</h2>
+      <ol>
+        <li>Open <strong>Possible duplicates</strong>. A shared name, phone number or mailbox is a clue, not proof. Compare the original records. If unsure, leave them separate.</li>
+        <li>A business owner can choose <strong>Review</strong>, select the primary profile, then choose <strong>Review merge → Merge in Contacts</strong>. For example, select Alba Coffee Roasters only after confirming that Alba Roasters is the same business.</li>
+        <li>Check the linked originals on the profile. Merging groups them in Contacts only. Sales and Buying retain both original codes and their transactions. To undo it, choose <strong>Separate → Review separation → Separate</strong> on the linked original. Both actions appear in the audit log.</li>
+      </ol>
+      <h2>Export a directory</h2>
+      <p>Open <strong>Directory report</strong>, search or filter by tag, then export CSV or Excel. The report lists one row per visible profile using the primary details. It does not export notes or balances. <a href="#roles">Your permissions</a> and enabled modules determine which records and details you see. Contacts grants no additional access.</p>
+    </article>
+
     <article id="crm" data-group="Sales &amp; purchasing" data-nav="Customers and deals" data-keys="crm sales pipeline new qualified won lost contact lead">
       <h1>Manage customers and deals</h1>
       <p>Use Customers for the person or company you work with. Use Deals for the individual opportunities you want to win. One customer can have several deals.</p>
+      <p>Already a supplier? <a href="#contacts">Add the customer role in Contacts</a> to keep the same code and addresses.</p>
       <h2>Add a customer</h2>
       <ol>
         <li>In <strong>Sales → Customers</strong>, search by name or email first. Check similar names before creating a duplicate.</li>

@@ -9,6 +9,7 @@ import { notFound, redirect } from "next/navigation"
 import { OrderStatus, SupplierForm, SupplierPrices } from "@/components/purchasing"
 import { RecordDetail } from "@/components/record-detail"
 import { RecordReference } from "@/components/record-reference"
+import { deskAccess } from "@/lib/desk-access"
 
 export const metadata: Metadata = { title: "Supplier" }
 
@@ -19,9 +20,11 @@ export default async function SupplierPage({ params }: PageProps<"/purchasing/su
   )
   const s = await getSupplier(orgId, id)
   if (!s) notFound()
+  const { allowed } = await deskAccess()
+  const showCustomer = s.isCustomer && allowed.includes("/customers")
   const [canOrder, canSeeBills, orders, options] = await Promise.all([
     can({ purchase: ["order"] }),
-    can({ payable: ["read"] }),
+    allowed.includes("/payables/bills"),
     listOrders(orgId, { supplierId: id, limit: 20 }),
     purchasingOptions(orgId),
   ])
@@ -34,10 +37,16 @@ export default async function SupplierPage({ params }: PageProps<"/purchasing/su
       <RecordReference code={s.businessRef} />
       <PageHeader
         title={s.name}
-        description={`${s.isCustomer ? "Also a customer" : "Supplier"}${owed.length ? ` · owed ${owed.map((o) => formatMoney(o.cents, o.currency)).join(", ")}` : ""}`}
+        description={`${showCustomer ? "Also a customer" : "Supplier"}${owed.length ? ` · owed ${owed.map((o) => formatMoney(o.cents, o.currency)).join(", ")}` : ""}`}
         actions={
           <div className="flex flex-wrap gap-2">
-            {s.isCustomer && (
+            <Link
+              href={"/contacts/record/" + s.id}
+              className="inline-flex h-9 items-center rounded-md border px-3 text-sm font-medium hover:bg-accent"
+            >
+              Contact profile
+            </Link>
+            {showCustomer && (
               <Link
                 href={`/customers/${s.id}`}
                 className="inline-flex h-9 items-center rounded-md border px-3 text-sm font-medium hover:bg-accent"

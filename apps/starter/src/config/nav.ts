@@ -13,7 +13,10 @@ import {
   CheckSquare,
   ClipboardList,
   Clock,
+  ContactRound,
+  CopyCheck,
   Factory,
+  FileSpreadsheet,
   FolderKanban,
   FolderOpen,
   Globe,
@@ -24,6 +27,7 @@ import {
   ListChecks,
   ListPlus,
   ListTodo,
+  MapPin,
   PackageSearch,
   PanelsTopLeft,
   Plug,
@@ -38,6 +42,7 @@ import {
   ShoppingCart,
   Stamp,
   Store,
+  Tags,
   ToggleRight,
   Truck,
   UserRound,
@@ -399,6 +404,21 @@ function overview(key: Workspace): NavItem {
     requiresAny: key === "hr" ? [MODULE_PAGES.hr.href] : workspaces[key].sources,
   }
 }
+const directorySources = [MODULE_PAGES.customers.href, MODULE_PAGES.purchasing.href]
+function contacts(
+  title: string,
+  view: string,
+  icon: NavItem["icon"],
+  requiresAny: readonly string[] = directorySources,
+): NavItem {
+  return {
+    title,
+    href: "/contacts" + view,
+    icon,
+    requiresAny,
+    keywords: ["contacts", "directory", "address book"],
+  }
+}
 export const nav: NavGroup[] = [
   workspace(
     "Desk",
@@ -464,6 +484,18 @@ export const nav: NavGroup[] = [
       icon: Plus,
       permission: { inventory: ["manage"] },
     },
+  ]),
+  workspace("Contacts", "Contacts", ContactRound, [
+    contacts("Overview", "", LayoutDashboard),
+    contacts("All contacts", "/all", ContactRound),
+    contacts("People", "/people", UserRound),
+    contacts("Companies", "/companies", Building2),
+    contacts("Customers", "/customers", Users, ["/customers"]),
+    contacts("Suppliers", "/suppliers", Truck, ["/purchasing"]),
+    contacts("Address book", "/addresses", MapPin),
+    contacts("Directory report", "/directory", FileSpreadsheet),
+    contacts("Possible duplicates", "/duplicates", CopyCheck),
+    contacts("Types & tags", "/types", Tags),
   ]),
   workspace("Sales", "Sales", ShoppingCart, [overview("sales"), ...byFeature("crm", "orders")]),
   workspace("Purchasing", "Buying", Truck, [

@@ -10,6 +10,8 @@ Agreed direction · design details in draft · 2026-12-23 · Baseline: `0f3230c`
 
 **Optional integrations · 26 December 2026:** [Connected apps](specs/2026-12-26-integrations-design.md) · [CoreDesk AI](specs/2026-12-26-coredesk-ai-design.md) · [Business workflow](../manual/index.html#coredesk-ai)
 
+**Shared Contacts · 26 December 2026:** [Directory and duplicate review](../manual/index.html#contacts) · [Design](specs/2026-12-26-contacts-design.md) · [Verification](VERIFICATION.md#shared-contacts). Contacts uses the existing customer and supplier permissions, not a new module or another set of business records.
+
 ## 1. Product goal
 
 The product brief asks for one reusable system, available hosted or dedicated, with only the business functions each organization chooses. An industry is a useful starting configuration, not a permanent choice or a separate codebase.

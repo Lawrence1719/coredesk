@@ -156,6 +156,7 @@ export const customerInputSchema = z
 export type CustomerInput = z.input<typeof customerInputSchema>
 
 export const contactInputSchema = z.object({
+  salutation: optional(24),
   name: required(120, "Enter a name"),
   title: optional(80),
   email,

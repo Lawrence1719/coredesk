@@ -86,7 +86,7 @@ async function ownCustomer(ctx: Pick<CrmContext, "orgId">, id: string) {
   const [row] = await db
     .select()
     .from(customer)
-    .where(and(eq(customer.id, id), eq(customer.orgId, ctx.orgId)))
+    .where(and(eq(customer.id, id), eq(customer.orgId, ctx.orgId), eq(customer.isCustomer, true)))
   if (!row) throw notFound()
   return row
 }

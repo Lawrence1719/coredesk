@@ -138,6 +138,14 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
             <StatusBadge status={c.status} />
           </div>
           <Tags tags={c.tags} />
+          {c.isCustomer && (
+            <Link
+              className="w-fit text-sm underline underline-offset-4"
+              href={"/contacts/record/" + id}
+            >
+              View contact profile
+            </Link>
+          )}
           {canBuy && modules.purchasing && (
             <SupplierRoleToggle customerId={c.id} isSupplier={c.isSupplier} />
           )}

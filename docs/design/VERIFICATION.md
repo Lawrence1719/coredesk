@@ -600,3 +600,27 @@ Final local run: **692 tests in 72 files**, 31 typecheck tasks, stack check, lin
 26 December 2026 · Before pushing to main, verified the first 55 journal entries on Neon staging and production. Saved private, checksummed backups outside the repository. Restored each into an isolated PostgreSQL 17 database, rehearsed both migrations, then passed the [Integrations](../../tests/sql/integrations.sql) and [AI](../../tests/sql/coredesk-ai.sql) SQL contracts on each restore.
 
 Applied 0055 and 0056 to staging first, then production. Both hosted databases matched all **57/57** journal timestamps and checksums. Verified seven enabled integration and AI triggers, six empty new tables, unchanged counts for nine business tables and unchanged product labels and document numbers. No app connections, AI grants or provider calls were created by the rollout.
+
+## Shared Contacts
+
+26 December 2026 · [Design](specs/2026-12-26-contacts-design.md) · [Delivery plan](plans/2026-12-26-contacts.md) · [Business workflow](../manual/index.html#contacts)
+
+| Decision                    | Result         | Evidence                                                                                                                                                                                                                                                                                                                                                                                                    |
+| --------------------------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D1 · shared identity        | Passed locally | [Integration tests](../../tests/integration/contacts.test.ts) show one row for both roles, a retained code after adding the customer role, and no second promotion. A direct Sales lookup previously returned a supplier-only record; the regression now rejects that lookup until promotion.                                                                                                               |
+| D2 · visibility             | Passed locally | Other businesses, disabled modules, a hidden linked primary, representatives, tags, notes, exports and restricted roles tested. Partial payments left USD 110 receivable and PHP 20 payable; disabling the relevant modules removed both totals and the invoice link.                                                                                                                                       |
+| D3 · reversible review      | Passed locally | The owner can group a matching pair and separate it without moving source IDs. Stale versions and switched businesses fail. Two simultaneous requests yield one successful merge. Audit entries verified.                                                                                                                                                                                                   |
+| D4 · integrity and recovery | Passed locally | [SQL cases](../../tests/sql/contacts.sql) reject self-links, cross-business links, non-owner attribution, chains and retargeting. [0057](../../packages/db/drizzle/0057_contacts_directory.sql) applied after 0056 on disposable PostgreSQL; repeat migration and read-only verification matched 58/58. Basic, Standard and Advanced production rehearsals passed with 265 rows restored across 139 tables. |
+| D5 · directory and manual   | Passed locally | Synthetic [overview](desk/contacts.png), optional salutation, address default, CSV and Excel responses, merge and undo, supplier promotion and customer return link checked in the local production build at desktop and phone widths. Both manual editions passed chapter links, zoom, search, mobile layout and print isolation.                                                                          |
+
+Final local run: **699 tests in 73 files**, all 31 typecheck tasks, stack check, lint and production build passed. The offline manual contains 46 chapters and 33 images.
+
+### Hosted database rollout · 0057
+
+26 December 2026 · Neon staging and production matched the first 57 journal entries. Saved private, checksummed backups outside the repository. Restored each to an isolated PostgreSQL 17 database and verified [0057](../../packages/db/drizzle/0057_contacts_directory.sql) and the [Contacts SQL contract](../../tests/sql/contacts.sql) on both restores.
+
+Applied 0057 to staging first, then production. Both hosted databases matched **58/58** timestamps and checksums. Verified the enabled link guard, five validated constraints, unchanged business counts and identifiers, and no automatic links or salutations. Both hosted customer tables were empty at rollout; populated contact behavior was checked with local synthetic records.
+
+### Still needs people
+
+Business owners decide whether a proposed match represents the same business before merging it in Contacts.

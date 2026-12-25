@@ -230,6 +230,7 @@ export function DeleteCustomerButton({ id, name }: { id: string; name: string })
 // ---------- Contacts ----------
 
 type Contact = {
+  salutation?: string | null
   id: string
   name: string
   title: string | null
@@ -248,6 +249,14 @@ function ContactFields({ initial, errors }: { initial?: Contact; errors: Record<
         defaultValue={initial?.name}
         error={errors.name}
         autoFocus
+      />
+      <Input
+        label="Salutation (optional)"
+        name="salutation"
+        placeholder="e.g. Dr, Ms or Mx"
+        maxLength={24}
+        defaultValue={initial?.salutation ?? ""}
+        error={errors.salutation}
       />
       <Input
         label="Job title"
@@ -303,7 +312,7 @@ export function ContactEditor({
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1 text-sm">
           <p className="font-medium">
-            {contact.name}
+            {[contact.salutation, contact.name].filter(Boolean).join(" ")}
             {contact.isPrimary && (
               <span className="ml-2 rounded-full border px-1.5 py-0.5 text-[11px] font-normal text-muted-foreground">
                 Main

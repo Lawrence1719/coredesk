@@ -34,5 +34,5 @@ export const deskAccess = cache(async () => {
         features.modules.pos) &&
       (h !== "/settings/access" || (owner && (features.modules.pos || features.modules.inventory))),
   )
-  return { orgId, user, features, allowed, floor }
+  return { orgId, user, features, allowed, floor, owner }
 })
