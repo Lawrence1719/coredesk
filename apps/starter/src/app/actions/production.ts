@@ -7,21 +7,36 @@ import { AuthError } from "@templates/auth/guards"
 import type { Permissions } from "@templates/auth/permissions"
 import { InventoryError } from "@templates/inventory"
 import {
+  addStation,
   archiveBom,
   type BomInput,
+  type CardCommand,
   type CompletionInput,
   cancelWorkOrder,
+  changeCard,
   closeWorkOrder,
   completeWorkOrder,
   createWorkOrder,
   deleteWorkOrder,
+  type EquipmentCommand,
   type IssueInput,
   issueMaterials,
+  type MaterialCommand,
+  manageEquipment,
+  moveMaterial,
   ProductionError,
   planSubassemblies,
+  publishRoute,
+  type QualityCommand,
+  recordQuality,
+  refreshRoute,
   releaseWorkOrder,
+  requestEffort,
+  requestRelease,
   requestShortages,
+  type ShopPolicy,
   saveBom,
+  saveShopPolicy,
   updateWorkOrder,
   type WorkOrderInput,
 } from "@templates/production"
@@ -51,8 +66,8 @@ async function run(
   }
 }
 
-async function ctxWith(permission: Permissions) {
-  const { user, orgId } = await requireModulePermission("production", permission)
+async function ctxWith(permission: Permissions, expectedOrgId?: string) {
+  const { user, orgId } = await requireModulePermission("production", permission, expectedOrgId)
   flushEventsLater(orgId)
   return { orgId, user: { id: user.id, name: user.name, email: user.email } }
 }
@@ -107,9 +122,9 @@ export async function completeWorkOrderAction(id: string, input: CompletionInput
   })
 }
 
-export async function closeWorkOrderAction(id: string) {
+export async function closeWorkOrderAction(id: string, reason?: string) {
   return run(async () => {
-    await closeWorkOrder(await ctxWith(write), id)
+    await closeWorkOrder(await ctxWith(write), id, reason)
   })
 }
 
@@ -140,4 +155,86 @@ export async function planSubassembliesAction() {
     const made = await planSubassemblies(await ctxWith(manage))
     return { count: made.length }
   })
+}
+
+export async function policyAction(org: string, policy: ShopPolicy) {
+  return run(async () => saveShopPolicy(await ctxWith(manage, org), policy))
+}
+export async function stationAction(org: string, site: string, name: string) {
+  return run(async () => ({ id: await addStation(await ctxWith(manage, org), site, name) }))
+}
+export async function routeAction(
+  org: string,
+  bom: string,
+  site: string,
+  stations: string[],
+  version: number,
+) {
+  return run(async () => ({
+    id: await publishRoute(await ctxWith(manage, org), bom, site, stations, version),
+  }))
+}
+export async function reviewTimeAction(org: string, id: string, version: number) {
+  return run(async () => ({
+    id: await requestEffort(await ctxWith({ production: ["dispatch"] }, org), id, version),
+  }))
+}
+export async function reviewReleaseAction(org: string, id: string, revision: number) {
+  return run(async () => ({ id: await requestRelease(await ctxWith(write, org), id, revision) }))
+}
+export async function applyRouteAction(org: string, id: string, revision: number) {
+  return run(async () => refreshRoute(await ctxWith(write, org), id, revision))
+}
+export async function cardAction(org: string, id: string, revision: number, input: CardCommand) {
+  return run(async () =>
+    changeCard(
+      await ctxWith(
+        {
+          production: [
+            input?.action === "assign" || input?.action === "recover" ? "dispatch" : "work",
+          ],
+        },
+        org,
+      ),
+      id,
+      revision,
+      input,
+    ),
+  )
+}
+
+export async function moveMaterialAction(org: string, id: string, input: MaterialCommand) {
+  return run(async () =>
+    moveMaterial(
+      await ctxWith({ production: [input?.action === "return" ? "return" : "complete"] }, org),
+      id,
+      input,
+    ),
+  )
+}
+
+export async function recordQualityAction(org: string, input: QualityCommand) {
+  return run(async () => {
+    const right =
+      input?.action === "repair"
+        ? "work"
+        : input?.action === "dispose" || input?.action === "receive"
+          ? input.action
+          : "inspect"
+    const ctx = await ctxWith({ production: [right] }, org)
+    await recordQuality(ctx, input)
+    if (right === "receive") await flushEvents(ctx.orgId)
+  })
+}
+
+export async function equipmentAction(org: string, input: EquipmentCommand) {
+  const right =
+    input?.action === "machine"
+      ? "manage"
+      : input?.action === "book" || input?.action === "release" || input?.action === "shift"
+        ? "schedule"
+        : "maintain"
+  return run(async () => ({
+    id: await manageEquipment(await ctxWith({ production: [right] }, org), input),
+  }))
 }

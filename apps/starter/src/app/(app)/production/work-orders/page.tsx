@@ -20,7 +20,7 @@ export const metadata: Metadata = { title: "Work orders" }
 export default async function WorkOrdersPage({
   searchParams,
 }: PageProps<"/production/work-orders">) {
-  const { orgId } = await requirePermission({ production: ["read"] }).catch(() =>
+  const { orgId, user } = await requirePermission({ production: ["read"] }).catch(() =>
     redirect("/dashboard"),
   )
   const sp = await searchParams
@@ -30,7 +30,7 @@ export default async function WorkOrdersPage({
     ? (raw as WorkOrderStatus)
     : undefined
   const [rows, canWrite] = await Promise.all([
-    listWorkOrders(orgId, { table, status }),
+    listWorkOrders(orgId, { user, table, status }),
     can({ production: ["write"] }),
   ])
   return (

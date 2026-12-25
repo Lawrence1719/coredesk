@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "test": "vitest run",
+    "pilot:production": "node scripts/rehearse-production.mjs",
     "test:watch": "vitest",
     "typecheck": "tsc"
   },

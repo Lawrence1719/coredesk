@@ -10,7 +10,21 @@ import { type ScopedOrg, scopedAccess, siteFilter } from "@templates/db/scope"
 import { dispatchPending, emit, subscribe } from "@templates/events"
 import { getFeatures } from "@templates/features"
 import { membersWithRole, notify } from "@templates/notifications"
-import { and, asc, count, desc, eq, gte, ilike, inArray, lt, or, type SQL, sql } from "drizzle-orm"
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gte,
+  ilike,
+  inArray,
+  lt,
+  lte,
+  or,
+  type SQL,
+  sql,
+} from "drizzle-orm"
 import { z } from "zod"
 
 import {
@@ -567,10 +581,22 @@ async function apply(
 ) {
   const next = current + m.delta
   if (next < 0) throw invalid({ [field]: `Only ${formatQuantity(current, unit)} on hand there` })
-  await tx
+  const updated = await tx
     .update(stockLevel)
     .set({ quantityMilli: next })
-    .where(and(eq(stockLevel.productId, m.productId), eq(stockLevel.locationId, m.locationId)))
+    .where(
+      and(
+        eq(stockLevel.productId, m.productId),
+        eq(stockLevel.locationId, m.locationId),
+        lte(stockLevel.reservedMilli, next),
+      ),
+    )
+    .returning({ id: stockLevel.productId })
+  if (!updated.length)
+    throw new InventoryError(
+      "This stock is reserved for production. Release the reservation first.",
+      409,
+    )
   const [row] = await tx
     .insert(stockMovement)
     .values({

@@ -23,6 +23,7 @@ export default async function RecipePage({ params }: PageProps<"/production/reci
     productionOptions(orgId),
     currentFeatures(),
   ])
+  const canCost = await can({ production: ["cost"] })
   const p = r.product
   const money = (c: number) => formatMoney(Math.round(c), p.currency)
   return (
@@ -61,13 +62,13 @@ export default async function RecipePage({ params }: PageProps<"/production/reci
           by: v.byName,
         }))}
       >
-        {r.active && !r.cost && (
+        {canCost && r.active && !r.cost && (
           <p className="text-sm text-danger">
             Cost unavailable. Check that all materials and subassemblies use the product currency (
             {p.currency}) and that the recipe is complete.
           </p>
         )}
-        {r.cost && (
+        {canCost && r.cost && (
           <Card className="grid gap-3 p-5">
             <h2 className="text-sm font-semibold">Cost to make one {p.unit}</h2>
             <div className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">

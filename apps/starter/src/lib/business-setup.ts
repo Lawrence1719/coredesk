@@ -49,8 +49,12 @@ const guides = {
   },
   production: {
     instructions:
-      "Choose when materials are consumed and how costs are calculated. Review recipes before releasing work orders.",
-    links: [policies, link("Recipes", "/production/recipes")],
+      "Choose how to record materials and costs. Basic needs only a recipe. For job cards, add stations and publish a route for the recipe and location before release. Preset changes apply to new drafts only.",
+    links: [
+      policies,
+      link("Recipes", "/production/recipes"),
+      link("Production setup", "/production/setup"),
+    ],
   },
   jobs: {
     instructions:

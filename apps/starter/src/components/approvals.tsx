@@ -86,13 +86,20 @@ export function ApprovalItem({
           <p className="text-sm text-muted-foreground">
             {r.details && <span className="block text-foreground">{r.details}</span>}
             {DOC_TYPE_LABELS[r.docType]}
-            {r.category && ` · ${r.category}`} · {r.requesterName ?? "Someone"} ·{" "}
-            {when(r.createdAt)}
+            {r.category &&
+              r.docType !== "production_release" &&
+              r.docType !== "production_time" &&
+              ` · ${r.category}`}{" "}
+            · {r.requesterName ?? "Someone"} · {when(r.createdAt)}
             {r.steps > 1 && ` · step ${r.step + 1} of ${r.steps}`}
           </p>
         </div>
         <p className="text-lg font-semibold tabular-nums">
-          {formatMoney(r.amountCents, r.currency)}
+          {r.docType === "production_time"
+            ? "Card time"
+            : r.docType === "production_release"
+              ? "Draft v" + r.category
+              : formatMoney(r.amountCents, r.currency)}
         </p>
       </div>
       <div className="flex flex-wrap items-end gap-2">
@@ -108,7 +115,7 @@ export function ApprovalItem({
         <ConfirmButton
           confirmation={{
             title: "Approve this request?",
-            description: `${r.title} · ${formatMoney(r.amountCents, r.currency)}`,
+            description: `${r.title} · ${r.docType === "production_time" ? "Card time" : r.docType === "production_release" ? "Draft v" + r.category : formatMoney(r.amountCents, r.currency)}`,
             confirmLabel: "Approve",
             tone: "danger",
           }}
@@ -120,7 +127,7 @@ export function ApprovalItem({
         <ConfirmButton
           confirmation={{
             title: "Reject this request?",
-            description: `${r.title} · ${formatMoney(r.amountCents, r.currency)}`,
+            description: `${r.title} · ${r.docType === "production_time" ? "Card time" : r.docType === "production_release" ? "Draft v" + r.category : formatMoney(r.amountCents, r.currency)}`,
             confirmLabel: "Reject",
             tone: "danger",
           }}
@@ -263,7 +270,11 @@ export function RequestTable({
               </td>
               {showRequester && <td className="px-4 py-2.5">{r.requesterName ?? "Someone"}</td>}
               <td className="px-4 py-2.5 text-right tabular-nums">
-                {formatMoney(r.amountCents, r.currency)}
+                {r.docType === "production_time"
+                  ? "Card time"
+                  : r.docType === "production_release"
+                    ? "Release review"
+                    : formatMoney(r.amountCents, r.currency)}
               </td>
               <td className="px-4 py-2.5">
                 <ApprovalStatus status={r.executedAt ? "completed" : r.status} />

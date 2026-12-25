@@ -11,11 +11,11 @@ import { currentFeatures } from "@/lib/features"
 export const metadata: Metadata = { title: "Material planning" }
 
 export default async function PlanningPage() {
-  const { orgId } = await requirePermission({ production: ["read"] }).catch(() =>
+  const { orgId, user } = await requirePermission({ production: ["read"] }).catch(() =>
     redirect("/dashboard"),
   )
   const [plan, canManage, canRequest, f] = await Promise.all([
-    materialsPlan(orgId),
+    materialsPlan(orgId, { user }),
     can({ production: ["manage"] }),
     can({ purchase: ["request"] }),
     currentFeatures(),

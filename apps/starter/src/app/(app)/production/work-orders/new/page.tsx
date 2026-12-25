@@ -13,10 +13,10 @@ export const metadata: Metadata = { title: "New work order" }
 export default async function NewWorkOrderPage({
   searchParams,
 }: PageProps<"/production/work-orders/new">) {
-  const { orgId } = await requirePermission({ production: ["write"] }).catch(() =>
+  const { orgId, user } = await requirePermission({ production: ["write"] }).catch(() =>
     redirect("/production"),
   )
-  const [o, sp] = await Promise.all([productionOptions(orgId), searchParams])
+  const [o, sp] = await Promise.all([productionOptions(orgId, user), searchParams])
   const preset = typeof sp.product === "string" ? sp.product : ""
   return (
     <>

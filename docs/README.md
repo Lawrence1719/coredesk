@@ -43,6 +43,10 @@ The [module catalog](../packages/core/src/modules.ts) defines the host keys. The
 | `files`       | [Work: shared files](manual/index.html#files)                                                                                     | [Files](../packages/files/README.md)                                               |
 | `forms`       | [Work: forms and responses](manual/index.html#files)                                                                              | [Forms](../packages/forms/README.md)                                               |
 
+## Production planning documents
+
+For current features, see the [Production manual](manual/index.html#production). For the implemented presets, job cards, materials, WIP, quality control, machine scheduling, maintenance, [performance and cost review](design/2026-12-25-production-workflows.md#current-workflow--cost-and-time-review) and later factory proposals, read the [business walkthrough](design/2026-12-25-production-workflows.md) and [architecture and acceptance criteria](design/specs/2026-12-25-production-expansion-design.md). Basic remains the default. Scheduling and final inspection are opt-in. Attendance comparison is read-only. The [local pilot](design/VERIFICATION.md#production-pilot-and-recovery) covers [pausing and resuming work](design/2026-12-25-production-workflows.md#current-workflow--pause-and-recover-production), not live enrollment.
+
 ## Engineering reference
 
 [Cross-module integration audit](design/2026-12-25-integration-audit.md) — automatic changes, approval boundaries, regression tests and remaining gaps.

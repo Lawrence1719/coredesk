@@ -1,4 +1,4 @@
-import { requirePermission } from "@templates/auth/guards"
+import { can, requirePermission } from "@templates/auth/guards"
 import { formatMoney, listBoms, productionOptions } from "@templates/production"
 import { Card, PageHeader } from "@templates/ui/card"
 import type { Metadata } from "next"
@@ -19,6 +19,7 @@ export default async function RecipesPage({ searchParams }: PageProps<"/producti
   const { orgId } = await requirePermission({ production: ["read"] }).catch(() =>
     redirect("/dashboard"),
   )
+  const canCost = await can({ production: ["cost"] })
   const [rows, options] = await Promise.all([listBoms(orgId), productionOptions(orgId)])
   const without = options.materials.filter((m) => !rows.some((r) => r.product.id === m.id))
   const { rows: visible, pagination } = calculatedPage(
@@ -28,7 +29,7 @@ export default async function RecipesPage({ searchParams }: PageProps<"/producti
     {
       name: (r) => r.product.name,
       version: (r) => r.bom?.version ?? 0,
-      cost: (r) => r.cost?.total ?? -1,
+      cost: (r) => (canCost ? (r.cost?.total ?? -1) : -1),
     },
   )
   return (
@@ -79,7 +80,7 @@ export default async function RecipesPage({ searchParams }: PageProps<"/producti
               ),
               cost: (
                 <div className="text-right tabular-nums">
-                  {r.cost
+                  {canCost && r.cost
                     ? `${formatMoney(Math.round(r.cost.total), r.product.currency)} / ${r.product.unit}`
                     : "—"}
                 </div>

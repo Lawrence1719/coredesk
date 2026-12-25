@@ -60,6 +60,8 @@ const documentModule: Record<ApprovalSubject["docType"], ModuleKey> = {
   discount: "pos",
   pos_refund: "pos",
   stock_variance: "inventory",
+  production_time: "production",
+  production_release: "production",
 }
 
 export async function enabledDocuments(orgId: string) {
@@ -418,9 +420,23 @@ async function resolveStep(
 export async function approversFor(
   orgId: string,
   req: Pick<ApprovalRequest, "requesterId" | "departmentId" | "steps" | "currentStep"> &
-    Partial<Pick<ApprovalRequest, "docType" | "retailPayload">>,
+    Partial<Pick<ApprovalRequest, "docType" | "retailPayload" | "docId">>,
   t: Db = db,
 ): Promise<string[]> {
+  if (req.docType === "production_time") {
+    if (!req.docId || !req.requesterId) return []
+    const rows = await t.execute<{ id: string }>(
+      sql`select id from production_effort_reviewers(${orgId},${req.docId},${req.requesterId})`,
+    )
+    return rows.map((r) => r.id)
+  }
+  if (req.docType === "production_release") {
+    if (!req.docId || !req.requesterId) return []
+    const rows = await t.execute<{ id: string }>(
+      sql`select id from production_reviewers(${orgId},${req.docId},${req.requesterId})`,
+    )
+    return rows.map((r) => r.id)
+  }
   const step = req.steps[req.currentStep]
   if (!step) return []
   const { approvals, modules } = await getFeatures(orgId, t)
@@ -610,9 +626,10 @@ export async function inbox(ctx: ApprovalsContext) {
   const routes = new Map<string, boolean>()
   const mine = []
   for (const r of pending) {
-    const key = r.retailPayload
-      ? null
-      : JSON.stringify([r.steps[r.currentStep], r.requesterId, r.departmentId])
+    const key =
+      r.retailPayload || r.docType === "production_release" || r.docType === "production_time"
+        ? null
+        : JSON.stringify([r.steps[r.currentStep], r.requesterId, r.departmentId])
     let eligible = key ? routes.get(key) : undefined
     if (eligible === undefined) {
       eligible = (await approversFor(ctx.orgId, r)).includes(ctx.user.id)
@@ -773,9 +790,14 @@ export async function notifyApprovers(orgId: string, requestId: string) {
     to,
     type: "approval.needed",
     title: `Approval needed: ${req.title}`,
-    body: `${DOC_TYPE_LABELS[req.docType]} · ${formatMoney(req.amountCents, req.currency)}${
-      req.steps.length > 1 ? ` · step ${req.currentStep + 1} of ${req.steps.length}` : ""
-    }`,
+    body:
+      req.docType === "production_time"
+        ? "Check the stopped timers before output is posted."
+        : req.docType === "production_release"
+          ? "Check the draft and route before release."
+          : `${DOC_TYPE_LABELS[req.docType]} · ${formatMoney(req.amountCents, req.currency)}${
+              req.steps.length > 1 ? ` · step ${req.currentStep + 1} of ${req.steps.length}` : ""
+            }`,
     link: "/approvals",
   })
 }
@@ -819,7 +841,13 @@ export async function approverOptions(orgId: string) {
           .where(eq(hrDepartment.orgId, orgId))
           .orderBy(asc(hrDepartment.name)),
   ])
-  return { people, departments, docTypes: await enabledDocuments(orgId) }
+  return {
+    people,
+    departments,
+    docTypes: (await enabledDocuments(orgId)).filter(
+      (d) => d !== "production_release" && d !== "production_time",
+    ),
+  }
 }
 
 /** Returned after the request commits. The caller must not show a payment or adjustment receipt. */

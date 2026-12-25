@@ -96,7 +96,11 @@ export async function loadMyWork(filters: Filters = {}) {
       detail: [
         DOC_TYPE_LABELS[r.docType],
         requester,
-        amount,
+        r.docType === "production_time"
+          ? "Card time"
+          : r.docType === "production_release"
+            ? "Draft v" + r.category
+            : amount,
         !complete && r.steps.length > 1
           ? "Step " + (r.currentStep + 1) + " of " + r.steps.length
           : null,

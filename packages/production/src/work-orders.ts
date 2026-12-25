@@ -1,14 +1,16 @@
-import { scopedAccess } from "@templates/db/scope"
+import { scopedAccess, siteFilter } from "@templates/db/scope"
 import "server-only"
 
 import { audit } from "@templates/audit"
 import { mulDivRound } from "@templates/core"
 import { db, type TableParams, tableWindow } from "@templates/db"
 import {
+  auditLog,
   bom,
   bomComponent,
   bomOperation,
   location,
+  materialEvent,
   product,
   salesOrder,
   salesOrderLine,
@@ -36,7 +38,6 @@ import {
   supplyForProducts,
 } from "@templates/purchasing"
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm"
-
 import {
   type CompletionInput,
   completionInputSchema,
@@ -52,6 +53,8 @@ import {
   type WorkOrderStatus,
   workOrderInputSchema,
 } from "./definitions"
+import { allocateInputs, materialRegister, requireSettled } from "./materials"
+import { effortFor } from "./performance"
 import {
   conflict,
   type Db,
@@ -65,6 +68,7 @@ import {
   parse,
   type Tx,
 } from "./shared"
+import { checkManaged, orderPlan } from "./shop-floor"
 
 type Source = "manual" | "low_stock" | "sales_order" | "planning"
 
@@ -138,6 +142,8 @@ export async function createWorkOrder(
   return db.transaction(async (tx) => {
     await ownProduct(tx, ctx.orgId, v.productId)
     await ownLocation(tx, ctx.orgId, v.locationId)
+    if (!(await scopedAccess(ctx, "inventory.move", v.locationId, tx)).allowed)
+      throw conflict("You cannot plan at this location.")
     return insertWorkOrder(tx, ctx.orgId, ctx.user.id, {
       productId: v.productId,
       quantityMilli: v.quantity,
@@ -165,10 +171,13 @@ export async function updateWorkOrder(ctx: ProductionContext, id: string, input:
   const v = parse(workOrderInputSchema, input)
   await db.transaction(async (tx) => {
     const wo = await lockWo(tx, ctx.orgId, id)
+    await checkManaged(tx, ctx, wo, "edit")
     if (wo.status !== "draft") throw conflict("Only a draft work order can be changed.")
     if (v.productId !== wo.productId)
       throw invalid({ productId: "Make a new work order for another product" })
     await ownLocation(tx, ctx.orgId, v.locationId)
+    if (!(await scopedAccess(ctx, "inventory.move", v.locationId, tx)).allowed)
+      throw conflict("You cannot plan at this location.")
     const [b] = await tx.select().from(bom).where(eq(bom.id, wo.bomId))
     const comps = b ? await tx.select().from(bomComponent).where(eq(bomComponent.bomId, b.id)) : []
     const ops = b ? await tx.select().from(bomOperation).where(eq(bomOperation.bomId, b.id)) : []
@@ -201,6 +210,7 @@ export async function updateWorkOrder(ctx: ProductionContext, id: string, input:
 export async function releaseWorkOrder(ctx: ProductionContext, id: string) {
   return db.transaction(async (tx) => {
     const wo = await lockWo(tx, ctx.orgId, id)
+    await checkManaged(tx, ctx, wo, "release")
     if (wo.status !== "draft") throw conflict("Only a draft work order can be released.")
     const [row] = await tx
       .update(workOrder)
@@ -248,13 +258,19 @@ async function postMaterials(
       `${wrong.name} uses ${wrong.currency}. The work order currency is ${wo.currency}. Check product prices first.`,
     )
   const byId = new Map(products.map((p) => [p.id, p]))
+  const controlled = wo.policyVersion ? await materialRegister(ctx, wo.id, tx) : []
+  const controls = new Map(controlled.map((m) => [m.productId, m]))
   const manual = new Map<string, number>()
   if (request.kind === "issue") {
     for (const [i, line] of request.items.entries()) {
       const m = materials.find((m) => m.id === line.materialId)
       if (!m || manual.has(m.id))
         throw invalid({ items: "Choose each work order material only once." })
-      if (line.expectedIssuedMilli !== undefined && line.expectedIssuedMilli !== m.issuedMilli)
+      if (
+        (line.expectedIssuedMilli !== undefined && line.expectedIssuedMilli !== m.issuedMilli) ||
+        (line.expectedRevision !== undefined &&
+          line.expectedRevision !== controls.get(m.componentId)?.revision)
+      )
         throw conflict("Materials have changed. Refresh before issuing more stock.")
       if (line.quantity > 0 && !Number.isSafeInteger(m.issuedMilli + line.quantity))
         throw invalid({ [`items.${i}.quantity`]: "Quantity too large." })
@@ -279,6 +295,20 @@ async function postMaterials(
     const issued = m.issuedMilli + take
     let cost = m.issuedCostCents
     if (take > 0) {
+      const line = controls.get(p.id)
+      if (line) {
+        const spent = Math.min(take, line.reservedMilli)
+        if (spent)
+          await tx.insert(materialEvent).values({
+            orgId: ctx.orgId,
+            actorId: ctx.user.id,
+            kind: "release",
+            materialId: m.id,
+            quantityMilli: spent,
+          })
+        items.push({ productId: p.id, quantityMilli: take })
+        continue
+      }
       // Difference of rounded totals avoids losing cents on small split issues.
       cost += costOf(issued, p.costCents) - costOf(m.issuedMilli, p.costCents)
       items.push({ productId: p.id, quantityMilli: take })
@@ -292,22 +322,44 @@ async function postMaterials(
   }
   if (request.kind === "issue" && !items.length)
     throw invalid({ items: "Enter what you're taking" })
-  const low = items.length
-    ? (
-        await issueMany(
-          ctx,
-          { locationId: wo.locationId, items, reason: "used", reference: wo.number },
-          tx,
-        )
-      ).low
-    : []
-  return { total, allocated, low, ids }
+  const { movements, low } = await issueMany(
+    ctx,
+    { locationId: wo.locationId, items, reason: "used", reference: wo.number },
+    tx,
+  )
+  if (controls.size) {
+    for (const movement of movements) {
+      if (!movement) throw notFound()
+      const line = controls.get(movement.productId)
+      if (!line) throw notFound()
+      await tx.insert(materialEvent).values({
+        orgId: ctx.orgId,
+        actorId: ctx.user.id,
+        kind: "issue",
+        materialId: line.materialId,
+        quantityMilli: -movement.quantityMilli,
+        movementId: movement.id,
+      })
+    }
+    return {
+      ...(await allocateInputs(
+        tx,
+        ctx,
+        wo,
+        request.kind === "output" ? request.throughMilli : null,
+      )),
+      low,
+      ids,
+    }
+  }
+  return { total, allocated, low, ids, unsettled: false }
 }
 
 export async function issueMaterials(ctx: ProductionContext, id: string, input: IssueInput) {
   const v = parse(issueInputSchema, input)
   const result = await db.transaction(async (tx) => {
     const wo = await lockWo(tx, ctx.orgId, id)
+    await checkManaged(tx, ctx, wo, "issue")
     if (!["released", "in_progress"].includes(wo.status))
       throw conflict("Release the work order first.")
     if ((await getFeatures(ctx.orgId, tx)).production.consumption !== "manual")
@@ -330,7 +382,7 @@ export async function issueMaterials(ctx: ProductionContext, id: string, input: 
 /**
  * Reports output (and scrap). With backflush, the materials for it are used
  * from stock now; otherwise materials must have been issued. The good units
- * go into stock at what they cost: materials, plus labour and overhead by
+ * go into stock directly or after a separate quality receipt, at cost: materials, plus labour and overhead by
  * the business's costing level. All in one transaction, under a row lock.
  */
 export async function completeWorkOrder(
@@ -344,6 +396,7 @@ export async function completeWorkOrder(
   let touched: string[] = []
   const result = await db.transaction(async (tx) => {
     const wo = await lockWo(tx, ctx.orgId, id)
+    const quality = !!(wo.policyVersion && (await orderPlan(ctx, id, tx))?.standard)
     if (v.idempotencyKey) {
       const [dup] = await tx
         .select()
@@ -355,11 +408,20 @@ export async function completeWorkOrder(
           ),
         )
       if (dup) {
+        if (wo.policyVersion) {
+          const [rights] = await tx.execute(
+            sql`select production_can(${ctx.orgId},${ctx.user.id},'complete',${wo.locationId}) allowed`,
+          )
+          const { modules } = await getFeatures(ctx.orgId, tx)
+          if (!rights?.allowed || !modules.production || !modules.inventory) throw notFound()
+        }
         if (
           dup.workOrderId !== id ||
+          (wo.policyVersion && dup.completedBy !== ctx.user.id) ||
           dup.quantityMilli !== v.quantity ||
           dup.scrapMilli !== v.scrap ||
-          (v.labourMinutes !== null && dup.labourMinutes !== v.labourMinutes)
+          (v.labourMinutes !== null &&
+            (dup.effortVersion !== null || dup.labourMinutes !== v.labourMinutes))
         )
           throw conflict(
             "That submission was used for different production output. Refresh to continue.",
@@ -375,12 +437,29 @@ export async function completeWorkOrder(
       )
     const f = await getFeatures(ctx.orgId, tx)
     const limit = Math.floor((wo.quantityMilli * (100 + f.production.overProducePercent)) / 100)
-    if (wo.producedMilli + v.quantity > limit)
+    if (quality) {
+      if (v.scrap) throw conflict("Submit all units for inspection. Scrap is recorded at disposal.")
+      const [staff] = await tx.execute(
+        sql`select quality_staffed(${ctx.orgId},${wo.locationId},${ctx.user.id},null) ok`,
+      )
+      if (!staff?.ok)
+        throw conflict("Assign another inspector with access to this location before reporting.")
+    }
+    if (wo.producedMilli + wo.heldMilli + v.quantity > limit)
       throw invalid({
-        quantity: `At most ${formatQuantity(Math.max(0, limit - wo.producedMilli))} more can be reported`,
+        quantity: `At most ${formatQuantity(Math.max(0, limit - wo.producedMilli - wo.heldMilli))} more can be reported`,
       })
     const share = v.quantity + v.scrap
-    const prior = wo.producedMilli + wo.scrapMilli
+    const prior = wo.producedMilli + wo.heldMilli + wo.scrapMilli
+    await checkManaged(tx, ctx, wo, "report", share)
+    const effort = wo.routeId ? await effortFor(tx, ctx, id) : null
+    if (effort?.status === "pending")
+      throw conflict("Wait for the card time review before reporting output.")
+    const approved = effort?.status === "approved" ? effort : null
+    if (v.expectedEffort !== undefined && v.expectedEffort !== (approved?.version ?? null))
+      throw conflict("The time review changed. Refresh before reporting output.")
+    if (approved && (approved.qty !== share || v.labourMinutes !== null))
+      throw conflict("Report the exact approved quantity and leave labor minutes blank.")
     const materials = await postMaterials(tx, ctx, wo, {
       kind: "output",
       throughMilli: prior + share,
@@ -389,7 +468,8 @@ export async function completeWorkOrder(
     low = materials.low
     touched = materials.ids
     const totalMaterial = materials.total
-    const finishing = wo.producedMilli + v.quantity >= wo.quantityMilli
+    const finishing =
+      !quality && wo.producedMilli + v.quantity >= wo.quantityMilli && !materials.unsettled
     // Manual issues may cover only this report or several future reports.
     // Never charge previously absorbed inputs twice, even after a mode switch.
     const materialShare = Math.max(
@@ -399,11 +479,14 @@ export async function completeWorkOrder(
 
     // Labour and overhead.
     const minutes =
+      approved?.minutes ??
       v.labourMinutes ??
       mulDivRound(wo.standardMinutes, prior + share, wo.quantityMilli) -
         mulDivRound(wo.standardMinutes, prior, wo.quantityMilli)
     const labour =
-      f.production.costing === "materials" ? 0 : labourCost(minutes, wo.labourRateCents)
+      f.production.costing === "materials"
+        ? 0
+        : (approved?.cents ?? labourCost(minutes, wo.labourRateCents))
     const overhead =
       f.production.costing === "full"
         ? Math.round(((materialShare + labour) * f.production.overheadPercent) / 100)
@@ -418,6 +501,7 @@ export async function completeWorkOrder(
         workOrderId: id,
         quantityMilli: v.quantity,
         scrapMilli: v.scrap,
+        effortVersion: approved?.version,
         labourMinutes: minutes,
         materialCostCents: materialShare,
         labourCostCents: labour,
@@ -428,7 +512,7 @@ export async function completeWorkOrder(
       })
       .returning()
     if (!completion) throw new Error("insert failed")
-    if (v.quantity > 0)
+    if (!quality && v.quantity > 0)
       await receiveMany(
         ctx,
         {
@@ -451,7 +535,7 @@ export async function completeWorkOrder(
       .update(workOrder)
       .set({
         status: finishing ? "completed" : "in_progress",
-        producedMilli: wo.producedMilli + v.quantity,
+        producedMilli: wo.producedMilli + (quality ? 0 : v.quantity),
         scrapMilli: wo.scrapMilli + v.scrap,
         materialCostCents: totalMaterial,
         absorbedMaterialCents: wo.absorbedMaterialCents + materialShare,
@@ -463,19 +547,32 @@ export async function completeWorkOrder(
       })
       .where(eq(workOrder.id, id))
       .returning()
-    await emit(tx, {
-      orgId: ctx.orgId,
-      type: "work_order.completed",
-      payload: {
-        workOrderId: id,
-        productId: wo.productId,
-        producedMilli: v.quantity,
-        unitCostCents: unitCost,
-        finished: finishing,
-      },
-      ref: { type: "work_order", id },
-      actorId: ctx.user.id,
-    })
+    if (quality) {
+      await tx.insert(auditLog).values({
+        orgId: ctx.orgId,
+        actorId: ctx.user.id,
+        actorName: ctx.user.name,
+        actorEmail: ctx.user.email,
+        action: "production_quality.hold",
+        targetType: "work_order",
+        targetId: id,
+        summary: wo.number + " · Reported for inspection",
+        metadata: { completionId: completion.id, quantityMilli: v.quantity },
+      })
+    } else
+      await emit(tx, {
+        orgId: ctx.orgId,
+        type: "work_order.completed",
+        payload: {
+          workOrderId: id,
+          productId: wo.productId,
+          producedMilli: v.quantity,
+          unitCostCents: unitCost,
+          finished: finishing,
+        },
+        ref: { type: "work_order", id },
+        actorId: ctx.user.id,
+      })
     return { completion, workOrder: row ?? wo, replay: false as const }
   })
   if (!result.replay) {
@@ -486,20 +583,34 @@ export async function completeWorkOrder(
 }
 
 /** Finishes early: what was made is all that will be. */
-export async function closeWorkOrder(ctx: ProductionContext, id: string) {
+export async function closeWorkOrder(ctx: ProductionContext, id: string, reason?: string) {
   const wo = await db.transaction(async (tx) => {
     const wo = await lockWo(tx, ctx.orgId, id)
-    if (wo.status !== "in_progress")
-      throw conflict("Only a work order in progress can be closed early.")
+    await checkManaged(tx, ctx, wo, "close")
+    await requireSettled(tx, ctx, wo)
+    if (wo.heldMilli) throw conflict("Resolve held output in Quality before closing.")
+    const short =
+      wo.producedMilli < wo.quantityMilli &&
+      wo.policyVersion &&
+      (await orderPlan(ctx, id, tx))?.standard
+    const shortReason = short && typeof reason === "string" ? reason.trim() : null
+    if (short && (!shortReason || shortReason.length > 500))
+      throw conflict("Give a reason for closing short (up to 500 characters).")
+    if (wo.status !== "in_progress") throw conflict("Only a work order in progress can be closed.")
     await tx
       .update(workOrder)
-      .set({ status: "completed", completedAt: new Date() })
+      .set({ status: "completed", completedAt: new Date(), shortReason })
       .where(eq(workOrder.id, id))
     return wo
   })
-  await audit(ctx, "work_order.closed", `Closed ${wo.number} early`, {
-    target: { type: "work_order", id },
-  })
+  await audit(
+    ctx,
+    "work_order.closed",
+    `Closed ${wo.number}${wo.producedMilli < wo.quantityMilli ? " early" : ""}`,
+    {
+      target: { type: "work_order", id },
+    },
+  )
 }
 
 /** Cancels a work order nothing has been used or made for. */
@@ -508,6 +619,8 @@ export async function cancelWorkOrder(ctx: ProductionContext, id: string, reason
   if (!why) throw invalid({ reason: "Say why" })
   const wo = await db.transaction(async (tx) => {
     const wo = await lockWo(tx, ctx.orgId, id)
+    await checkManaged(tx, ctx, wo, "close")
+    await requireSettled(tx, ctx, wo)
     if (!["draft", "released"].includes(wo.status))
       throw conflict("Materials have been used or output reported. Close it instead.")
     await tx
@@ -524,6 +637,7 @@ export async function cancelWorkOrder(ctx: ProductionContext, id: string, reason
 export async function deleteWorkOrder(ctx: ProductionContext, id: string) {
   await db.transaction(async (tx) => {
     const wo = await lockWo(tx, ctx.orgId, id)
+    await checkManaged(tx, ctx, wo, "edit")
     if (wo.status !== "draft") throw conflict("Only a draft can be deleted. Cancel it instead.")
     await tx.delete(workOrder).where(eq(workOrder.id, id))
   })
@@ -534,6 +648,7 @@ export async function deleteWorkOrder(ctx: ProductionContext, id: string) {
 export async function listWorkOrders(
   orgId: string,
   opts: {
+    user?: { id: string }
     table?: TableParams
     status?: WorkOrderStatus | WorkOrderStatus[]
     productId?: string
@@ -569,6 +684,7 @@ export async function listWorkOrders(
     .where(
       and(
         pagination.search,
+        siteFilter({ orgId, user: opts.user }, "inventory.move", workOrder.locationId),
         eq(workOrder.orgId, orgId),
         statuses ? inArray(workOrder.status, statuses) : undefined,
         opts.productId && isUuid(opts.productId)
@@ -688,7 +804,7 @@ function remainingMaterial(wo: WorkOrder, m: typeof workOrderMaterial.$inferSele
  */
 export async function materialsPlan(
   orgId: string,
-  opts: { workOrderIds?: string[]; releasedFor?: string } = {},
+  opts: { workOrderIds?: string[]; releasedFor?: string; user?: { id: string } } = {},
   t: Db = db,
 ) {
   const rows = await t
@@ -698,6 +814,7 @@ export async function materialsPlan(
     .where(
       and(
         eq(workOrder.orgId, orgId),
+        siteFilter({ orgId, user: opts.user }, "inventory.move", workOrder.locationId),
         inArray(workOrder.status, opts.releasedFor ? ["released", "in_progress"] : OPEN),
         opts.workOrderIds ? inArray(workOrder.id, opts.workOrderIds.filter(isUuid)) : undefined,
       ),
@@ -792,7 +909,9 @@ async function requestShortagesIn(
   await lockReplenishment(tx, ctx.orgId)
   const f = await getFeatures(ctx.orgId, tx)
   if (!f.modules.purchasing) throw conflict("Enable Purchasing before requesting materials.")
-  const plan = (await materialsPlan(ctx.orgId, opts, tx)).filter((p) => p.toRequestMilli > 0)
+  const plan = (await materialsPlan(ctx.orgId, { ...opts, user: ctx.user }, tx)).filter(
+    (p) => p.toRequestMilli > 0,
+  )
   if (!plan.length) return null
   const r = await createRequest(
     ctx,
@@ -815,7 +934,7 @@ async function requestShortagesIn(
 export async function planSubassemblies(ctx: ProductionContext) {
   return db.transaction(async (tx) => {
     await lockReplenishment(tx, ctx.orgId)
-    const plan = (await materialsPlan(ctx.orgId, {}, tx)).filter(
+    const plan = (await materialsPlan(ctx.orgId, { user: ctx.user }, tx)).filter(
       (p) => p.shortageMilli > 0 && p.replenishment !== "buy" && p.hasBom,
     )
     const made: WorkOrder[] = []
@@ -962,11 +1081,16 @@ export async function workOrdersForSalesOrder(
 }
 
 /** Counts for the production overview. */
-export async function productionSummary(orgId: string) {
+export async function productionSummary(orgId: string, user?: { id: string }) {
   const rows = await db
     .select({ status: workOrder.status, n: sql<number>`count(*)::int`.mapWith(Number) })
     .from(workOrder)
-    .where(eq(workOrder.orgId, orgId))
+    .where(
+      and(
+        eq(workOrder.orgId, orgId),
+        siteFilter({ orgId, user }, "inventory.move", workOrder.locationId),
+      ),
+    )
     .groupBy(workOrder.status)
   const n = (s: string) => rows.find((r) => r.status === s)?.n ?? 0
   return {

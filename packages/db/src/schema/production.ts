@@ -7,6 +7,7 @@ import {
   index,
   integer,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   unique,
@@ -15,7 +16,7 @@ import {
 } from "drizzle-orm/pg-core"
 
 import { organization, user } from "./auth"
-import { location, product } from "./inventory"
+import { location, product, stockMovement } from "./inventory"
 import { salesOrder } from "./orders"
 
 const orgId = () =>
@@ -145,6 +146,9 @@ export const workOrder = pgTable(
     number: text("number").notNull(),
     productId: uuid("product_id").notNull(),
     bomId: uuid("bom_id").notNull(),
+    policyVersion: integer("policy_version"),
+    routeId: uuid("route_id"),
+    draftRevision: integer("draft_revision").notNull().default(1),
     status: text("status", { enum: WORK_ORDER_STATUSES }).notNull().default("draft"),
     source: text("source", { enum: WORK_ORDER_SOURCES }).notNull().default("manual"),
     /** Made for this customer order (make to order). */
@@ -153,11 +157,14 @@ export const workOrder = pgTable(
     /** Where materials come from and output goes. */
     locationId: uuid("location_id").notNull(),
     quantityMilli: bigint("quantity_milli", { mode: "number" }).notNull(),
+    heldMilli: bigint("held_milli", { mode: "number" }).notNull().default(0),
+    shortReason: text("short_reason"),
     producedMilli: bigint("produced_milli", { mode: "number" }).notNull().default(0),
     scrapMilli: bigint("scrap_milli", { mode: "number" }).notNull().default(0),
     dueOn: date("due_on"),
     currency: text("currency").notNull(),
     /** Planned labour for the whole quantity, from the recipe. */
+    estimateCents: bigint("estimate_cents", { mode: "number" }),
     standardMinutes: integer("standard_minutes").notNull().default(0),
     /** Average labour rate per hour, from the recipe. */
     labourRateCents: bigint("labour_rate_cents", { mode: "number" }).notNull().default(0),
@@ -185,6 +192,19 @@ export const workOrder = pgTable(
     uniqueIndex("work_order_sales_line_uq")
       .on(t.salesOrderLineId)
       .where(sql`${t.salesOrderLineId} is not null and ${t.status} <> 'cancelled'`),
+    foreignKey({
+      columns: [t.orgId, t.policyVersion],
+      foreignColumns: [productionPolicy.orgId, productionPolicy.version],
+    }),
+    foreignKey({
+      columns: [t.routeId, t.orgId, t.bomId, t.locationId],
+      foreignColumns: [
+        productionRoute.id,
+        productionRoute.orgId,
+        productionRoute.bomId,
+        productionRoute.locationId,
+      ],
+    }),
     unique("work_order_id_org_uq").on(t.id, t.orgId),
     foreignKey({
       name: "work_order_product_fk",
@@ -251,6 +271,7 @@ export const workOrderCompletion = pgTable(
     materialCostCents: bigint("material_cost_cents", { mode: "number" }).notNull(),
     labourCostCents: bigint("labour_cost_cents", { mode: "number" }).notNull(),
     overheadCostCents: bigint("overhead_cost_cents", { mode: "number" }).notNull(),
+    effortVersion: integer("effort_version"),
     unitCostCents: bigint("unit_cost_cents", { mode: "number" }).notNull(),
     idempotencyKey: text("idempotency_key"),
     completedBy: uuid("completed_by").references(() => user.id, { onDelete: "set null" }),
@@ -273,3 +294,269 @@ export type Bom = typeof bom.$inferSelect
 export type WorkOrder = typeof workOrder.$inferSelect
 export type WorkOrderMaterial = typeof workOrderMaterial.$inferSelect
 export type WorkOrderStatus = (typeof WORK_ORDER_STATUSES)[number]
+
+// Shop floor versions are append-only. Execution checks live membership, not historical role labels.
+export const productionPolicy = pgTable(
+  "production_policy",
+  {
+    orgId: orgId(),
+    version: integer().notNull(),
+    preset: text({ enum: ["basic", "standard", "advanced"] }).notNull(),
+    cards: boolean().notNull(),
+    review: boolean().notNull(),
+    standard: text("standard"),
+    equipment: boolean().notNull().default(false),
+    materials: boolean().notNull().default(false),
+    createdBy: uuid("created_by").notNull(),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [primaryKey({ columns: [t.orgId, t.version] })],
+)
+
+export const productionStation = pgTable(
+  "production_station",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    orgId: orgId(),
+    locationId: uuid("location_id").notNull(),
+    name: text().notNull(),
+    createdBy: uuid("created_by").notNull(),
+  },
+  (t) => [
+    unique().on(t.id, t.orgId, t.locationId),
+    uniqueIndex("station_name").on(t.orgId, t.locationId, sql`lower(${t.name})`),
+    foreignKey({ columns: [t.locationId, t.orgId], foreignColumns: [location.id, location.orgId] }),
+  ],
+)
+
+export const productionRoute = pgTable(
+  "production_route",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    orgId: orgId(),
+    bomId: uuid("bom_id").notNull(),
+    locationId: uuid("location_id").notNull(),
+    version: integer().notNull(),
+    stations: uuid().array().notNull(),
+    createdBy: uuid("created_by").notNull(),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [
+    unique().on(t.orgId, t.bomId, t.locationId, t.version),
+    unique().on(t.id, t.orgId, t.bomId, t.locationId),
+    foreignKey({ columns: [t.locationId, t.orgId], foreignColumns: [location.id, location.orgId] }),
+    foreignKey({ columns: [t.bomId, t.orgId], foreignColumns: [bom.id, bom.orgId] }),
+  ],
+)
+
+export const productionCard = pgTable(
+  "production_card",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    orgId: uuid("org_id").notNull(),
+    workOrderId: uuid("work_order_id").notNull(),
+    locationId: uuid("location_id").notNull(),
+    stationId: uuid("station_id").notNull(),
+    step: integer().notNull(),
+    operation: text().notNull(),
+    assignee: uuid(),
+    revision: integer().notNull().default(0),
+    done: bigint({ mode: "number" }).notNull().default(0),
+  },
+  (t) => [
+    unique().on(t.id, t.orgId),
+    unique().on(t.workOrderId, t.step),
+    index("production_assigned").on(t.orgId, t.assignee),
+    foreignKey({
+      columns: [t.workOrderId, t.orgId],
+      foreignColumns: [workOrder.id, workOrder.orgId],
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [t.stationId, t.orgId, t.locationId],
+      foreignColumns: [productionStation.id, productionStation.orgId, productionStation.locationId],
+    }),
+  ],
+)
+
+export const productionTime = pgTable(
+  "production_time",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    orgId: uuid("org_id").notNull(),
+    cardId: uuid("card_id").notNull(),
+    operatorId: uuid("operator_id").notNull(),
+    started: timestamp({ withTimezone: true }).default(sql`clock_timestamp()`).notNull(),
+    stopped: timestamp({ withTimezone: true }),
+    quantity: bigint({ mode: "number" }).notNull().default(0),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.cardId, t.orgId],
+      foreignColumns: [productionCard.id, productionCard.orgId],
+    }).onDelete("cascade"),
+    uniqueIndex("one_active_operator").on(t.orgId, t.operatorId).where(sql`${t.stopped} is null`),
+    uniqueIndex("one_active_timer").on(t.cardId).where(sql`${t.stopped} is null`),
+    index("production_segments").on(t.cardId, t.started),
+  ],
+)
+
+/** One immutable record per allocation. Use and return refer to the actual issue lot. */
+export const materialEvent = pgTable(
+  "production_material_event",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    orgId: orgId(),
+    materialId: uuid("material_id").notNull(),
+    kind: text({ enum: ["reserve", "release", "issue", "use", "return"] }).notNull(),
+    quantityMilli: bigint("quantity_milli", { mode: "number" }).notNull(),
+    costCents: bigint("cost_cents", { mode: "number" }).notNull().default(0),
+    issueId: uuid("issue_id"),
+    movementId: uuid("movement_id").references(() => stockMovement.id),
+    commandKey: uuid("command_key"),
+    actorId: uuid("actor_id").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .default(sql`clock_timestamp()`)
+      .notNull(),
+  },
+  (t) => [
+    foreignKey({
+      name: "material_event_line_fk",
+      columns: [t.materialId, t.orgId],
+      foreignColumns: [workOrderMaterial.id, workOrderMaterial.orgId],
+    }).onDelete("cascade"),
+    foreignKey({ name: "material_event_issue_fk", columns: [t.issueId], foreignColumns: [t.id] }),
+    uniqueIndex("material_event_command").on(t.orgId, t.commandKey),
+    uniqueIndex("material_event_move").on(t.movementId),
+    index("material_event_line").on(t.materialId, t.createdAt),
+    index("material_event_source").on(t.issueId),
+  ],
+)
+
+// One immutable node per quantity split. Only receive/dispose are terminal.
+export const qualityEvent = pgTable(
+  "production_quality_event",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    orgId: orgId(),
+    completionId: uuid("completion_id")
+      .notNull()
+      .references(() => workOrderCompletion.id, { onDelete: "cascade" }),
+    sourceId: uuid("source_id"),
+    kind: text({
+      enum: ["hold", "pass", "rework", "reject", "repair", "dispose", "receive"],
+    }).notNull(),
+    quantityMilli: bigint("quantity_milli", { mode: "number" }).notNull(),
+    costCents: bigint("cost_cents", { mode: "number" }).notNull().default(0),
+    extraCents: bigint("extra_cents", { mode: "number" }).notNull().default(0),
+    minutes: integer().notNull().default(0),
+    note: text(),
+    actorId: uuid("actor_id").notNull(),
+    commandKey: uuid("command_key"),
+    revision: integer().notNull().default(0),
+    movementId: uuid("movement_id").references(() => stockMovement.id),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .default(sql`clock_timestamp()`),
+  },
+  (t) => [
+    foreignKey({ columns: [t.sourceId], foreignColumns: [t.id], name: "quality_source_fk" }),
+    uniqueIndex("quality_command").on(t.orgId, t.commandKey),
+    uniqueIndex("quality_receipt").on(t.movementId),
+    uniqueIndex("quality_report").on(t.completionId).where(sql`${t.sourceId} is null`),
+    uniqueIndex("quality_split").on(t.sourceId, t.revision),
+    index("quality_history").on(t.completionId, t.createdAt),
+  ],
+)
+
+export const productionMachine = pgTable(
+  "production_machine",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    orgId: orgId(),
+    locationId: uuid("location_id").notNull(),
+    stationId: uuid("station_id").notNull(),
+    name: text().notNull(),
+    setup: integer().notNull(),
+    createdBy: uuid("created_by").notNull(),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [
+    unique().on(t.id, t.orgId),
+    uniqueIndex("production_machine_name").on(t.locationId, sql`lower(${t.name})`),
+    foreignKey({
+      columns: [t.stationId, t.orgId, t.locationId],
+      foreignColumns: [productionStation.id, productionStation.orgId, productionStation.locationId],
+    }),
+  ],
+)
+
+const machineRecord = () => ({
+  id: uuid().primaryKey().defaultRandom(),
+  orgId: orgId(),
+  machineId: uuid("machine_id").notNull(),
+  starts: timestamp({ withTimezone: true }).notNull(),
+  createdBy: uuid("created_by").notNull(),
+  createdAt: timestamps.createdAt,
+})
+export const productionShift = pgTable(
+  "production_shift",
+  {
+    ...machineRecord(),
+    ends: timestamp({ withTimezone: true }).notNull(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.machineId, t.orgId],
+      foreignColumns: [productionMachine.id, productionMachine.orgId],
+    }).onDelete("cascade"),
+  ],
+)
+
+export const productionService = pgTable(
+  "production_service",
+  {
+    ...machineRecord(),
+    ends: timestamp({ withTimezone: true }),
+    reason: text().notNull(),
+    commandKey: uuid("command_key"),
+    cleared: timestamp({ withTimezone: true }),
+    clearedBy: uuid("cleared_by"),
+    resolution: text(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.machineId, t.orgId],
+      foreignColumns: [productionMachine.id, productionMachine.orgId],
+    }).onDelete("cascade"),
+    unique().on(t.machineId, t.starts),
+    unique().on(t.orgId, t.commandKey),
+    uniqueIndex("production_one_breakdown")
+      .on(t.machineId)
+      .where(sql`${t.ends} is null and ${t.cleared} is null`),
+  ],
+)
+
+export const productionSlot = pgTable(
+  "production_slot",
+  {
+    ...machineRecord(),
+    ends: timestamp({ withTimezone: true }).notNull(),
+    cardId: uuid("card_id").notNull(),
+    booking: uuid().notNull(),
+    released: timestamp({ withTimezone: true }),
+    reason: text(),
+    serviceId: uuid("service_id").references(() => productionService.id),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.machineId, t.orgId],
+      foreignColumns: [productionMachine.id, productionMachine.orgId],
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [t.cardId, t.orgId],
+      foreignColumns: [productionCard.id, productionCard.orgId],
+    }).onDelete("cascade"),
+    index("production_booking").on(t.booking),
+    index("production_card_slots").on(t.cardId, t.createdAt),
+  ],
+)

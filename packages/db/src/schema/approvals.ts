@@ -31,6 +31,8 @@ export const APPROVAL_DOC_TYPES = [
   "discount",
   "pos_refund",
   "stock_variance",
+  "production_time",
+  "production_release",
 ] as const
 export const APPROVER_TYPES = ["role", "user", "manager", "department_head"] as const
 export const APPROVAL_STATUSES = ["pending", "approved", "rejected", "cancelled"] as const

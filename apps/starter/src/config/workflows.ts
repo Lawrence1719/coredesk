@@ -1,6 +1,8 @@
 import type { Permissions } from "@templates/auth/permissions"
 import type { Features } from "@templates/features"
 
+import { operatingWorkflows } from "./operating-workflows"
+
 type Retail = "pos" | "inventory"
 export type Step = {
   id: string
@@ -9,13 +11,15 @@ export type Step = {
   title: string
   detail: string
   href?: string
-  access?: Permissions | "assigned" | "automatic"
+  access?: Permissions | "assigned" | "automatic" | "pos-performance"
+  independentReview?: boolean
+  stockAccess?: "site" | "move"
   siteRight?: `${Retail}.${"approve" | "execute" | "direct"}`
 }
 
 // The ordered steps define the main path. A branch can point back to a step
 // or end the process. IDs are local to a workflow.
-type Branch = { from: string; to?: string; when: string; outcome: string }
+type Branch = { from: string; to?: string; when: string; outcome: string; via?: Step }
 export type Workflow = {
   id: string
   title: string
@@ -166,7 +170,16 @@ function review(title: string): Step {
   }
 }
 
-export function workflows(features: Features): Workflow[] {
+export function workflows(
+  features: Features,
+  floor?: {
+    cards: boolean
+    review: boolean
+    materials?: boolean
+    quality?: boolean
+    equipment?: boolean
+  },
+): Workflow[] {
   const enabled = features.approvals.enabled
   const { purchasing, payables } = features
   const quotes =
@@ -223,8 +236,23 @@ export function workflows(features: Features): Workflow[] {
           when: "Next customer",
           outcome: "Start another sale on the same open shift.",
         },
+        {
+          from: "sell",
+          when: "Payment confirmed",
+          outcome: features.modules.inventory
+            ? "CoreDesk records the receipt and money in, and deducts tracked items at the register location. Services and untracked items do not move stock. Check Stock replenishment for low items."
+            : "CoreDesk records the receipt and money in. With Inventory off, sell services or untracked goods only.",
+        },
+        {
+          from: "sell",
+          when: "Review sales",
+          outcome: features.automation.posJournal
+            ? "See POS accounting for tax, costs and gross profit. Refresh the dashboard to see the latest posted figures."
+            : "The optional POS journal is off. Cash flow still records receipts. Enabling the journal later does not post past sales.",
+        },
       ],
     },
+    ...operatingWorkflows(features, floor),
     {
       id: "leave",
       title: "Leave requests",
@@ -271,6 +299,13 @@ export function workflows(features: Features): Workflow[] {
           to: "result",
           when: "Declined",
           outcome: "The requested days are not deducted.",
+        },
+        {
+          from: "review",
+          when: "Approved",
+          outcome: features.modules.bookings
+            ? "Approved days affect payroll and block linked staff availability. Resolve conflicting bookings before approval."
+            : "Check approved days when preparing payroll. A locked run does not recalculate.",
         },
       ],
     },
@@ -446,7 +481,10 @@ export function workflows(features: Features): Workflow[] {
           stage: "Confirm",
           lane: "Sales rep",
           title: "Confirm the order",
-          detail: "Check the lines and delivery details before confirming.",
+          detail:
+            features.modules.production && features.production.workOrdersFromSalesOrders
+              ? "Check delivery details. Confirmation can draft work orders for made-to-order items."
+              : "Check the lines and delivery details before confirming.",
           href: "/orders",
           access: { order: ["confirm"] },
         },

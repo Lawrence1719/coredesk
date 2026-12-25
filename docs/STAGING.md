@@ -75,3 +75,12 @@ not deleted. Public registration is disabled while the mode is on.
 To stop visitor access, remove the variable and redeploy. This restores normal
 registration and login; it does not remove any data. To keep registration closed,
 take the demo offline instead. No scheduled reset or cleanup of business records runs.
+
+## Production module recovery
+
+Run `pnpm --filter @templates/tests run pilot:production` from the repository root with Docker or OrbStack running. This [local rehearsal](../tests/README.md#production-recovery-rehearsal) needs no hosted credentials. It is not a backup of a deployed business.
+
+- **Before rollout:** take a recoverable backup, record the release revision and migration level, and confirm the intended database. Apply migrations through [0053](../packages/db/drizzle/0053_production_pause.sql) in order before serving this version. Check a Basic release and a managed order in an isolated preview.
+- **To stop using advanced settings:** follow the [operator workflow](design/2026-12-25-production-workflows.md#current-workflow--pause-and-recover-production). Keep the schema and a build that understands existing cards, approvals, issues and holds. Do not roll back to a writer that treats held goods as accepted.
+- **For suspected data loss:** stop writes and background deliveries, preserve the source and record the cutoff. Restore to a separate, isolated database with outbound integrations disabled. Compare migration history, orders, cards, material balances, receipts, stock movements, inspection decisions, costs, event IDs and delivery states at the same cutoff. Reconcile later transactions and external effects before switching traffic; never blindly replay deliveries.
+- **Resume:** check site permissions and pending reviews, compare accepted stock and WIP with the production lead, then resume one writer and monitor the first posting and event delivery. If anything differs, keep writes paused and investigate. Do not use the disposable test reset on a shared database.

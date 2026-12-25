@@ -4,6 +4,8 @@ Agreed direction · design details in draft · 2026-12-23 · Baseline: `0f3230c`
 
 **First release test:** A shop owner selects Inventory and Point of Sale (POS), receives ten units, sells three, and returns one to stock. The receipt, drawer and eight remaining units agree. Nobody sets up CRM, HR, Tasks, Invoicing or Accounting. The same release also works for a stockroom with no till and a cashier with no warehouse.
 
+**Production expansion · 26 December 2026 · P1–P7 verified locally:** [Business workflows and worked examples](2026-12-25-production-workflows.md) · [Architecture, decisions and acceptance stages](specs/2026-12-25-production-expansion-design.md). The [operator manual](../manual/index.html#production) covers setup, independent release review, job cards, dated planning, reservations, unused returns, inspection, rework, accepted receipts, machine bookings, downtime, card time review, cost reconciliation and attendance comparison. The [synthetic pilot and recovery rehearsal](VERIFICATION.md#production-pilot-and-recovery) did not enroll a live business.
+
 ## 1. Product goal
 
 The product brief asks for one reusable system, available hosted or dedicated, with only the business functions each organization chooses. An industry is a useful starting configuration, not a permanent choice or a separate codebase.

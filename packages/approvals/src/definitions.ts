@@ -12,6 +12,8 @@ export const APPROVAL_DOC_TYPES = [
   "discount",
   "pos_refund",
   "stock_variance",
+  "production_time",
+  "production_release",
 ] as const
 export type ApprovalDocType = (typeof APPROVAL_DOC_TYPES)[number]
 
@@ -23,6 +25,8 @@ export const DOC_TYPE_LABELS: Record<ApprovalDocType, string> = {
   discount: "Discounts",
   pos_refund: "POS refunds",
   stock_variance: "Stock count variances",
+  production_time: "Production card time",
+  production_release: "Work order releases",
 }
 
 export const APPROVER_TYPES = ["role", "user", "manager", "department_head"] as const
@@ -70,7 +74,12 @@ const stepSchema = z
 
 export const ruleInputSchema = z
   .object({
-    docType: z.enum(APPROVAL_DOC_TYPES),
+    docType: z
+      .enum(APPROVAL_DOC_TYPES)
+      .refine(
+        (v): boolean => v !== "production_release" && v !== "production_time",
+        "Use Production setup for work order releases.",
+      ),
     name: z.string().trim().min(1, "Give the rule a name").max(120),
     /** From this amount up. Empty means any amount. */
     minAmount: z

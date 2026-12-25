@@ -101,10 +101,36 @@
       <p>Press <strong>⌘K</strong> on Mac or <strong>Ctrl+K</strong> elsewhere. Type at least two characters, use the arrows and press Enter. Check the result group: a page opens a workspace, a record opens its details, and a file may download.</p>
       <p>Choose <strong>+ New</strong> to create an available customer, product, invoice draft, expense or task. Mobile uses the plus button. Choose <strong>View</strong> to check the saved record or <strong>Done</strong> to return. If a form has changed in another tab, reload and review before saving.</p>
       <h2>Track handovers</h2>
-      <p><strong>My Work</strong> gathers work for you. Open an item for the actual action. <strong>Workflow map → My access</strong> shows which steps you can perform. Previewing another role does not give you that role.</p>
+      <p><strong>My Work</strong> gathers work for you. Open an item for the actual action. <a href="#workflows">Workflow map → My access</a> highlights steps your permissions cover. Previewing another role does not give you that role.</p>
       <figure><a href="../design/desk/my-work-owner.png"><img loading="lazy" width="1360" height="1000" src="../design/desk/my-work-owner.png" alt="My Work links to the source records that need attention."></a><figcaption>My Work links to the source records that need attention.</figcaption></figure>
       <h2>Manage notifications</h2>
       <p>Open the bell or <strong>Notifications</strong>. Snooze a reminder until tomorrow or for seven days to revisit it. Snoozing does not change the source deadline. Use <strong>Settings → Notification settings</strong> for delivery preferences. Check the current business when investigating a missing reminder.</p>
+    </article>
+
+    <article id="workflows" data-group="Getting started" data-nav="Workflow map" data-keys="workflow handoff responsibilities automatic role guide stock replenishment payroll collections production costing">
+      <h1>Follow a workflow across teams</h1>
+      <p>Open <strong>Desk → Workflow map</strong> and choose a workflow. Read the numbered steps in order. The role names describe the work, not the person assigned to a particular record. On a phone, follow the steps from top to bottom.</p>
+      <h2>Find the next person or action</h2>
+      <ul>
+        <li>Choose <strong>My access</strong> to highlight steps covered by your permissions. A link opens a screen, not a particular record. Site restrictions and review assignments still apply.</li>
+        <li>Choose a role to see its responsibilities. A lock means you need other access. <strong>Automatic</strong> means CoreDesk handles the step. Check the resulting record before repeating an action.</li>
+        <li>Read <strong>Other paths</strong> for exceptions, such as a returned pay run or partial payment. Follow <strong>Related workflow</strong> to continue in another process when available.</li>
+      </ul>
+      <h2>Trace a sale through stock and finance</h2>
+      <p>Suppose you have five tracked bags, a reorder point of three and no other stock. Sell two at $5 each with a recorded cost of $3 each, no tax and no discount.</p>
+      <ol>
+        <li><a href="#till">Register sales</a>: the cashier confirms $10. Check the receipt and the two-unit issue at the register’s location. Three bags remain. Do not issue them again.</li>
+        <li><a href="#inventory">Stock replenishment</a>: the total has reached the reorder point. Check incoming supply. Depending on settings, look for a reorder task, a draft <a href="#purchasing">purchase request</a> for bought items or a draft <a href="#production">work order</a> for items made for stock. A draft does not refill stock.</li>
+        <li><a href="#finance">POS accounting</a>: if the journal was on at checkout, refresh the dashboard. For this sale, $10 in net sales less $6 in tracked cost gives $4 gross profit. If the customer returns an item, follow <a href="#refunds">POS refunds</a>. Only restocked goods return to inventory.</li>
+      </ol>
+      <h2>Check other handovers</h2>
+      <ul>
+        <li><a href="#payroll">Payroll</a>: one HR manager submits and another approves. Use HR, not Inbox. Only record payment after the actual payout.</li>
+        <li><a href="#bookings">Booking payments</a> and <a href="#memberships">Membership payments</a>: choose the visit or period that is still due. If it has a linked <a href="#invoices">invoice</a>, collect there instead.</li>
+        <li><a href="#production">Production work orders</a>: check whether materials are issued manually or consumed with output. On inspected orders, follow passed units to receipt. See <strong>Other paths</strong> for repairs and disposal.</li>
+        <li><a href="#jobs">Job costing</a>: record materials on the customer job, correct mistakes before closing and check whether sign-off is required.</li>
+      </ul>
+      <p>Missing a guide? Check the active business, enabled modules and your access to the source page. POS accounting also requires the journal to be on. Use My Work or Inbox for live assignments.</p>
     </article>
 
     <article id="modules" data-group="Getting started" data-nav="Choose modules" data-keys="features install presets onboarding switches enable disable">
@@ -542,20 +568,102 @@
       <p>Record customer sign-off when required. Complete the job and create the final invoice once. For a fixed price of 1,000 and an invoiced deposit of 200, expect 800 before any other adjustments. Check the status of both invoices to see what was actually paid.</p>
     </article>
 
-    <article id="production" data-group="Services &amp; operations" data-nav="Production" data-keys="manufacturing bom recipes work orders planning material scrap backflush">
+    <article id="production" data-group="Services &amp; operations" data-nav="Production" data-keys="manufacturing performance variance cost statement yield efficiency utilization attendance machine shift schedule capacity maintenance breakdown downtime service booking bom recipes work orders planning material scrap backflush workstation station route dispatch job card timer handoff approval release review basic standard advanced wip work in progress reserve reservations returns due mrp inspection quality control rework disposal rejection held pass receipt">
       <h1>Make stock from a recipe</h1>
       <p>Production turns materials into finished inventory. Set up the input and output products and check units, locations and costs before starting.</p>
       <h2>Define the recipe</h2>
       <p>In <strong>Production → Recipes</strong>, select the output product. Define a batch size, materials, scrap allowance and work steps with time and rates. Check the active version and unit cost. Made inputs use their recipes and bought inputs use their product cost.</p>
+      <h2>Choose how new orders run</h2>
+      <p>In <strong>Production → Production setup</strong>, a production manager can choose a starting preset. <strong>Basic</strong> is the default: release directly without job cards. <strong>Standard</strong> adds job cards. <strong>Advanced</strong> adds cards and a separate release review. For any preset, turn on <strong>Track materials &amp; WIP</strong> if you want to hold stock and account for unused inputs. It starts off and does not change when you select another preset. Adjust the switches, then choose <strong>Save settings</strong>. You can require review without using cards.</p>
+      <p>For any preset, choose <strong>Require final inspection</strong> to keep reported batches out of sellable stock. This also turns on material tracking. Enter the <strong>Final inspection standard</strong> (for example, “Bore 10 ± 0.1 mm, no burrs”). This is one written standard for all new orders in the business. Before saving, check that each location has a second person who can inspect and someone who can receive passed goods.</p>
+      <p>Choose <strong>Require machine bookings</strong> if machines limit how much work you can run. This also turns on job cards. Save the settings, then add machines and shifts. To stop scheduling new orders, clear this switch before turning off cards.</p>
+      <p>The settings apply to new drafts only. Existing orders keep their original plan, including unfinished cards if you switch back to Basic. For a specific order, check <strong>Execution plan</strong> rather than assuming the current settings apply.</p>
+      <h2>Pause and resume work</h2>
+      <p>To simplify <strong>new drafts</strong>, choose Basic, check the optional switches and save. To pause the <strong>whole module</strong>, stop timers and note open orders, issued materials and held batches first. Finish outstanding work where possible. An owner can switch Production off in <strong>Settings → Modules</strong>. No output can be posted while it is off.</p>
+      <ol>
+        <li>After the owner switches Production back on, refresh and open the original work order. Read <strong>Execution plan</strong>. Complete any pending review and resume only unfinished operations.</li>
+        <li>Check <strong>Quality control</strong> for held batches. If two pieces were awaiting inspection, neither is available to sell. Inspect them, then receive the passed quantity once. Do not report them a second time.</li>
+        <li>Compare receipts with <strong>Inventory → Stock movements</strong> and the order’s costs in <strong>Performance</strong>. Review shortages in <strong>Planning</strong> before raising new work. Alerts handled while Production was off will not automatically create orders later.</li>
+      </ol>
+      <h2>Set up a route for job cards</h2>
+      <ol>
+        <li>List recipe operations in the order they happen, for example Cut, then Drill. In Production setup, choose the stock location. Enter each workstation name and choose <strong>Add station</strong>.</li>
+        <li>Choose the recipe version, assign one station to each operation and choose <strong>Publish route</strong>. Repeat for each location and version you use. A station can handle more than one operation.</li>
+        <li>If the draft predates the route, choose <strong>Apply latest route</strong> on the order. If the original recipe has no operations, save a new recipe version with steps and replace the unused draft. Released orders cannot switch routes.</li>
+      </ol>
       <h2>Plan and release</h2>
       <p>Create a draft under <strong>Work orders</strong>. Verify quantity, copied requirements, planned labor and locations. In <strong>Planning</strong>, compare remaining demand with on-hand stock, inbound purchases and other work orders. Request missing bought parts or plan made parts.</p>
+      <p>If review is required, choose <strong>Send for review</strong>. A different person with Production read and review rights and access at this location checks the draft in <a href="#approvals">Approvals</a>. This check applies even when general approval rules are off. If rejected, read the reason, correct the draft and send it again. Changing the plan, including its route, invalidates the earlier review.</p>
+      <p>Approval does not release the order. A planner still chooses <strong>Release</strong>. With cards enabled, this creates one card per operation. Neither approval nor release puts finished goods in stock.</p>
       <p>When releasing, check whether automatic requests for shortages are enabled before raising another <a href="#purchasing">purchase request</a>.</p>
+      <h2>Book a machine for a job card</h2>
+      <p>Follow these steps only when the order’s <strong>Execution plan</strong> requires bookings. Use <strong>UTC</strong> for shift dates, service and booking times. For example, 08:00 in Manila is 00:00 UTC. Check the date as well as the hour.</p>
+      <ol>
+        <li><strong>Production manager:</strong> in <strong>Production → Machines &amp; maintenance</strong>, choose the order location and station. Enter a unique machine name at that location and the setup minutes for one booking. Choose <strong>Add machine</strong>. Each machine handles one operation at a time.</li>
+        <li><strong>Planner:</strong> expand <strong>Publish shift</strong> on that machine. Enter dated start and end times. Shifts can cross midnight but cannot overlap or run longer than 24 hours. Publish separate shifts for working periods separated by a break.</li>
+        <li>After release, open <strong>Production → Schedule</strong>. Check the order number, operation, machine and finish. <strong>Suggested</strong> does not reserve anything. Choose <strong>Book time</strong> and confirm, then book the next step. If another planner took the time, select <strong>Refresh</strong> and check the revised suggestion.</li>
+        <li><strong>Dispatcher and operator:</strong> assign the card in <strong>Job cards</strong>. Start only within the booked times and when units are ready. Hand off finished units or pause before a break. Refresh the page and resume in the next booked window. An expired timer can be paused but cannot report units for the expired window.</li>
+      </ol>
+      <p><strong>Example:</strong> Three brackets at ten minutes each plus five minutes of setup need 35 minutes. With free time from 08:00 to 08:20 and from 09:00 onward, Cut uses 20 minutes, then 15 more on the same machine. Drill can be booked from 09:15. A <strong>Late finish</strong> warns that the last window ends after the order’s due date. It does not change that date.</p>
+      <p><strong>To move work:</strong> pause running cards, choose <strong>Release time</strong> and enter a reason. This releases the whole booking and later steps on the same order. Book the unfinished operations again in sequence. No shift fits? Check the routed station, publish more available hours or resolve downtime.</p>
+      <h2>Handle service and breakdowns</h2>
+      <p>In <strong>Machines &amp; maintenance</strong>, maintenance staff use <strong>Plan service</strong> for a dated window and the work needed. Pause affected work first. For a fault now, use <strong>Report breakdown</strong> and describe the fault. CoreDesk stops affected timers without handing off units. Overlapping bookings and later steps on those orders are released and flagged for rescheduling. Earlier handoffs and stock stay unchanged.</p>
+      <p>After repair and testing, choose <strong>Clear service</strong> and record the result. An overdue service still blocks use. Check <strong>Service history</strong>, then tell the planner to rebook affected cards. Clearing a ticket never restarts a timer, restores a booking, changes attendance or creates pay.</p>
+      <h2>Check availability and reserve inputs</h2>
+      <p>Open <strong>Production → Materials &amp; WIP</strong>. The first list shows released and in-progress orders with tracking enabled at locations you can work in. <strong>Free at site</strong> is shared stock, not a separate supply for every row. <strong>Reserved</strong> belongs to that order. Work in progress (WIP) is the unused portion of materials already taken out of inventory.</p>
+      <ol>
+        <li>Use <strong>Due-date planning</strong> to review all dated open orders, including drafts. Pick a cutoff and choose <strong>Apply</strong>. The preview subtracts existing issues and holds from need. It assigns free stock first, then incoming stock expected at this location by the due date, in due-date order. A late delivery or an open request cannot cover the date.</li>
+        <li>Check <strong>Short</strong>. For made parts, the preview shows the extra components needed. For bought parts with a preferred supplier, <strong>Order by</strong> counts back the supplier’s lead time. Check existing requests in <strong>Planning</strong> before asking a buyer to act. A preview never reserves or orders stock.</li>
+        <li>Open the work order and choose <strong>Reserve</strong> beside a material. Confirm how much to hold. Nothing leaves the shelf yet. Other orders, sales and transfers cannot use those units. Choose <strong>Release hold</strong> to make them available again. Both actions require permission to issue materials and stock movement access at this location.</li>
+      </ol>
+      <p>If a physical count is below the held quantity, recount and reconcile the affected orders before posting the real count. Do not raise the count to match the hold.</p>
+      <h2>Assign and hand off work</h2>
+      <ol>
+        <li>In <strong>Production → Job cards</strong>, the dispatcher chooses an eligible operator at the order location and selects <strong>Assign</strong>. Staff need the relevant Production permission and stock movement access at that site. If materials are issued manually, arrange the issue before use.</li>
+        <li>In <strong>My job cards</strong>, the operator selects <strong>Start</strong>. Pause before switching tasks or operators. <strong>Resume</strong> continues work without counting the break. If an operator loses access with a timer running, the dispatcher can <strong>Recover timer</strong> and reassign without recording units.</li>
+        <li>Enter <strong>Units done</strong> and choose <strong>Hand off</strong>. This stops the timer and passes that quantity to the next step. If six of ten brackets are cut, drilling can take up to six, not seven. Drilling six still adds nothing to stock.</li>
+        <li>Open the work order to report output. The report can cover only units handed off by the last operation and not already reported. For nine good units and one scrapped, put one replacement through every step to reach ten good units. Before finishing early, pause timers and reconcile each card with reported good units plus scrap.</li>
+      </ol>
+      <h2>Choose how to count labor before reporting output</h2>
+      <p>For manual or recipe time, go straight to the output report. Enter actual minutes or leave them blank for the recipe. Once you use this method, keep using it for that order. CoreDesk cannot tell which timer entries a manual report covered.</p>
+      <ol>
+        <li><strong>Dispatcher:</strong> to use card time instead, wait until every operation has handed off the same quantity and all timers have stopped. Open <strong>Production → Performance → View details</strong>. Check the units and timer entries, then choose <strong>Request time review</strong>.</li>
+        <li><strong>Reviewer:</strong> in <strong>Approvals</strong>, open the linked order report. Compare the stopped intervals with the handoff. Approve or give a reason for declining. The requester and anyone who ran a timer on this order cannot decide.</li>
+        <li><strong>Reporter:</strong> wait for a decision. After approval, open the work order and report the exact batch, including scrap. No manual minutes are needed. Starting another timer invalidates the review. After rejection, check the reason before resubmitting or using recipe or manual time.</li>
+      </ol>
+      <p>Approved effort replaces ordinary labor, never adds to it. Each new batch uses only new timer entries. Pauses are excluded. Materials-only costing still excludes labor. A repair is separate work. None of these actions changes a shift or creates pay.</p>
       <h2>Issue, report and finish</h2>
       <ol>
         <li>Use the same currency for materials and output. With manual issue, take enough of each material for good units and scrap. With automatic consumption (backflush), CoreDesk deducts only the difference after crediting prior issues. A shortage stops the whole report.</li>
-        <li>Record good units, scrap and labor. Verify the good units entered stock and inspect material, labor and overhead cost. Check whether settings update the product’s cost.</li>
-        <li>Check <strong>Still needed</strong> for replacement materials after scrap. Review unassigned cost before finishing early: closing does not return stock. Cancellation is available only before consumption. Check remaining commitments and movements before starting another batch.</li>
+        <li><strong>Without final inspection</strong>, record good units, scrap and labor. Verify the good units entered stock and inspect material, labor and overhead cost. Check whether settings update the product’s cost.</li>
+        <li>Check <strong>Still needed</strong> for replacement materials after scrap. An issue uses this order’s reserved stock first. On tracked orders, reporting output uses the oldest outstanding issues first, including inputs for scrap.</li>
       </ol>
+      <h2>Inspect, rework and receive a batch</h2>
+      <p>Follow these steps only if the order’s <strong>Execution plan</strong> shows a final inspection standard. Release review is a separate check on a draft, not approval of the goods. Each person needs Production read access, their action permission and stock movement access at this location.</p>
+      <ol>
+        <li><strong>Operator:</strong> enter the entire batch, including defects, and labor on the work order. Choose <strong>Submit for inspection</strong>. Ten reported brackets consume inputs for ten, but add <strong>zero</strong> finished units to stock. If no independent inspector is available, ask a manager to assign one, then retry.</li>
+        <li><strong>Inspector:</strong> open <strong>Production → Quality control</strong>. Check the order number, location, batch and standard. Enter the quantity and findings for each decision. For example, pass eight, send one for rework and reject one. After each decision the original row shows only what remains. You cannot inspect units you reported or just repaired.</li>
+        <li><strong>Receiver:</strong> count the passed units and choose <strong>Receive into stock</strong> for eight. Only this action makes them available. Never add a second receipt in Inventory.</li>
+        <li><strong>Operator:</strong> repair the correctable unit. Record the repair and extra labor minutes, then <strong>Submit for reinspection</strong>. Another inspector must pass it before receipt. Do not submit another production report for the repair. After receipt there are nine in stock.</li>
+        <li><strong>Supervisor:</strong> confirm physical disposal of the rejected unit with a reason. Only now is it scrap. For a replacement, obtain another blank, repeat the required operations and report, inspect and receive the new unit.</li>
+        <li><strong>Planner:</strong> open the work order’s <strong>Quality history</strong>. Match eleven blanks used to ten received, one scrapped and none on hold. The same units appear at several stages; do not add those rows together. Repair time can increase production cost but does not create a payroll entry.</li>
+      </ol>
+      <p>If someone already processed a batch, refresh and check the remaining quantity before retrying. Resolve every held unit, including passed units awaiting receipt, and reconcile cards and inputs. Choose <strong>Close order</strong> when the target is met, or <strong>Finish early</strong> and give a reason for a shortfall.</p>
+      <h2>Return unused materials and close</h2>
+      <p>Example: issue 12 blanks at $2 each. Report 10 good units with no scrap, using one blank each. The batch takes $20 and the remaining two blanks are $4 of WIP. Do not record another batch or a separate stock receipt.</p>
+      <ol>
+        <li>Count the unused blanks. With return permission at the order location, choose <strong>Return unused</strong>. Select the original issue and confirm two units. The same location receives two blanks at the original cost, even if the product price changed. The batch still costs $20.</li>
+        <li>Check WIP and reservations are zero. Release unused holds if necessary. If the target was met while inputs were outstanding, choose <strong>Close order</strong>. Without inspection, a settled order completes automatically at its target. Use <strong>Finish early</strong> only if no more units will be made.</li>
+      </ol>
+      <h2>Check a production run</h2>
+      <p>In <strong>Production → Performance</strong>, filter by location, product, order, currency or release dates. Dates use UTC and select orders, not transactions. Choose <strong>View details</strong> to see the order from release to now. Only locations you can access are included.</p>
+      <ul>
+        <li><strong>Production lead:</strong> match accepted, held and scrapped units. Rework counts visits to repair, not extra output. First-pass yield ignores reinspections. Efficiency compares the recipe time earned by accepted units with completed timer intervals. Machine utilization compares time run during bookings with elapsed booked time, not the entire shift.</li>
+        <li><strong>Finance:</strong> with cost review access, check <strong>Cost statement</strong>. For eleven blanks at $4 each and $22 labor including $2 of repairs, total cost is $66, not $68. Ten accepted units carry $60, disposal accounts for $6 and no work remains. Against a $60 release estimate for ten, cost variance is +$6 and volume change is $0. Investigate any unbalanced amount before relying on the totals. This is not a journal or a payment.</li>
+        <li><strong>HR:</strong> with HR read access, compare stopped timers and approved, posted time against closed shifts for the linked employee. Check missing links or open shifts before investigating gaps. Correct attendance in HR, not here.</li>
+      </ul>
+      <p>“Not available” means there is no usable comparison. For example, older releases may have no estimate, or no units have been inspected. It does not mean zero.</p>
+      <p>Closing never returns stock. Untracked orders keep the earlier process: review unassigned cost before finishing. Turning off tracking for new drafts does not release earlier holds. Settle open orders before disabling Production or Inventory; re-enable the modules to finish outstanding work.</p>
     </article>
 
     <article id="records" data-group="Everyday tools" data-nav="Working with records" data-keys="filters search columns sort select dropdown date picker forms edit save toast validation confirmation drawer attachment">

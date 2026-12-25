@@ -26,13 +26,13 @@ function Stat({ label, value, href }: { label: string; value: number; href: stri
 }
 
 export default async function ProductionPage() {
-  const { orgId } = await requirePermission({ production: ["read"] }).catch(() =>
+  const { orgId, user } = await requirePermission({ production: ["read"] }).catch(() =>
     redirect("/dashboard"),
   )
   const [sum, open, plan, canWrite] = await Promise.all([
-    productionSummary(orgId),
-    listWorkOrders(orgId, { status: OPEN, limit: 12 }),
-    materialsPlan(orgId),
+    productionSummary(orgId, user),
+    listWorkOrders(orgId, { user, status: OPEN, limit: 12 }),
+    materialsPlan(orgId, { user }),
     can({ production: ["write"] }),
   ])
   const short = plan.filter((p) => p.shortageMilli > 0)

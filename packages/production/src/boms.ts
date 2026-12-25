@@ -3,6 +3,7 @@ import "server-only"
 import { audit } from "@templates/audit"
 import { db } from "@templates/db"
 import { bom, bomComponent, bomOperation, location, product, user } from "@templates/db/schema"
+import { siteFilter } from "@templates/db/scope"
 import { getFeatures } from "@templates/features"
 import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm"
 
@@ -282,7 +283,7 @@ export async function getBom(orgId: string, productId: string) {
 }
 
 /** What the work order and recipe forms choose from. */
-export async function productionOptions(orgId: string) {
+export async function productionOptions(orgId: string, actor?: { id: string }) {
   const [products, withBom, locations] = await Promise.all([
     db
       .select({ id: product.id, name: product.name, sku: product.sku, unit: product.unit })
@@ -296,7 +297,13 @@ export async function productionOptions(orgId: string) {
     db
       .select({ id: location.id, name: location.name })
       .from(location)
-      .where(and(eq(location.orgId, orgId), eq(location.status, "active")))
+      .where(
+        and(
+          eq(location.orgId, orgId),
+          eq(location.status, "active"),
+          siteFilter({ orgId, user: actor }, "inventory.move", location.id),
+        ),
+      )
       .orderBy(asc(location.name)),
   ])
   const made = new Set(withBom.map((b) => b.productId))

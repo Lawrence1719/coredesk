@@ -96,6 +96,7 @@ export const stockLevel = pgTable(
     productId: uuid("product_id").notNull(),
     locationId: uuid("location_id").notNull(),
     quantityMilli: bigint("quantity_milli", { mode: "number" }).notNull().default(0),
+    reservedMilli: bigint("reserved_milli", { mode: "number" }).notNull().default(0),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .defaultNow()
       .$onUpdate(() => new Date())

@@ -29,7 +29,23 @@ export const statements = {
   expense: ["submit", "read", "manage"],
   purchase: ["read", "request", "order", "receive", "manage"],
   payable: ["read", "write", "pay", "manage"],
-  production: ["read", "write", "complete", "manage"],
+  production: [
+    "read",
+    "write",
+    "complete",
+    "manage",
+    "dispatch",
+    "work",
+    "review",
+    "return",
+    "schedule",
+    "maintain",
+    "cost",
+    "approve_time",
+    "inspect",
+    "dispose",
+    "receive",
+  ],
   job: ["read", "write", "log", "manage"],
 } as const
 
@@ -70,7 +86,23 @@ export const admin = ac.newRole({
   expense: ["submit", "read", "manage"],
   purchase: ["read", "request", "order", "receive", "manage"],
   payable: ["read", "write", "pay", "manage"],
-  production: ["read", "write", "complete", "manage"],
+  production: [
+    "read",
+    "write",
+    "complete",
+    "manage",
+    "dispatch",
+    "work",
+    "review",
+    "return",
+    "schedule",
+    "maintain",
+    "cost",
+    "approve_time",
+    "inspect",
+    "dispose",
+    "receive",
+  ],
   job: ["read", "write", "log", "manage"],
 })
 
@@ -108,7 +140,7 @@ export const member = ac.newRole({
   purchase: ["read", "request", "receive"],
   // Bills, payments and credits are for admins.
   // Members see production and report output; recipes and planning are for admins.
-  production: ["read", "complete"],
+  production: ["read", "complete", "work"],
   // Members see jobs and log their time and materials; pricing, billing and sign-off are for admins.
   job: ["read", "log"],
 })

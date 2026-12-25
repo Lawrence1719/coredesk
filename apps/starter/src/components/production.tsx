@@ -393,18 +393,26 @@ export function WorkOrderActions({
   status,
   canWrite,
   nothingUsed,
+  canRelease,
+  canClose,
+  targetMet,
+  quality,
 }: {
   id: string
   status: WorkOrderStatus
   canWrite: boolean
   nothingUsed: boolean
+  canRelease: boolean
+  canClose: boolean
+  targetMet?: boolean
+  quality?: boolean
 }) {
   const { pending, submit, formError, message } = useModuleAction<ProductionResult>()
   if (!canWrite) return null
   return (
     <div className="grid justify-items-end gap-1">
       <div className="flex flex-wrap justify-end gap-2">
-        {status === "draft" && (
+        {status === "draft" && canRelease && (
           <ConfirmButton
             confirmation={{
               title: "Release this work order?",
@@ -417,23 +425,33 @@ export function WorkOrderActions({
             Release to make
           </ConfirmButton>
         )}
-        {status === "in_progress" && (
+        {status === "in_progress" && canClose && (
           <Button
             variant="ghost"
             disabled={pending}
             onClick={async () => {
-              if (
-                await confirm({
-                  title: "Finish early?",
-                  description: "Nothing more will be made on this work order.",
+              if (quality && !targetMet) {
+                const reason = await prompt({
+                  title: "Finish this order short?",
+                  label: "Reason for closing below target",
                   tone: "danger",
                   confirmLabel: "Finish early",
+                })
+                if (reason) submit(() => closeWorkOrderAction(id, reason))
+                return
+              }
+              if (
+                await confirm({
+                  title: targetMet ? "Close this work order?" : "Finish early?",
+                  description: "Nothing more will be made on this work order.",
+                  tone: "danger",
+                  confirmLabel: targetMet ? "Close order" : "Finish early",
                 })
               )
                 submit(() => closeWorkOrderAction(id))
             }}
           >
-            Finish early
+            {targetMet ? "Close order" : "Finish early"}
           </Button>
         )}
         {(status === "draft" || status === "released") && nothingUsed && (
@@ -491,6 +509,7 @@ export function IssueForm({
     unit: string
     remainingMilli: number
     issuedMilli: number
+    revision?: number
     onHandMilli: number
   }[]
 }) {
@@ -525,6 +544,7 @@ export function IssueForm({
             items: materials.map((m) => ({
               materialId: m.id,
               expectedIssuedMilli: m.issuedMilli,
+              expectedRevision: m.revision,
               quantity: values[m.id] || "0",
             })),
           }),
@@ -566,19 +586,23 @@ export function IssueForm({
 }
 
 export function CompleteForm({
+  approvedVersion,
   issuedVersion,
   id,
   unit,
   remainingMilli,
   standardMinutes,
   backflush,
+  quality,
 }: {
   id: string
   unit: string
   remainingMilli: number
   standardMinutes: number
+  approvedVersion?: number
   issuedVersion: string
   backflush: boolean
+  quality?: boolean
 }) {
   const { pending, submit, errors, formError, ok } = useModuleAction<ProductionResult>()
   // A successful issue invalidates a shortage warning, not the operator’s draft output.
@@ -596,8 +620,10 @@ export function CompleteForm({
         const s = (k: string) => String(f.get(k) ?? "")
         if (
           !(await confirmForm(e.currentTarget, {
-            title: "Record production output?",
-            description: `Finished: ${s("quantity")}. Scrap: ${s("scrap") || "0"}. Finished goods will be added to stock.`,
+            title: quality ? "Submit for inspection?" : "Record production output?",
+            description: quality
+              ? `Hold ${s("quantity")} ${unit} for independent inspection. No finished stock will be posted yet.`
+              : `Finished: ${s("quantity")}. Scrap: ${s("scrap") || "0"}. Finished goods will be added to stock.`,
             confirmLabel: "Record output",
           }))
         )
@@ -608,6 +634,7 @@ export function CompleteForm({
             completeWorkOrderAction(id, {
               quantity: s("quantity"),
               scrap: s("scrap") || "0",
+              expectedEffort: approvedVersion ?? null,
               labourMinutes: s("labourMinutes"),
               idempotencyKey: key,
             }),
@@ -617,30 +644,48 @@ export function CompleteForm({
     >
       <div className="grid gap-2 sm:grid-cols-3">
         <Input
-          label={`Good units made (${unit})`}
+          label={quality ? `Units to inspect (${unit})` : `Good units made (${unit})`}
           placeholder="1"
           name="quantity"
           inputMode="decimal"
           defaultValue={String(remainingMilli / 1000)}
         />
-        <Input label="Scrapped" placeholder="0" name="scrap" inputMode="decimal" defaultValue="0" />
-        <Input
-          label="Labour minutes"
-          name="labourMinutes"
-          inputMode="numeric"
-          placeholder={standardMinutes ? `Recipe: ${standardMinutes} for all` : "From the recipe"}
-        />
+        {!quality && (
+          <Input
+            label="Scrapped"
+            placeholder="0"
+            name="scrap"
+            inputMode="decimal"
+            defaultValue="0"
+          />
+        )}
+        {!approvedVersion && (
+          <Input
+            label="Labour minutes"
+            name="labourMinutes"
+            inputMode="numeric"
+            placeholder={standardMinutes ? `Recipe: ${standardMinutes} for all` : "From the recipe"}
+          />
+        )}
       </div>
       <p className="text-xs text-muted-foreground">
-        {backflush
-          ? "Stock is deducted only for materials not already issued, including those needed for scrap."
-          : "Issue enough material for both good units and scrap before reporting output."}{" "}
-        Good units go into stock at what they cost.
+        {quality
+          ? "Include all units, even defects. Inputs are consumed once. A receiver posts passed units to stock."
+          : backflush
+            ? "Stock is deducted only for materials not already issued, including those needed for scrap."
+            : "Issue enough material for both good units and scrap before reporting output."}{" "}
+        {!quality && "Good units go into stock at what they cost."}
       </p>
       <ErrorText>{submittedVersion === issuedVersion ? formError : null}</ErrorText>
       <FormActions>
-        <SubmitButton pendingLabel="Recording…">Report output</SubmitButton>
-        {ok && <span className="text-sm text-success">Recorded and put into stock</span>}
+        <SubmitButton pendingLabel="Recording…">
+          {quality ? "Submit for inspection" : "Report output"}
+        </SubmitButton>
+        {ok && (
+          <span className="text-sm text-success">
+            {quality ? "Held for inspection" : "Recorded and put into stock"}
+          </span>
+        )}
       </FormActions>
     </ActionForm>
   )

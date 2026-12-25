@@ -69,6 +69,8 @@ jobs:
         run: pnpm typecheck
       - name: Test
         run: pnpm test
+      - name: Rehearse Production upgrade and restore on disposable PostgreSQL 17
+        run: pnpm --filter @templates/tests run pilot:production
       - name: Standalone Inventory and POS workflows
         env:
           TEST_DATABASE_URL: postgres://templates:templates@localhost:5432/pilots_test

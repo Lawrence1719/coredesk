@@ -1623,7 +1623,10 @@ export async function tillCatalog(ctx: Org, registerId: string) {
             category: product.category,
             unit: product.unit,
             priceCents: product.priceCents,
-            onHandMilli: sql<number>`coalesce(${stockLevel.quantityMilli}, 0)`.mapWith(Number),
+            onHandMilli:
+              sql<number>`coalesce(${stockLevel.quantityMilli} - ${stockLevel.reservedMilli}, 0)`.mapWith(
+                Number,
+              ),
           })
           .from(product)
           .leftJoin(

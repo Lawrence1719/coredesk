@@ -7,19 +7,21 @@ import type { DateRange } from "@templates/reports"
 import { sql } from "drizzle-orm"
 import { deskAccess } from "./desk-access"
 
-// The screen and downloads share this boundary. Never accept a client-supplied org or role.
+// The dashboard, downloads and workflow link share the same access boundary.
+export async function canViewPosPerformance(desk: Awaited<ReturnType<typeof deskAccess>>) {
+  return (
+    desk.features.modules.pos &&
+    desk.features.automation.posJournal &&
+    desk.allowed.includes("/pos/sales") &&
+    (await can({ finance: ["read"] })) &&
+    !(await scopedAccess(desk, "pos.read")).scoped
+  )
+}
+
 export async function posPerformance(range: DateRange) {
   const desk = await deskAccess()
+  if (!(await canViewPosPerformance(desk))) return null
   const { orgId, features } = desk
-  if (
-    !features.modules.pos ||
-    !features.automation.posJournal ||
-    !desk.allowed.includes("/pos/sales") ||
-    !(await can({ finance: ["read"] })) ||
-    (await scopedAccess(desk, "pos.read")).scoped
-  )
-    return null
-
   const timeZone = features.business.timeZone
   const to = today(timeZone)
   const from = addDays(to, 1 - range.days)

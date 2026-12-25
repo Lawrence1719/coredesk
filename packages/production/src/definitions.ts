@@ -118,6 +118,7 @@ export const issueInputSchema = z.object({
     .array(
       z.object({
         materialId: z.uuid(),
+        expectedRevision: z.int().nonnegative().optional(),
         expectedIssuedMilli: z.number().int().nonnegative().optional(),
         quantity: quantity({ allowZero: true }),
       }),
@@ -127,6 +128,7 @@ export const issueInputSchema = z.object({
 export type IssueInput = z.input<typeof issueInputSchema>
 
 export const completionInputSchema = z.object({
+  expectedEffort: z.int().positive().nullable().optional(),
   quantity: quantity({ allowZero: true }),
   scrap: quantity({ allowZero: true }).optional().default(0),
   /** Actual labour; empty uses the recipe's time for this quantity. */

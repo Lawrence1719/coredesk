@@ -1,3 +1,4 @@
+import { shopAccess } from "@templates/production"
 import "server-only"
 import { demoEmail } from "@templates/auth"
 import { requireOrg } from "@templates/auth/guards"
@@ -16,8 +17,15 @@ export const deskAccess = cache(async () => {
     allowedHrefs(nav, (f) => isModuleKey(f) && features.modules[f]),
     isOrgOwner({ orgId, user }),
   ])
+  const floor = hrefs.includes("/production/job-cards")
+    ? await shopAccess({ orgId, user })
+    : undefined
   const allowed = hrefs.filter(
     (h) =>
+      (h !== "/production/job-cards" || floor?.visible) &&
+      (!["/production/schedule", "/production/machines"].includes(h) || floor?.showEquipment) &&
+      (h !== "/production/quality" || floor?.showQuality) &&
+      (h !== "/production/materials" || floor?.showMaterials) &&
       (user.email !== demoEmail || !["/settings/profile", "/settings/organization"].includes(h)) &&
       (h !== "/settings/setup" || owner) &&
       (h !== "/settings/custom-fields" ||
@@ -26,5 +34,5 @@ export const deskAccess = cache(async () => {
         features.modules.pos) &&
       (h !== "/settings/access" || (owner && (features.modules.pos || features.modules.inventory))),
   )
-  return { orgId, user, features, allowed }
+  return { orgId, user, features, allowed, floor }
 })

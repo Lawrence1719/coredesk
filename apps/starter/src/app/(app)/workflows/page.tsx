@@ -205,7 +205,8 @@ export default async function MapPage({ searchParams }: PageProps<"/workflows">)
               </p>
               {focus === "mine" && (
                 <p className="mt-2 text-sm">
-                  {flow.steps.some((s) => s.highlight)
+                  {flow.steps.some((s) => s.highlight) ||
+                  flow.branches.some((b) => b.via?.highlight)
                     ? "Highlighted steps match your permissions."
                     : "No steps are available through your role alone."}{" "}
                   {flow.steps.some((s) => s.conditional && s.href) &&
@@ -218,7 +219,10 @@ export default async function MapPage({ searchParams }: PageProps<"/workflows">)
                 Highlighting {focus} shows responsibilities without changing your access.
               </p>
             )}
-            <Diagram flow={flow} lanes={lanes} />
+            <Diagram
+              flow={flow}
+              lanes={lanes.filter((l) => flow.steps.some((step) => step.lane === l))}
+            />
             <div className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted-foreground">
               <span className="flex items-center gap-1.5">
                 <ArrowRight aria-hidden className="size-4 text-blue-600 dark:text-blue-400" />
@@ -249,10 +253,41 @@ export default async function MapPage({ searchParams }: PageProps<"/workflows">)
                         {branch.when}
                         <span className="ml-2 text-xs font-normal text-muted-foreground sm:ml-0 sm:block">
                           Step {number(branch.from)}
-                          {branch.to ? " to step " + number(branch.to) : ""}
+                          {branch.to === branch.from
+                            ? " · repeat"
+                            : branch.to
+                              ? " to step " + number(branch.to)
+                              : ""}
                         </span>
                       </dt>
                       <dd className="max-w-[75ch] text-pretty text-muted-foreground">
+                        {branch.via && (
+                          <div className="mb-1">
+                            <div
+                              className={cn(
+                                "mb-1 flex flex-wrap items-center gap-1 font-medium text-foreground",
+                                branch.via.highlight && "text-blue-700 dark:text-blue-300",
+                              )}
+                            >
+                              {branch.via.highlight && (
+                                <Focus aria-label="Highlighted" className="size-4" />
+                              )}
+                              {branch.via.lane} ·{" "}
+                              {branch.via.href ? (
+                                <Link
+                                  href={branch.via.href}
+                                  prefetch={false}
+                                  className="underline underline-offset-4"
+                                >
+                                  {branch.via.title}
+                                </Link>
+                              ) : (
+                                <>{branch.via.title} · Other access required</>
+                              )}
+                            </div>
+                            {branch.via.detail}
+                          </div>
+                        )}
                         {branch.outcome}
                       </dd>
                     </div>
