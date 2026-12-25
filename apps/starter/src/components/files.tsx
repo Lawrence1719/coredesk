@@ -2,13 +2,13 @@
 
 import { ACCEPT, formatBytes } from "@templates/files/client"
 import { Button } from "@templates/ui/button"
-import { cn } from "@templates/ui/cn"
 import { confirm } from "@templates/ui/confirm"
 import { friendlyError } from "@templates/ui/errors"
+import { FilePicker } from "@templates/ui/file-picker"
 import { notifyAction } from "@templates/ui/toast"
-import { CheckCircle2, Loader2, Trash2, Upload, XCircle } from "lucide-react"
+import { CheckCircle2, Loader2, Trash2, XCircle } from "lucide-react"
 import { useRouter } from "next/navigation"
-import { useRef, useState, useTransition } from "react"
+import { useState, useTransition } from "react"
 
 /** Shared multipart path for immediate and deferred record uploads. */
 export async function uploadRecordFile(file: File, attachTo?: { type: string; id: string }) {
@@ -37,8 +37,6 @@ export function FileDropzone({
   attachTo?: { type: string; id: string }
 }) {
   const router = useRouter()
-  const input = useRef<HTMLInputElement>(null)
-  const [over, setOver] = useState(false)
   const [items, setItems] = useState<Item[]>([])
 
   if (!maxBytes) return <p className="text-sm text-muted-foreground">File uploads are disabled.</p>
@@ -46,8 +44,7 @@ export function FileDropzone({
   const update = (key: string, patch: Partial<Item>) =>
     setItems((xs) => xs.map((x) => (x.key === key ? { ...x, ...patch } : x)))
 
-  async function upload(files: FileList | File[]) {
-    const list = Array.from(files)
+  async function upload(list: File[]) {
     const queued = list.map((f) => ({
       key: crypto.randomUUID(),
       name: f.name,
@@ -67,47 +64,20 @@ export function FileDropzone({
   }
 
   return (
-    <div className="grid gap-3">
-      <button
-        type="button"
-        onClick={() => input.current?.click()}
-        onDragOver={(e) => {
-          e.preventDefault()
-          setOver(true)
-        }}
-        onDragLeave={() => setOver(false)}
-        onDrop={(e) => {
-          e.preventDefault()
-          setOver(false)
-          if (e.dataTransfer.files.length) upload(e.dataTransfer.files)
-        }}
-        className={cn(
-          "grid place-items-center gap-2 rounded-xl border border-dashed px-6 py-10 text-center transition-colors hover:bg-accent",
-          over && "border-chart-1 bg-accent",
-        )}
-      >
-        <Upload className="size-5 text-muted-foreground" aria-hidden />
-        <span className="text-sm font-medium">Drop files here or click to upload</span>
-        <span className="text-xs text-muted-foreground">
-          Images, PDF, Office documents, CSV, text or ZIP · up to {formatBytes(maxBytes)} per file
-        </span>
-      </button>
-      <input
-        ref={input}
-        type="file"
+    <div className="grid min-w-0 gap-3">
+      <FilePicker
+        label="Upload files"
+        hideLabel
         multiple
         accept={ACCEPT}
-        className="sr-only"
-        tabIndex={-1}
-        onChange={(e) => {
-          if (e.target.files?.length) upload(e.target.files)
-          e.target.value = ""
-        }}
+        prompt="Drop files here"
+        hint={`Images, PDF, Office documents, CSV, text or ZIP · up to ${formatBytes(maxBytes)} per file`}
+        onFiles={upload}
       />
       {items.length > 0 && (
-        <ul className="grid gap-1.5" aria-live="polite">
+        <ul className="grid min-w-0 gap-1.5" aria-live="polite">
           {items.map((it) => (
-            <li key={it.key} className="flex items-center gap-2 text-sm">
+            <li key={it.key} className="flex min-w-0 items-center gap-2 text-sm">
               {it.status === "uploading" && (
                 <Loader2 className="size-4 animate-spin text-muted-foreground" />
               )}

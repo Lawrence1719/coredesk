@@ -1,6 +1,7 @@
 "use client"
 import type { Features } from "@templates/features/definitions"
 import { Button } from "@templates/ui/button"
+import { FilePicker } from "@templates/ui/file-picker"
 import { ErrorText, Input, Textarea } from "@templates/ui/form"
 import { useState } from "react"
 import { AddressEditor } from "./address-fields"
@@ -67,40 +68,38 @@ export function DocumentBranding({
           className="cursor-pointer p-1"
         />
       </div>
-      <div className="flex flex-wrap items-center gap-3">
-        {logo && (
-          <img
-            src={logo}
-            alt="Current document logo"
-            className="h-16 w-32 rounded-md border bg-white object-contain p-1"
-          />
-        )}
-        <div className="min-w-0 flex-1 basis-56">
-          <Input
-            type="file"
-            label="Company logo"
-            accept="image/png,image/jpeg"
-            disabled={pending}
-            hint="PNG or JPEG, up to 5 MB. Printed on white."
-            onChange={async (e) => {
-              const file = e.target.files?.[0]
-              e.target.value = ""
-              if (!file) return
-              setError("")
-              setPending(true)
-              try {
-                setLogo(await resizeLogo(file))
-              } catch {
-                setError("Choose a smaller PNG or JPEG. The current logo hasn’t changed.")
-              } finally {
-                setPending(false)
-              }
-            }}
-          />
-          <ErrorText>{error}</ErrorText>
-        </div>
+      <div className="grid min-w-0 gap-2">
+        <FilePicker
+          label="Company logo"
+          accept="image/png,image/jpeg"
+          disabled={pending}
+          prompt={logo ? "Drop a new logo here" : "Drop your logo here"}
+          icon={
+            logo ? (
+              <img
+                src={logo}
+                alt="Current document logo"
+                className="h-16 w-32 rounded-md border bg-white object-contain p-1"
+              />
+            ) : undefined
+          }
+          hint="PNG or JPEG, up to 5 MB. Printed on white."
+          onFile={async (file) => {
+            setError("")
+            setPending(true)
+            try {
+              setLogo(await resizeLogo(file))
+            } catch {
+              setError("Choose a smaller PNG or JPEG. The current logo hasn’t changed.")
+            } finally {
+              setPending(false)
+            }
+          }}
+        />
+        <ErrorText>{error}</ErrorText>
         {logo && (
           <Button
+            className="justify-self-end"
             variant="ghost"
             type="button"
             disabled={pending}

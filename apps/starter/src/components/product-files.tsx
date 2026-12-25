@@ -2,9 +2,13 @@
 
 import { ACCEPT, detectType, formatBytes } from "@templates/files/client"
 import { Button } from "@templates/ui/button"
+import { FilePicker } from "@templates/ui/file-picker"
 import { ImagePlus, Paperclip, X } from "lucide-react"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useState } from "react"
 import { uploadRecordFile } from "./files"
+
+const imageTypes = ["image/jpeg", "image/png", "image/webp", "image/gif"]
+const imageTypeError = "Choose a JPG, PNG, WebP or GIF for the product image."
 
 export type ProductUpload = {
   file: File
@@ -23,8 +27,7 @@ export async function checkProductFiles(files: ProductUpload[], maxBytes: number
     const detected = detectType(new Uint8Array(await file.arrayBuffer()), file.name)
     if (!detected) return `${file.name} isn't a supported file. Choose another file.`
     if (type === "product_image") {
-      if (!detected.mime.startsWith("image/"))
-        return "Choose a JPG, PNG, WebP or GIF for the product image."
+      if (!detected.mime.startsWith("image/")) return imageTypeError
       const src = URL.createObjectURL(file)
       try {
         const image = new Image()
@@ -76,82 +79,67 @@ export function ProductFiles({
   onChange: (files: ProductUpload[]) => void
   pending: boolean
 }) {
-  const photo = useRef<HTMLInputElement>(null)
-  const docs = useRef<HTMLInputElement>(null)
+  const [imageError, setImageError] = useState("")
   const image = files.find((x) => x.type === "product_image")
   const attachments = files.filter((x) => x.type === "product")
   const limit = formatBytes(media.maxBytes)
-  const style =
-    "flex min-h-20 w-full min-w-0 items-center gap-3 rounded-lg border border-dashed px-3 py-2 text-left hover:bg-accent disabled:opacity-60"
   return (
     <fieldset
       disabled={pending}
       className="col-span-full grid min-w-0 gap-4 sm:grid-cols-2 sm:gap-5"
     >
       <legend className="sr-only">Product files</legend>
-      <div className="min-w-0">
-        <button type="button" className={style} onClick={() => photo.current?.click()}>
+      <FilePicker
+        label="Product image"
+        disabled={pending}
+        icon={
           <ImagePreview
             file={image && image.file.size <= media.maxBytes ? image.file : undefined}
             imageId={media.imageId}
           />
-          <span className="grid min-w-0 gap-1">
-            <span className="text-sm font-medium">
-              {image || media.imageId ? "Change product image" : "Add product image"}
-            </span>
-            <span className="text-xs text-muted-foreground">
-              JPG, PNG, WebP or GIF · {limit} max
-            </span>
-          </span>
-        </button>
-        <input
-          ref={photo}
-          type="file"
-          hidden
-          aria-label="Product image"
-          accept="image/jpeg,image/png,image/webp,image/gif"
-          onChange={(e) => {
-            const file = e.target.files?.[0]
-            if (file) onChange([{ type: "product_image", file }, ...attachments])
-            e.target.value = ""
-          }}
-        />
-      </div>
-      <div className="min-w-0">
-        <button type="button" className={style} onClick={() => docs.current?.click()}>
-          <Paperclip aria-hidden className="size-5 shrink-0 text-muted-foreground" />
-          <span className="grid min-w-0 gap-1">
-            <span className="text-sm font-medium">Add attachments</span>
-            <span className="text-xs text-muted-foreground">
-              Documents, images or ZIP · {limit} each
-            </span>
-          </span>
-        </button>
-        <input
-          ref={docs}
-          type="file"
-          hidden
-          aria-label="Product attachments"
-          multiple
-          accept={ACCEPT}
-          onChange={(e) => {
-            const next = [...files]
-            for (const file of Array.from(e.target.files ?? [])) {
-              if (
-                !attachments.some(
-                  (x) =>
-                    x.file.name === file.name &&
-                    x.file.size === file.size &&
-                    x.file.lastModified === file.lastModified,
-                )
+        }
+        prompt={image || media.imageId ? "Drop a new image here" : "Drop an image here"}
+        hint={`JPG, PNG, WebP or GIF · ${limit} max`}
+        accept={imageTypes.join(",")}
+        onFile={(file) => {
+          // A drop bypasses the native chooser's accept filter.
+          if (file.type && !imageTypes.includes(file.type)) return setImageError(imageTypeError)
+          if (!file.size || file.size > media.maxBytes)
+            return setImageError(`Choose a non-empty image up to ${limit}.`)
+          setImageError("")
+          onChange([{ type: "product_image", file }, ...attachments])
+        }}
+      />
+      <FilePicker
+        label="Product attachments"
+        multiple
+        disabled={pending}
+        icon={<Paperclip aria-hidden className="size-5" />}
+        prompt="Drop files here"
+        hint={`Documents, images or ZIP · ${limit} each`}
+        accept={ACCEPT}
+        onFiles={(selected) => {
+          const next = [...files]
+          for (const file of selected) {
+            if (
+              !next.some(
+                (x) =>
+                  x.type === "product" &&
+                  x.file.name === file.name &&
+                  x.file.size === file.size &&
+                  x.file.lastModified === file.lastModified,
               )
-                next.push({ type: "product", file })
-            }
-            onChange(next)
-            e.target.value = ""
-          }}
-        />
-      </div>
+            )
+              next.push({ type: "product", file })
+          }
+          onChange(next)
+        }}
+      />
+      {imageError && (
+        <p role="alert" className="col-span-full text-sm text-danger">
+          {imageError}
+        </p>
+      )}
       {files.length > 0 && (
         <ul aria-live="polite" className="col-span-full min-w-0 divide-y">
           {files.map((item, i) => (

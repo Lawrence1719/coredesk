@@ -2,6 +2,7 @@
 
 import { Button } from "@templates/ui/button"
 import { confirm } from "@templates/ui/confirm"
+import { FilePicker } from "@templates/ui/file-picker"
 import { Dialog, DialogTrigger, ModalContent } from "@templates/ui/sheet"
 import { toast } from "@templates/ui/toast"
 import { FileUp, Upload } from "lucide-react"
@@ -26,7 +27,6 @@ export function SpreadsheetImport({ kind, orgId }: { kind: ImportKind; orgId: st
   const requestId = useRef("")
   const [saved, setSaved] = useState(false)
   const rows = useRef<ImportRow[]>([])
-  const input = useRef<HTMLInputElement>(null)
   const spec = sheets[kind]
   const problems = review.filter((row) => row.error).length
   const count = review.length
@@ -197,36 +197,20 @@ export function SpreadsheetImport({ kind, orgId }: { kind: ImportKind; orgId: st
             </p>
             <p className="text-muted-foreground">{spec.hint}</p>
           </div>
-          <div className="flex flex-wrap items-center gap-3 rounded-lg border p-3">
-            <input
-              className="hidden"
-              type="file"
-              accept=".xlsx,.csv"
-              ref={input}
-              aria-label="Import file"
-              onChange={(e) => {
-                const file = e.currentTarget.files?.[0]
-                e.currentTarget.value = ""
-                if (file) void choose(file)
-              }}
-            />
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => input.current?.click()}
-              disabled={busy}
-            >
-              {fileName ? "Change file" : "Choose file"}
-            </Button>
-            <div className="min-w-0 flex-1 basis-44">
-              {fileName && (
-                <p className="truncate font-medium" title={fileName}>
-                  {fileName}
-                </p>
-              )}
-              <p className="text-xs text-muted-foreground">One sheet · 250 rows max · 512 KB</p>
-            </div>
-          </div>
+          <FilePicker
+            label="Import file"
+            hideLabel
+            accept=".xlsx,.csv"
+            prompt={fileName ? "Drop a replacement here" : "Drop a spreadsheet here"}
+            hint="CSV or Excel (.xlsx) · One sheet · Up to 250 rows and 512 KB"
+            disabled={busy}
+            onFile={choose}
+          />
+          {fileName && (
+            <p className="truncate font-medium" title={fileName}>
+              {fileName}
+            </p>
+          )}
           {pending === "review" && <p role="status">Checking rows…</p>}
           {error && (
             <p role="alert" className="text-danger [overflow-wrap:anywhere]">
