@@ -120,6 +120,7 @@ export function CatalogControls({ orgId, item }: { orgId: string; item: Item }) 
                 }}
               >
                 <Input
+                  placeholder="e.g. House blend"
                   name="name"
                   label="Item name"
                   defaultValue={item.name}
@@ -137,6 +138,7 @@ export function CatalogControls({ orgId, item }: { orgId: string; item: Item }) 
                     required
                   />
                   <Input
+                    placeholder="Scan or enter barcode"
                     name="barcode"
                     label="Barcode"
                     defaultValue={item.barcode ?? ""}
@@ -144,12 +146,14 @@ export function CatalogControls({ orgId, item }: { orgId: string; item: Item }) 
                   />
                 </div>
                 <Input
+                  placeholder="e.g. Beverages"
                   name="category"
                   label="Category"
                   defaultValue={item.category ?? ""}
                   maxLength={60}
                 />
                 <Textarea
+                  placeholder="Item details, size or variant"
                   name="description"
                   label="Description"
                   defaultValue={item.description ?? ""}

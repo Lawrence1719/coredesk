@@ -127,6 +127,7 @@ export function JobForm({
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Input
           label="Job"
+          placeholder="e.g. Custom shelving"
           name="title"
           defaultValue={initial.title}
           maxLength={200}
@@ -202,6 +203,7 @@ export function JobForm({
               />
               <Input
                 label="Deposit (%)"
+                placeholder="20"
                 name="depositPercent"
                 inputMode="numeric"
                 defaultValue={initial.depositPercent}
@@ -210,6 +212,7 @@ export function JobForm({
           ) : (
             <Input
               label="Markup (%)"
+              placeholder="10"
               name="markupPercent"
               inputMode="numeric"
               defaultValue={initial.markupPercent}
@@ -233,6 +236,7 @@ export function JobForm({
           />
           <Input
             label="Labour (hours)"
+            placeholder="0"
             name="estLabourHours"
             inputMode="decimal"
             defaultValue={initial.estLabourHours}
@@ -326,6 +330,7 @@ export function JobActions({
               const reason = await prompt({
                 title: "Why are you cancelling this job?",
                 label: "Reason",
+                placeholder: "Reason for cancelling the job",
                 tone: "danger",
                 confirmLabel: "Yes, cancel",
                 cancelLabel: "Keep it",
@@ -364,6 +369,7 @@ export function NextStage({ id, stage }: { id: string; stage: string }) {
       <div className="flex flex-wrap items-end gap-2">
         <Input
           label="Note (optional)"
+          placeholder="Add a progress update"
           value={note}
           maxLength={1000}
           onChange={(e) => setNote(e.target.value)}
@@ -419,8 +425,19 @@ export function SignOffForm({ id, customerName }: { id: string; customerName: st
       }}
     >
       <div className="grid gap-2 sm:grid-cols-[14rem_1fr_auto] sm:items-end">
-        <Input label="Signed off by" name="name" defaultValue={customerName} maxLength={120} />
-        <Input label="Their comments" name="note" maxLength={1000} />
+        <Input
+          label="Signed off by"
+          placeholder="Customer’s full name"
+          name="name"
+          defaultValue={customerName}
+          maxLength={120}
+        />
+        <Input
+          label="Their comments"
+          placeholder="Feedback or sign-off notes"
+          name="note"
+          maxLength={1000}
+        />
         <SubmitButton>Record sign-off</SubmitButton>
       </div>
       <ErrorText>{formError}</ErrorText>
@@ -535,8 +552,13 @@ export function LogWork({
       >
         {tab === "labour" && (
           <div className="grid gap-2 sm:grid-cols-[1fr_6rem_10rem_7rem]">
-            <Input label="What was done" name="description" maxLength={300} />
-            <Input label="Minutes" name="minutes" inputMode="numeric" />
+            <Input
+              label="What was done"
+              placeholder="Describe the work"
+              name="description"
+              maxLength={300}
+            />
+            <Input label="Minutes" placeholder="30" name="minutes" inputMode="numeric" />
             <Choice label="Who" name="workerId" defaultValue="">
               <option value="">Me</option>
               {people.map((p) => (
@@ -558,7 +580,7 @@ export function LogWork({
                 </option>
               ))}
             </Choice>
-            <Input label="Quantity" name="quantity" inputMode="decimal" />
+            <Input label="Quantity" placeholder="1" name="quantity" inputMode="decimal" />
           </div>
         )}
         {tab === "other" && (

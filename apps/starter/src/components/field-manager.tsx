@@ -152,6 +152,7 @@ export function FieldManager({ fields, ...scope }: Props) {
               {kind === "select" && (
                 <Textarea
                   label="Choices"
+                  placeholder={"North\nSouth"}
                   name="options"
                   defaultValue={editing?.options.join("\n")}
                   rows={4}

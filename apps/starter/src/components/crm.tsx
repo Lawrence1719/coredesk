@@ -147,6 +147,7 @@ export function CustomerForm({
         </fieldset>
         <Input
           label="Name"
+          placeholder="Company or full name"
           name="name"
           defaultValue={initial.name}
           required
@@ -240,9 +241,17 @@ type Contact = {
 function ContactFields({ initial, errors }: { initial?: Contact; errors: Record<string, string> }) {
   return (
     <div className="grid gap-3 sm:grid-cols-2">
-      <Input label="Name" name="name" defaultValue={initial?.name} error={errors.name} autoFocus />
+      <Input
+        label="Name"
+        placeholder="Contact’s full name"
+        name="name"
+        defaultValue={initial?.name}
+        error={errors.name}
+        autoFocus
+      />
       <Input
         label="Job title"
+        placeholder="e.g. Purchasing manager"
         name="title"
         defaultValue={initial?.title ?? ""}
         error={errors.title}

@@ -103,11 +103,18 @@ export function RecipeEditor({
       <div className="grid gap-3 sm:grid-cols-[12rem_1fr]">
         <Input
           label={`One batch makes (${unit})`}
+          placeholder="1"
           name="outputQty"
           inputMode="decimal"
           defaultValue={initial.outputQty}
         />
-        <Input label="Notes" name="notes" defaultValue={initial.notes} maxLength={2000} />
+        <Input
+          label="Notes"
+          placeholder="Batch instructions"
+          name="notes"
+          defaultValue={initial.notes}
+          maxLength={2000}
+        />
       </div>
       <fieldset className="grid gap-2">
         <legend className="mb-1 text-sm font-medium">Materials per batch</legend>
@@ -137,6 +144,7 @@ export function RecipeEditor({
             </Choice>
             <Input
               label={`Qty${byId.get(c.componentId) ? ` (${byId.get(c.componentId)?.unit})` : ""}`}
+              placeholder="1"
               value={c.quantity}
               inputMode="decimal"
               error={errors[`components.${i}.quantity`]}
@@ -148,6 +156,7 @@ export function RecipeEditor({
             />
             <Input
               label="Scrap %"
+              placeholder="0"
               value={c.scrapPercent}
               inputMode="numeric"
               error={errors[`components.${i}.scrapPercent`]}
@@ -195,6 +204,7 @@ export function RecipeEditor({
           >
             <Input
               label="Step"
+              placeholder="e.g. Assembly"
               value={o.name}
               maxLength={120}
               error={errors[`operations.${i}.name`]}
@@ -206,6 +216,7 @@ export function RecipeEditor({
             />
             <Input
               label="Minutes"
+              placeholder="30"
               value={o.minutes}
               inputMode="numeric"
               error={errors[`operations.${i}.minutes`]}
@@ -340,6 +351,7 @@ export function WorkOrderForm({
         </Choice>
         <Input
           label="Quantity"
+          placeholder="1"
           name="quantity"
           inputMode="decimal"
           defaultValue={initial.quantity}
@@ -360,6 +372,7 @@ export function WorkOrderForm({
         </Choice>
         <Input
           label="Notes"
+          placeholder="Work order instructions"
           name="notes"
           defaultValue={initial.notes}
           maxLength={2000}
@@ -431,6 +444,7 @@ export function WorkOrderActions({
               const reason = await prompt({
                 title: "Why are you cancelling this work order?",
                 label: "Reason",
+                placeholder: "Reason for cancelling the work order",
                 tone: "danger",
                 confirmLabel: "Yes, cancel",
                 cancelLabel: "Keep it",
@@ -528,6 +542,7 @@ export function IssueForm({
           </p>
           <Input
             label={m.remainingMilli ? "Take" : "Take extra"}
+            placeholder="1"
             aria-label={`Take ${m.name} (${m.unit})`}
             value={values[m.id] ?? ""}
             inputMode="decimal"
@@ -603,11 +618,12 @@ export function CompleteForm({
       <div className="grid gap-2 sm:grid-cols-3">
         <Input
           label={`Good units made (${unit})`}
+          placeholder="1"
           name="quantity"
           inputMode="decimal"
           defaultValue={String(remainingMilli / 1000)}
         />
-        <Input label="Scrapped" name="scrap" inputMode="decimal" defaultValue="0" />
+        <Input label="Scrapped" placeholder="0" name="scrap" inputMode="decimal" defaultValue="0" />
         <Input
           label="Labour minutes"
           name="labourMinutes"

@@ -195,6 +195,7 @@ function DialogView({
 }) {
   const o = req.opts
   const p = req.kind === "prompt" ? (req.opts as PromptOptions) : null
+  const placeholder = p?.placeholder || "Enter a response"
   const [value, setValue] = useState(p?.defaultValue ?? "")
   const [touched, setTouched] = useState(false)
   const inputId = useId()
@@ -289,7 +290,7 @@ function DialogView({
                     rows={3}
                     value={value}
                     maxLength={p.maxLength ?? 500}
-                    placeholder={p.placeholder}
+                    placeholder={placeholder}
                     aria-invalid={touched && empty ? true : undefined}
                     onChange={(e) => setValue(e.target.value)}
                     onKeyDown={(e) => {
@@ -307,7 +308,7 @@ function DialogView({
                     autoFocus
                     value={value}
                     maxLength={p.maxLength ?? 500}
-                    placeholder={p.placeholder}
+                    placeholder={placeholder}
                     aria-invalid={touched && empty ? true : undefined}
                     onChange={(e) => setValue(e.target.value)}
                     className="h-9 rounded-md border bg-transparent px-3 outline-none focus-visible:ring-2 focus-visible:ring-ring aria-invalid:border-danger"

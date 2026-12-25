@@ -216,6 +216,7 @@ export function FormBuilder({
           <Card className="grid gap-4">
             <TextField
               label="Title"
+              placeholder="e.g. Customer feedback"
               value={s.title}
               onChange={(e) => set({ title: e.target.value })}
               maxLength={200}
@@ -224,6 +225,7 @@ export function FormBuilder({
             <label className="grid gap-1.5 text-sm">
               <span className="font-medium">Description</span>
               <textarea
+                placeholder="Explain what this form is for"
                 rows={2}
                 value={s.description}
                 onChange={(e) => set({ description: e.target.value })}
@@ -287,6 +289,7 @@ export function FormBuilder({
               </div>
               <TextField
                 label="Question"
+                placeholder="e.g. How was your visit?"
                 value={f.label}
                 onChange={(e) => setField(i, { label: e.target.value })}
                 maxLength={200}
@@ -296,6 +299,7 @@ export function FormBuilder({
               )}
               <TextField
                 label="Help text"
+                placeholder="How to answer this question"
                 value={f.help ?? ""}
                 onChange={(e) => setField(i, { help: e.target.value || undefined })}
                 maxLength={500}
@@ -304,6 +308,7 @@ export function FormBuilder({
                 <label className="grid gap-1.5 text-sm">
                   <span className="font-medium">Options (one per line)</span>
                   <textarea
+                    placeholder={"Option 1\nOption 2"}
                     rows={Math.min(8, (f.options?.length ?? 1) + 1)}
                     value={(f.options ?? []).join("\n")}
                     onChange={(e) => setField(i, { options: e.target.value.split("\n") })}
@@ -326,6 +331,7 @@ export function FormBuilder({
                 <div className="grid grid-cols-2 gap-3">
                   <TextField
                     label="Minimum"
+                    placeholder="No minimum"
                     type="number"
                     value={f.min ?? ""}
                     onChange={(e) =>
@@ -336,6 +342,7 @@ export function FormBuilder({
                   />
                   <TextField
                     label="Maximum"
+                    placeholder="No maximum"
                     type="number"
                     value={f.max ?? ""}
                     onChange={(e) =>

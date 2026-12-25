@@ -213,6 +213,7 @@ export function StaffBookingForm({
         )}
         <Input
           label="Name"
+          placeholder="Customer’s full name"
           value={cust.name}
           onChange={(e) => setCust({ ...cust, name: e.target.value })}
           error={errors.customerName}
@@ -232,7 +233,12 @@ export function StaffBookingForm({
           error={errors.customerEmail}
           hint="Optional. Not emailed for staff bookings."
         />
-        <Input label="Notes" name="notes" maxLength={1000} />
+        <Input
+          label="Notes"
+          placeholder="Requests or booking notes"
+          name="notes"
+          maxLength={1000}
+        />
       </div>
       <FormFooter error={formError}>
         <EditorCancel href="/bookings" />
@@ -313,6 +319,7 @@ export function BookingStatusActions({
                 title: "Cancel this booking?",
                 description: "You can add a reason for the customer.",
                 label: "Reason",
+                placeholder: "Message to the customer",
                 required: false,
                 tone: "danger",
                 confirmLabel: "Yes, cancel",
@@ -386,6 +393,7 @@ export function BookingSettingsForm({
       <div className="grid gap-4 @[40rem]:grid-cols-3">
         <Input
           label="Minimum notice (minutes)"
+          placeholder="60"
           name="minNoticeMinutes"
           type="number"
           min={0}
@@ -393,6 +401,7 @@ export function BookingSettingsForm({
         />
         <Input
           label="Book up to (days ahead)"
+          placeholder="30"
           name="maxDaysAhead"
           type="number"
           min={1}
@@ -400,6 +409,7 @@ export function BookingSettingsForm({
         />
         <Input
           label="Cancellation notice (minutes)"
+          placeholder="120"
           name="cancelNoticeMinutes"
           type="number"
           min={0}
@@ -561,10 +571,18 @@ export function ServiceEditor({
         )
       }}
     >
-      <Input label="Name" name="name" defaultValue={service?.name} maxLength={120} autoFocus />
+      <Input
+        label="Name"
+        placeholder="e.g. Initial consultation"
+        name="name"
+        defaultValue={service?.name}
+        maxLength={120}
+        autoFocus
+      />
       <div className="grid gap-4 @[28rem]:grid-cols-2 @[46rem]:grid-cols-4">
         <Input
           label="Length (minutes)"
+          placeholder="30"
           name="durationMinutes"
           type="number"
           min={5}
@@ -572,6 +590,7 @@ export function ServiceEditor({
         />
         <Input
           label="Gap after (minutes)"
+          placeholder="10"
           name="bufferMinutes"
           type="number"
           min={0}
@@ -612,6 +631,7 @@ export function ServiceEditor({
       )}
       <Textarea
         label="Description"
+        placeholder="What the service includes"
         name="description"
         rows={2}
         maxLength={1000}
@@ -684,6 +704,7 @@ export function ResourceEditor({
         >
           <Input
             label="Name"
+            placeholder="Person or room name"
             name="name"
             defaultValue={resource?.name}
             maxLength={80}

@@ -31,6 +31,7 @@ function SetupFields({ data, step, errors }: { data: SetupData; step: SetupStep;
           </Choice>
           <Input
             label="Time zone"
+            placeholder="Asia/Manila"
             name="timeZone"
             hint="For example, Asia/Manila or Europe/London"
             required
@@ -98,6 +99,7 @@ function SetupFields({ data, step, errors }: { data: SetupData; step: SetupStep;
       return (
         <>
           <Input
+            placeholder={step.id === "item" ? "e.g. Gift wrapping" : "e.g. Coffee beans"}
             name="name"
             label={step.id === "item" ? "Item name" : "Product name"}
             maxLength={120}
@@ -107,6 +109,7 @@ function SetupFields({ data, step, errors }: { data: SetupData; step: SetupStep;
           <div className="grid min-w-0 gap-4 sm:grid-cols-2">
             <Input
               label="SKU"
+              placeholder={step.id === "item" ? "e.g. WRAP-001" : "e.g. BEAN-001"}
               name="sku"
               hint="A unique item code"
               maxLength={40}
@@ -115,6 +118,7 @@ function SetupFields({ data, step, errors }: { data: SetupData; step: SetupStep;
             />
             <Input
               label="Unit"
+              placeholder="e.g. each"
               name="unit"
               defaultValue={step.id === "item" ? "each" : "pcs"}
               maxLength={12}

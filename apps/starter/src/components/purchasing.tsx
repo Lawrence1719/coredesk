@@ -141,14 +141,27 @@ export function SupplierForm({ id, initial }: { id: string | null; initial: Supp
       }}
     >
       <div className="grid gap-4 sm:grid-cols-2">
-        <Input label="Name" name="name" defaultValue={initial.name} maxLength={120} />
+        <Input
+          label="Name"
+          placeholder="Supplier or company name"
+          name="name"
+          defaultValue={initial.name}
+          maxLength={120}
+        />
         <Input label="Email" name="email" type="email" defaultValue={initial.email} />
-        <Input label="Phone" name="phone" defaultValue={initial.phone} maxLength={40} />
-        <Input label="Tax ID" name="taxId" defaultValue={initial.taxId} maxLength={60} />
+        <Input label="Phone" type="tel" name="phone" defaultValue={initial.phone} maxLength={40} />
+        <Input
+          label="Tax ID"
+          placeholder="Tax registration number"
+          name="taxId"
+          defaultValue={initial.taxId}
+          maxLength={60}
+        />
       </div>
       <div className="grid gap-4 sm:grid-cols-3">
         <Input
           label="Pays after (days)"
+          placeholder="30"
           name="paymentTermsDays"
           type="number"
           min={0}
@@ -157,6 +170,7 @@ export function SupplierForm({ id, initial }: { id: string | null; initial: Supp
         />
         <Input
           label="Delivers in (days)"
+          placeholder="7"
           name="leadTimeDays"
           type="number"
           min={0}
@@ -176,7 +190,13 @@ export function SupplierForm({ id, initial }: { id: string | null; initial: Supp
         multiple
         error={errors.addressBook ?? errors.address}
       />
-      <Input label="Notes" name="notes" defaultValue={initial.notes} maxLength={2000} />
+      <Input
+        label="Notes"
+        placeholder="Delivery or payment details"
+        name="notes"
+        defaultValue={initial.notes}
+        maxLength={2000}
+      />
       <ErrorText>{formError}</ErrorText>
       <FormFooter saved={ok && !!id}>
         {!id && <EditorCancel href="/purchasing/suppliers" />}
@@ -294,7 +314,7 @@ export function SupplierPrices({
                 <option key={c}>{c}</option>
               ))}
             </Choice>
-            <Input label="Min qty" name="minQty" inputMode="decimal" />
+            <Input label="Min qty" placeholder="1" name="minQty" inputMode="decimal" />
           </div>
           <FormActions>
             <SubmitButton pendingLabel="Saving…">Save price</SubmitButton>
@@ -458,6 +478,7 @@ function LineEditor({
               )}
             >
               <Input
+                placeholder="1"
                 className="[&>label]:truncate [&>input]:tabular-nums"
                 label={`Qty${p ? ` (${p.unit})` : ""}`}
                 value={l.quantity}
@@ -849,7 +870,12 @@ export function QuoteForm({
             </option>
           ))}
         </Choice>
-        <Input label="Their reference" name="reference" maxLength={80} />
+        <Input
+          label="Their reference"
+          placeholder="Supplier’s quote number"
+          name="reference"
+          maxLength={80}
+        />
         <Input label="Valid until" name="validUntil" type="date" />
       </div>
       <div className="grid gap-2">
@@ -1081,6 +1107,7 @@ export function PurchaseOrderEditor({
         <Input label="Expected" name="expectedOn" type="date" defaultValue={initial.expectedOn} />
         <Input
           label="Notes for the supplier"
+          placeholder="Delivery or packing notes"
           name="notes"
           defaultValue={initial.notes}
           maxLength={2000}
@@ -1177,6 +1204,7 @@ export function PurchaseOrderActions({
               const reason = await prompt({
                 title: "Why are you cancelling this order?",
                 label: "Reason",
+                placeholder: "Reason for cancelling the order",
                 tone: "danger",
                 confirmLabel: "Yes, cancel",
                 cancelLabel: "Keep it",
@@ -1313,7 +1341,12 @@ export function ReceiveForm({
           ))}
         </Choice>
         <Input label="Received on" name="receivedOn" type="date" defaultValue={receivedOn} />
-        <Input label="Delivery note no." name="deliveryNote" maxLength={80} />
+        <Input
+          label="Delivery note no."
+          placeholder="e.g. DN-1001"
+          name="deliveryNote"
+          maxLength={80}
+        />
       </div>
       <div className="grid gap-2">
         {due.map((l, i) => {
@@ -1333,6 +1366,7 @@ export function ReceiveForm({
               </p>
               <Input
                 label="Accepted"
+                placeholder="0"
                 inputMode="decimal"
                 value={values[l.id]?.accepted ?? ""}
                 onChange={(e) => set(l.id, { accepted: e.target.value })}
@@ -1342,6 +1376,7 @@ export function ReceiveForm({
                 <>
                   <Input
                     label="Rejected"
+                    placeholder="0"
                     inputMode="decimal"
                     value={values[l.id]?.rejected ?? ""}
                     onChange={(e) => set(l.id, { rejected: e.target.value })}
@@ -1349,6 +1384,7 @@ export function ReceiveForm({
                   />
                   <Input
                     label="Why rejected"
+                    placeholder="Reason for rejection"
                     value={values[l.id]?.reason ?? ""}
                     maxLength={300}
                     onChange={(e) => set(l.id, { reason: e.target.value })}
@@ -1434,7 +1470,7 @@ export function ReturnForm({
       }}
     >
       <div className="grid gap-3 sm:grid-cols-[1fr_14rem]">
-        <Input label="Why" name="reason" maxLength={500} />
+        <Input label="Why" placeholder="Reason for the return" name="reason" maxLength={500} />
         <Choice label="Stock leaves from" name="locationId" defaultValue={defaultLocationId ?? ""}>
           <option value="">Choose…</option>
           {locations.map((l) => (
@@ -1455,6 +1491,7 @@ export function ReturnForm({
             <p className="pb-2 text-sm">{l.description}</p>
             <Input
               label={`Rejected (${formatQuantity(rej, l.unit)})`}
+              placeholder="0"
               inputMode="decimal"
               disabled={rej <= 0}
               value={values[l.id]?.rejected ?? ""}
@@ -1468,6 +1505,7 @@ export function ReturnForm({
             />
             <Input
               label={`From stock (${formatQuantity(stock, l.unit)})`}
+              placeholder="0"
               inputMode="decimal"
               disabled={stock <= 0}
               value={values[l.id]?.fromStock ?? ""}

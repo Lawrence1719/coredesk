@@ -468,7 +468,13 @@ export function TaskEditor({
       }}
     >
       <fieldset disabled={!canEdit} className="grid gap-4">
-        <Input label="Title" name="title" defaultValue={initial.title} maxLength={200} />
+        <Input
+          label="Title"
+          placeholder="What needs to be done?"
+          name="title"
+          defaultValue={initial.title}
+          maxLength={200}
+        />
         <Textarea
           label="Description"
           name="description"
@@ -525,6 +531,7 @@ export function TaskEditor({
             </Choice>
             <Input
               label="Every"
+              placeholder="1"
               name="recurrenceInterval"
               type="number"
               min={1}
@@ -806,8 +813,21 @@ export function NewProjectForm() {
             )
           }}
         >
-          <Input label="Project name" name="name" autoFocus required maxLength={120} />
-          <Textarea label="Description (optional)" name="description" rows={3} maxLength={2000} />
+          <Input
+            label="Project name"
+            placeholder="e.g. Store opening"
+            name="name"
+            autoFocus
+            required
+            maxLength={120}
+          />
+          <Textarea
+            label="Description (optional)"
+            placeholder="Project goals and scope"
+            name="description"
+            rows={3}
+            maxLength={2000}
+          />
           <ErrorText>{formError}</ErrorText>
           <FormActions className="justify-end">
             <DialogClose asChild>

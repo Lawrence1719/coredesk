@@ -148,28 +148,33 @@ function PhilippineFields({
 }
 
 function ManualLocality({ a, change }: { a: Address; change: Change }) {
+  const ph = a.country === "PH"
   return (
     <>
       <Input
         label="Region"
+        placeholder={ph ? "e.g. CALABARZON" : "Region name"}
         value={a.region}
         onChange={(e) => change({ region: e.target.value })}
         maxLength={120}
       />
       <Input
         label="Province / state"
+        placeholder={ph ? "e.g. Laguna" : "Province or state"}
         value={a.province}
         onChange={(e) => change({ province: e.target.value })}
         maxLength={120}
       />
       <Input
         label="City / municipality"
+        placeholder={ph ? "e.g. Santa Rosa" : "City or municipality"}
         value={a.city}
         onChange={(e) => change({ city: e.target.value })}
         maxLength={120}
       />
       <Input
-        label={a.country === "PH" ? "Barangay" : "District / neighborhood"}
+        label={ph ? "Barangay" : "District / neighborhood"}
+        placeholder={ph ? "e.g. Balibago" : "District or neighborhood"}
         value={a.district}
         onChange={(e) => change({ district: e.target.value })}
         maxLength={120}
@@ -207,6 +212,7 @@ export function AddressFields({ a, change }: { a: Address; change: Change }) {
         </Choice>
         <Input
           label="Postal code"
+          placeholder={a.country === "PH" ? "e.g. 4026" : "ZIP or postal code"}
           value={a.postal}
           maxLength={24}
           onChange={(e) => change({ postal: e.target.value })}

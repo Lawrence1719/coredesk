@@ -146,6 +146,7 @@ export function PayrollAdjustments({
                 ))}
               </Choice>
               <Input
+                placeholder="e.g. Travel allowance"
                 className="max-sm:col-span-2"
                 label="Description"
                 value={label}

@@ -542,6 +542,7 @@ function CancelForm({ id, onDone }: { id: string; onDone: () => void }) {
     >
       <Input
         label="Why is it cancelled?"
+        placeholder="Reason for cancellation"
         name="reason"
         maxLength={300}
         className="min-w-64 flex-1"
@@ -631,7 +632,13 @@ export function PlanForm({ plan, onDone }: { plan?: PlanRow; onDone?: () => void
       }}
     >
       <div className="grid min-w-0 gap-4 @[30rem]:grid-cols-2">
-        <Input label="Plan name" name="name" defaultValue={plan?.name} maxLength={80} />
+        <Input
+          label="Plan name"
+          placeholder="e.g. Monthly pass"
+          name="name"
+          defaultValue={plan?.name}
+          maxLength={80}
+        />
         <div className="grid grid-cols-[1fr_6rem] gap-2">
           <Input
             label="Price"
@@ -650,6 +657,7 @@ export function PlanForm({ plan, onDone }: { plan?: PlanRow; onDone?: () => void
         <div className="grid grid-cols-[5rem_1fr] gap-2">
           <Input
             label="Every"
+            placeholder="1"
             name="periodCount"
             inputMode="numeric"
             defaultValue={String(plan?.periodCount ?? 1)}
@@ -680,6 +688,7 @@ export function PlanForm({ plan, onDone }: { plan?: PlanRow; onDone?: () => void
       </div>
       <Input
         label="Description"
+        placeholder="Benefits included in this plan"
         name="description"
         maxLength={500}
         defaultValue={plan?.description ?? ""}
@@ -772,9 +781,15 @@ export function MembershipSettingsForm({
         )
       }}
     >
-      <Input label="Time zone" name="timeZone" defaultValue={initial.timeZone} />
+      <Input
+        label="Time zone"
+        placeholder="Asia/Manila"
+        name="timeZone"
+        defaultValue={initial.timeZone}
+      />
       <Input
         label="Scan delay (minutes)"
+        placeholder="5"
         hint="Ignore repeat scans for this long."
         name="cooldown"
         inputMode="numeric"
@@ -783,6 +798,7 @@ export function MembershipSettingsForm({
       />
       <Input
         label="Renewal reminder"
+        placeholder="7"
         name="reminderDays"
         inputMode="numeric"
         defaultValue={String(initial.reminderDays)}

@@ -67,7 +67,7 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
             scope={orgId}
             label="Expenses"
             {...pageInfo(table, rows)}
-            search="Description, category or department…"
+            search="Search expenses…"
             empty="No expenses yet."
             columns={[
               { key: "date", label: "Date", sortable: true },

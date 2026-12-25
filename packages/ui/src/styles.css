@@ -99,6 +99,11 @@
   body {
     @apply bg-background text-foreground font-sans antialiased;
   }
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--muted-foreground);
+    opacity: 1;
+  }
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-ring;
   }

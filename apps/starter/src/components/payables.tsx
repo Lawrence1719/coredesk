@@ -192,6 +192,7 @@ export function BillEditor({
         </Choice>
         <Input
           label="Their invoice no."
+          placeholder="e.g. INV-1001"
           name="supplierRef"
           defaultValue={initial.supplierRef}
           maxLength={80}
@@ -217,6 +218,7 @@ export function BillEditor({
         />
         <Input
           label="Notes"
+          placeholder="Payment terms or bill details"
           name="notes"
           defaultValue={initial.notes}
           maxLength={2000}
@@ -236,6 +238,7 @@ export function BillEditor({
           >
             <Input
               label="Item"
+              placeholder="Item or service"
               value={l.description}
               maxLength={300}
               readOnly={!!l.purchaseOrderLineId}
@@ -244,6 +247,7 @@ export function BillEditor({
             />
             <Input
               label={`Qty${l.purchaseOrderLineId ? ` (${l.unit})` : ""}`}
+              placeholder="1"
               value={l.quantity}
               inputMode="decimal"
               onChange={(e) => update(l.key, { quantity: e.target.value })}
@@ -377,6 +381,7 @@ export function BillActions({
               const reason = await prompt({
                 title: "Why are you voiding this bill?",
                 label: "Reason",
+                placeholder: "Reason for voiding the bill",
                 tone: "danger",
                 confirmLabel: "Yes, cancel",
                 cancelLabel: "Keep it",
@@ -419,6 +424,7 @@ export function ReleaseHold({ id }: { id: string }) {
       <div className="flex flex-wrap items-end gap-2">
         <Input
           label="Why it's fine anyway"
+          placeholder="Why accept this difference?"
           value={note}
           maxLength={500}
           onChange={(e) => setNote(e.target.value)}
@@ -507,7 +513,12 @@ export function PayForm({
               </option>
             ))}
           </Choice>
-          <Input label="Reference" name="reference" maxLength={80} />
+          <Input
+            label="Reference"
+            placeholder="Transaction ID or check number"
+            name="reference"
+            maxLength={80}
+          />
         </div>
       </div>{" "}
       <ErrorText>{formError}</ErrorText>
@@ -681,13 +692,18 @@ export function CreditForm({
           label="Amount"
           name="amount"
           inputMode="decimal"
-          placeholder={ret ? cents(ret.totalCents) : ""}
+          placeholder={ret ? cents(ret.totalCents) : "0.00"}
           hint={ret ? "Empty: the return's value" : undefined}
         />
         <Input label="Credited on" name="creditedOn" type="date" defaultValue={todayLocal()} />
-        <Input label="Their credit note no." name="supplierRef" maxLength={80} />
+        <Input
+          label="Their credit note no."
+          placeholder="e.g. CN-1001"
+          name="supplierRef"
+          maxLength={80}
+        />
       </div>
-      <Input label="What for" name="reason" maxLength={500} />
+      <Input label="What for" placeholder="Reason for the credit" name="reason" maxLength={500} />
       <ErrorText>{formError}</ErrorText>
       <FormActions>
         <SubmitButton>Record credit</SubmitButton>

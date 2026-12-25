@@ -228,7 +228,7 @@ export function Select({
             name={name}
             form={form}
             value={current}
-            placeholder={placeholder}
+            placeholder={placeholder || "Choose or type a value"}
             maxLength={maxLength}
             required={required}
             autoComplete="off"
@@ -281,7 +281,7 @@ export function Select({
             }}
           >
             <span className={cn("truncate", !selected?.value && "text-muted-foreground")}>
-              {selected?.label ?? placeholder ?? "Choose…"}
+              {selected?.label || placeholder || "Choose…"}
             </span>
             <ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden />
           </button>

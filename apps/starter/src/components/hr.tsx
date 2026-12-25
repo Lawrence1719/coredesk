@@ -220,7 +220,12 @@ export function LeaveForm({ types, employeeId }: { types: Option[]; employeeId?:
         </label>
       )}
       <ErrorText>{errors.halfDay}</ErrorText>
-      <Input label="Reason (optional)" name="reason" maxLength={500} />
+      <Input
+        label="Reason (optional)"
+        placeholder="Reason for leave"
+        name="reason"
+        maxLength={500}
+      />
       <ErrorText>{formError}</ErrorText>
       <p className="text-xs text-muted-foreground">
         Only work days count; weekends and holidays are skipped.
@@ -419,7 +424,13 @@ export function TimeEntryForm({
       <Input label="Day" name="day" type="date" defaultValue={entry?.day} />
       <Input label="In" name="start" type="time" defaultValue={entry?.start} />
       <Input label="Out" name="end" type="time" defaultValue={entry?.end} />
-      <Input label="Note" name="note" maxLength={300} defaultValue={entry?.note} />
+      <Input
+        label="Note"
+        placeholder="Shift details or corrections"
+        name="note"
+        maxLength={300}
+        defaultValue={entry?.note}
+      />
       <SubmitButton variant="ghost">{entry ? "Save" : "Add time"}</SubmitButton>
       <label className="flex items-center gap-2 text-xs text-muted-foreground sm:col-span-5">
         <input
@@ -596,10 +607,22 @@ export function EmployeeForm({
     >
       <section className="grid min-w-0 gap-4 sm:grid-cols-2 @[48rem]:grid-cols-3">
         <h2 className="col-span-full font-semibold">Work details</h2>
-        <Input label="Name" name="name" defaultValue={initial.name} maxLength={120} />
-        <Input label="Job title" name="jobTitle" defaultValue={initial.jobTitle} maxLength={120} />
+        <Input
+          label="Name"
+          placeholder="Employee’s full name"
+          name="name"
+          defaultValue={initial.name}
+          maxLength={120}
+        />
+        <Input
+          label="Job title"
+          placeholder="e.g. Store manager"
+          name="jobTitle"
+          defaultValue={initial.jobTitle}
+          maxLength={120}
+        />
         <Input label="Work email" name="workEmail" type="email" defaultValue={initial.workEmail} />
-        <Input label="Phone" name="phone" defaultValue={initial.phone} maxLength={40} />
+        <Input label="Phone" type="tel" name="phone" defaultValue={initial.phone} maxLength={40} />
         <Choice label="Department" name="departmentId" defaultValue={initial.departmentId}>
           <option value="">None</option>
           {departments.map((d) => (
@@ -669,7 +692,7 @@ export function EmployeeForm({
         <div className="grid grid-cols-[1fr_6rem] gap-2">
           <Input label="Rate" name="payRate" inputMode="decimal" defaultValue={initial.payRate} />
           <Choice label="Currency" name="payCurrency" defaultValue={initial.payCurrency}>
-            <option value="">—</option>
+            <option value="">Choose currency</option>
             {CURRENCIES.map((c) => (
               <option key={c}>{c}</option>
             ))}
@@ -685,11 +708,13 @@ export function EmployeeForm({
         />
         <Input
           label="Emergency contact"
+          placeholder="Contact’s full name"
           name="emergencyContactName"
           defaultValue={initial.emergencyContactName}
           maxLength={120}
         />
         <Input
+          type="tel"
           className="@[48rem]:col-span-2"
           label="Emergency phone"
           name="emergencyContactPhone"
@@ -698,6 +723,7 @@ export function EmployeeForm({
         />
         <Input
           label="Notes"
+          placeholder="Private employee notes"
           name="privateNotes"
           defaultValue={initial.privateNotes}
           maxLength={2000}
@@ -810,7 +836,12 @@ export function HrSettingsForm({
         <ErrorText>{errors.workDays}</ErrorText>
       </fieldset>
       <div className="grid gap-4 sm:grid-cols-3">
-        <Input label="Time zone" name="timeZone" defaultValue={initial.timeZone} />
+        <Input
+          label="Time zone"
+          placeholder="Asia/Manila"
+          name="timeZone"
+          defaultValue={initial.timeZone}
+        />
         <Choice
           label="Leave year starts"
           name="leaveYearStartMonth"
@@ -824,6 +855,7 @@ export function HrSettingsForm({
         </Choice>
         <Input
           label="Hours per week"
+          placeholder="40"
           name="weeklyHours"
           inputMode="numeric"
           defaultValue={String(initial.weeklyHours)}
@@ -864,7 +896,13 @@ export function DepartmentEditor({
           )
         }}
       >
-        <Input label="New department" name="name" maxLength={80} className="min-w-0 flex-1" />
+        <Input
+          label="New department"
+          placeholder="e.g. Operations"
+          name="name"
+          maxLength={80}
+          className="min-w-0 flex-1"
+        />
         <SubmitButton className="sm:mt-6.5">Add department</SubmitButton>
       </ActionForm>
       <ErrorText>{formError ?? del.formError}</ErrorText>
@@ -1036,7 +1074,7 @@ export function HolidayEditor({
         }}
       >
         <Input label="Date" name="day" type="date" />
-        <Input label="Holiday" name="name" maxLength={80} />
+        <Input label="Holiday" placeholder="e.g. New Year’s Day" name="name" maxLength={80} />
         <SubmitButton className="sm:mt-6.5">Add holiday</SubmitButton>
       </ActionForm>
       <ErrorText>{formError}</ErrorText>

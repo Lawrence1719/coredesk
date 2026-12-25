@@ -174,6 +174,7 @@ export function FeaturesForm({
           </Choice>
           <Input
             label="Time zone"
+            placeholder="Asia/Manila"
             name="timeZone"
             defaultValue={initial.business.timeZone}
             hint="e.g. Asia/Manila, Europe/London"
@@ -267,6 +268,7 @@ export function FeaturesForm({
             />
             <Input
               label="Quotes needed"
+              placeholder="2"
               name="purchasing.quotesMin"
               type="number"
               min={1}
@@ -275,6 +277,7 @@ export function FeaturesForm({
             />
             <Input
               label="Over-delivery allowed (%)"
+              placeholder="0"
               name="purchasing.over"
               type="number"
               min={0}
@@ -314,6 +317,7 @@ export function FeaturesForm({
             </Choice>
             <Input
               label="Price leeway (%)"
+              placeholder="0"
               name="payables.priceTol"
               type="number"
               min={0}
@@ -322,6 +326,7 @@ export function FeaturesForm({
             />
             <Input
               label="Quantity leeway (%)"
+              placeholder="0"
               name="payables.qtyTol"
               type="number"
               min={0}
@@ -330,6 +335,7 @@ export function FeaturesForm({
             />
             <Input
               label="Pay within (days)"
+              placeholder="30"
               name="payables.terms"
               type="number"
               min={0}
@@ -369,6 +375,7 @@ export function FeaturesForm({
             </Choice>
             <Input
               label="Overhead (%)"
+              placeholder="0"
               name="production.overhead"
               type="number"
               min={0}
@@ -378,6 +385,7 @@ export function FeaturesForm({
             />
             <Input
               label="Over-production allowed (%)"
+              placeholder="0"
               name="production.over"
               type="number"
               min={0}
@@ -427,6 +435,7 @@ export function FeaturesForm({
             <label className="grid gap-1.5 text-sm">
               <span className="font-medium">Stages, one per line</span>
               <textarea
+                placeholder={"Design\nProduction\nDelivery"}
                 name="jobs.stages"
                 rows={6}
                 defaultValue={initial.jobs.stages.join("\n")}
@@ -445,6 +454,7 @@ export function FeaturesForm({
                 </Choice>
                 <Input
                   label="Markup (%)"
+                  placeholder="10"
                   name="jobs.markup"
                   type="number"
                   min={0}
@@ -453,6 +463,7 @@ export function FeaturesForm({
                 />
                 <Input
                   label="Deposit (%)"
+                  placeholder="20"
                   name="jobs.deposit"
                   type="number"
                   min={0}

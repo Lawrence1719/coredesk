@@ -81,6 +81,7 @@ export function RecordPayment({ bill }: { bill: ServiceBalance }) {
           </p>
           <Input
             label={`Amount received (${currency})`}
+            placeholder={currency === "JPY" ? "0" : "0.00"}
             name="amount"
             type="number"
             inputMode="decimal"

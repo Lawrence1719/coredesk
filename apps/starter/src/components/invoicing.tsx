@@ -246,7 +246,10 @@ export function InvoiceEditor({
                           placeholder={ph}
                           aria-invalid={!!lineError(i, f) || undefined}
                           onChange={(e) => update(l.key, { [f]: e.target.value })}
-                          className={cn(control, "h-9 text-right text-foreground tabular-nums")}
+                          className={cn(
+                            control,
+                            "h-9 text-right text-foreground tabular-nums @max-[18rem]:px-1.5",
+                          )}
                         />
                         {lineError(i, f) && <span className="text-danger">{lineError(i, f)}</span>}
                       </label>
@@ -654,9 +657,15 @@ export function DeletePaymentButton({ id }: { id: string }) {
 export function SettingsForm({ initial }: { initial: Record<keyof SettingsInput, string> }) {
   const { pending, submit, errors, formError } = useModuleAction<InvoiceResult>()
   const [saved, setSaved] = useState(false)
-  const area = (name: keyof SettingsInput, labelText: string, hint?: string) => (
+  const area = (
+    name: keyof SettingsInput,
+    labelText: string,
+    placeholder: string,
+    hint?: string,
+  ) => (
     <Textarea
       label={labelText}
+      placeholder={placeholder}
       error={errors[name]}
       hint={hint}
       name={name}
@@ -695,20 +704,28 @@ export function SettingsForm({ initial }: { initial: Record<keyof SettingsInput,
             <h2 className="col-span-full font-semibold">Document numbering</h2>
             <Input
               label="Invoice prefix"
+              placeholder="INV-"
               name="invoicePrefix"
               defaultValue={initial.invoicePrefix}
             />
             <Input
               label="Next invoice number"
+              placeholder="1"
               name="nextInvoiceNumber"
               type="number"
               min={1}
               defaultValue={initial.nextInvoiceNumber}
               hint="Can only go up, so numbers are never reused."
             />
-            <Input label="Quote prefix" name="quotePrefix" defaultValue={initial.quotePrefix} />
+            <Input
+              label="Quote prefix"
+              placeholder="QT-"
+              name="quotePrefix"
+              defaultValue={initial.quotePrefix}
+            />
             <Input
               label="Next quote number"
+              placeholder="1"
               name="nextQuoteNumber"
               type="number"
               min={1}
@@ -719,6 +736,7 @@ export function SettingsForm({ initial }: { initial: Record<keyof SettingsInput,
             <h2 className="col-span-full font-semibold">Payment defaults</h2>
             <Input
               label="Payment due after (days)"
+              placeholder="30"
               name="defaultDueDays"
               type="number"
               min={0}
@@ -726,6 +744,7 @@ export function SettingsForm({ initial }: { initial: Record<keyof SettingsInput,
             />
             <Input
               label="Default tax rate (%)"
+              placeholder="0"
               name="defaultTaxRate"
               inputMode="decimal"
               defaultValue={initial.defaultTaxRate}
@@ -746,20 +765,23 @@ export function SettingsForm({ initial }: { initial: Record<keyof SettingsInput,
           <h2 className="font-semibold">Document details</h2>
           <Input
             label="Business name on documents"
+            placeholder="Your business name"
             name="businessName"
             defaultValue={initial.businessName}
           />
           {area(
             "businessDetails",
             "Your address and tax number",
+            "Business address and tax ID",
             "Shown under your name on every document.",
           )}
           {area(
             "paymentInstructions",
             "How to pay",
+            "Bank details or payment link",
             "Bank details, payment link or other instructions. Shown on invoices.",
           )}
-          {area("footer", "Footer")}
+          {area("footer", "Footer", "Thank you for your business!")}
         </section>
       </div>
       <FormFooter saved={saved} error={formError}>

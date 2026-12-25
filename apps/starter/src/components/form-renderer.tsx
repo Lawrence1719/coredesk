@@ -204,7 +204,7 @@ function FieldInput({
         <textarea
           {...common}
           rows={4}
-          placeholder={f.placeholder}
+          placeholder={f.placeholder || "Write your answer"}
           className={cn(control, "py-2")}
         />
       ) : f.type === "select" ? (
@@ -223,7 +223,15 @@ function FieldInput({
           inputMode={f.type === "number" ? "decimal" : undefined}
           min={f.min}
           max={f.max}
-          placeholder={f.placeholder}
+          placeholder={
+            f.placeholder ||
+            {
+              short_text: "Your answer",
+              email: "name@example.com",
+              phone: "e.g. +63 9XX XXX XXXX",
+              number: "Enter a number",
+            }[f.type]
+          }
           autoComplete={f.type === "email" ? "email" : f.type === "phone" ? "tel" : undefined}
           className={cn(control, "h-9")}
         />

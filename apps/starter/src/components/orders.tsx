@@ -272,7 +272,10 @@ export function OrderEditor({
                       placeholder={ph}
                       aria-invalid={!!err(i, f) || undefined}
                       onChange={(e) => update(l.key, { [f]: e.target.value })}
-                      className={cn(control, "h-9 text-right text-foreground tabular-nums")}
+                      className={cn(
+                        control,
+                        "h-9 text-right text-foreground tabular-nums @max-[18rem]:px-1.5",
+                      )}
                     />
                     {err(i, f) && <span className="text-danger">{err(i, f)}</span>}
                   </label>
@@ -494,6 +497,7 @@ export function OrderActions({
               const reason = await prompt({
                 title: `Why is ${number} being cancelled?`,
                 label: "Reason",
+                placeholder: "Reason for cancelling the order",
                 required: false,
                 tone: "danger",
                 confirmLabel: "Yes, cancel",

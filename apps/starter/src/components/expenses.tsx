@@ -107,7 +107,7 @@ export function ExpenseForm({
           ))}
         </Choice>
       </div>
-      <Choice editable label="Category" name="category" maxLength={60}>
+      <Choice placeholder="Choose or type" editable label="Category" name="category" maxLength={60}>
         {categories.map((c) => (
           <option key={c} value={c}>
             {c}

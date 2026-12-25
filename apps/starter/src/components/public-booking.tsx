@@ -232,10 +232,22 @@ export function PublicBooking({
       {startsAt && (
         <fieldset className="grid gap-3 sm:grid-cols-2">
           <legend className="mb-1 text-sm font-medium">Your details</legend>
-          <Input label="Name" name="customerName" autoComplete="name" required maxLength={120} />
+          <Input
+            label="Name"
+            placeholder="Your full name"
+            name="customerName"
+            autoComplete="name"
+            required
+            maxLength={120}
+          />
           <Input label="Email" name="customerEmail" type="email" autoComplete="email" required />
           <Input label="Phone" name="customerPhone" type="tel" autoComplete="tel" />
-          <Input label="Anything we should know?" name="notes" maxLength={1000} />
+          <Input
+            label="Anything we should know?"
+            placeholder="Special requests or preferences"
+            name="notes"
+            maxLength={1000}
+          />
           {/* Hidden from people, filled in by bots. */}
           <div aria-hidden className="absolute -left-[9999px]">
             <label>
@@ -268,6 +280,7 @@ export function CancelBookingButton({ token }: { token: string }) {
             title: "Cancel this booking?",
             description: "You can tell us why (optional).",
             label: "Reason",
+            placeholder: "Why are you cancelling?",
             required: false,
             tone: "danger",
             confirmLabel: "Yes, cancel",

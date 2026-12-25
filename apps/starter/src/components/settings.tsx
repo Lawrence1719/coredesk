@@ -35,9 +35,17 @@ export function ProfileForm({ name, email }: { name: string; email: string }) {
         save(() => authClient.updateUser({ name }))
       }}
     >
-      <Field label="Name" name="name" defaultValue={name} required maxLength={80} />
+      <Field
+        label="Name"
+        placeholder="Your full name"
+        name="name"
+        defaultValue={name}
+        required
+        maxLength={80}
+      />
       <Field
         label="Email"
+        placeholder="you@company.com"
         defaultValue={email}
         disabled
         hint="Email changes arrive in a later version."
@@ -72,6 +80,7 @@ export function OrgNameForm({ name, disabled }: { name: string; disabled: boolea
     >
       <Field
         label="Organization name"
+        placeholder="e.g. Northwind Trading"
         name="name"
         defaultValue={name}
         required

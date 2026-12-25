@@ -39,6 +39,7 @@ export function PayrollActions({ target, summary, actions, mine }: Props) {
           ? `${summary}. Confirm only after the full amount has been paid. This records spending in Finance and cannot be undone. It does not transfer funds.`
           : `${summary}. The submitted figures will stay in history. The period will reopen for corrections.`,
         label: paying ? "Payment reference" : "Reason",
+        placeholder: paying ? "Transaction ID or check number" : "Explain what needs to change",
         required: true,
         maxLength: paying ? 120 : 500,
         multiline: !paying,

@@ -532,6 +532,7 @@ export function Till({
                           <Minus />
                         </button>
                         <input
+                          placeholder="1"
                           aria-label={`Quantity of ${l.description}`}
                           inputMode="decimal"
                           value={l.quantity}
@@ -1028,10 +1029,22 @@ function CustomItemDialog({
           <p className="-mt-2 text-sm text-muted-foreground">
             For things not in the catalog. It won't change stock.
           </p>
-          <Input label="What is it" name="description" maxLength={200} autoFocus />
+          <Input
+            label="What is it"
+            placeholder="Item or service"
+            name="description"
+            maxLength={200}
+            autoFocus
+          />
           <div className="grid grid-cols-2 gap-3">
             <Input label={`Price (${currency})`} name="price" inputMode="decimal" />
-            <Input label="Quantity" name="quantity" inputMode="decimal" defaultValue="1" />
+            <Input
+              label="Quantity"
+              placeholder="1"
+              name="quantity"
+              inputMode="decimal"
+              defaultValue="1"
+            />
           </div>
           <div className="flex justify-end gap-2">
             <CancelButton variant="ghost" onClick={() => onOpenChange(false)} />
@@ -1193,7 +1206,12 @@ function CashDialog({
               : "Cash taken out of the drawer, like paying for supplies or a bank drop."}
           </p>
           <Input label={`Amount (${currency})`} name="amount" inputMode="decimal" autoFocus />
-          <Input label="What for" name="reason" maxLength={200} />
+          <Input
+            label="What for"
+            placeholder="What was the cash for?"
+            name="reason"
+            maxLength={200}
+          />
           <ErrorText>{formError}</ErrorText>
           <div className="flex justify-end gap-2">
             <CancelButton variant="ghost" onClick={onClose} />
@@ -1268,7 +1286,12 @@ function CloseShiftDialog({
             autoFocus
             error={errors.countedCash}
           />
-          <Input label="Note (optional)" name="note" maxLength={500} />
+          <Input
+            label="Note (optional)"
+            placeholder="Explain any cash difference"
+            name="note"
+            maxLength={500}
+          />
           <ErrorText>{formError}</ErrorText>
           <div className="flex justify-end gap-2">
             <CancelButton variant="ghost" onClick={onClose} />

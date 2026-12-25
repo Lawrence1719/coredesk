@@ -204,7 +204,13 @@ export function RefundForm({
             </option>
           ))}
         </Choice>
-        <Input label="Reason" name="reason" maxLength={300} className="sm:col-span-2" />
+        <Input
+          label="Reason"
+          placeholder="Reason for the refund"
+          name="reason"
+          maxLength={300}
+          className="sm:col-span-2"
+        />
       </div>
       {hasProducts && (
         <label className="flex items-center gap-2 text-sm">
@@ -297,18 +303,21 @@ export function PosSettingsForm({
             </Choice>
             <Input
               label="Time zone"
+              placeholder="Asia/Manila"
               name="timeZone"
               defaultValue={initial.timeZone}
               hint="Used to group sales by day, e.g. Asia/Manila"
             />
             <Input
               label="Tax rate (%)"
+              placeholder="0"
               name="taxRate"
               inputMode="decimal"
               defaultValue={initial.taxRate}
             />
             <Input
               label="Max discount without a manager (%)"
+              placeholder="10"
               name="maxDiscount"
               inputMode="decimal"
               defaultValue={initial.maxDiscount}
@@ -348,12 +357,14 @@ export function PosSettingsForm({
           </div>
           <Input
             label="Receipt number prefix"
+            placeholder="POS-"
             name="receiptPrefix"
             defaultValue={initial.receiptPrefix}
             maxLength={10}
           />
           <Input
             label="Receipt header"
+            placeholder="Address, phone or tax ID"
             name="receiptHeader"
             defaultValue={initial.receiptHeader}
             maxLength={300}
@@ -361,6 +372,7 @@ export function PosSettingsForm({
           />
           <Input
             label="Receipt footer"
+            placeholder="Thank you for shopping with us!"
             name="receiptFooter"
             defaultValue={initial.receiptFooter}
             maxLength={300}
@@ -413,7 +425,13 @@ export function RegisterForm({
         )
       }}
     >
-      <Input label="Register name" name="name" defaultValue={name} maxLength={60} />
+      <Input
+        label="Register name"
+        placeholder="Front counter"
+        name="name"
+        defaultValue={name}
+        maxLength={60}
+      />
       <Choice label="Sells stock from" name="locationId" defaultValue={locationId ?? ""}>
         <option value="">No stock tracking</option>
         {locationId && !locations.some((l) => l.id === locationId) && (
@@ -537,14 +555,25 @@ export function CatalogItemForm({ currency, custom }: { currency: string; custom
       }}
     >
       <div className="grid gap-4 sm:grid-cols-2 @[48rem]:grid-cols-3">
-        <Input label="Item name" name="name" maxLength={120} />
-        <Input label="SKU" name="sku" maxLength={40} />
-        <Input label="Barcode (optional)" name="barcode" maxLength={64} />
+        <Input label="Item name" placeholder="e.g. Gift wrapping" name="name" maxLength={120} />
+        <Input label="SKU" placeholder="e.g. WRAP-001" name="sku" maxLength={40} />
+        <Input
+          label="Barcode (optional)"
+          placeholder="Scan or enter barcode"
+          name="barcode"
+          maxLength={64}
+        />
         <Choice name="kind" label="Item type" defaultValue="service">
           <option value="service">Service</option>
           <option value="good">Untracked good</option>
         </Choice>
-        <Input label="Unit" name="unit" defaultValue="each" maxLength={12} />
+        <Input
+          label="Unit"
+          placeholder="e.g. each"
+          name="unit"
+          defaultValue="each"
+          maxLength={12}
+        />
         <Input label={`Price (${currency})`} name="price" inputMode="decimal" />
       </div>
       <CustomFields data={custom} />
@@ -625,7 +654,7 @@ export function StartTrackingForm({
             </option>
           ))}
         </Choice>
-        <Input name="counted" label="Physical count" required inputMode="decimal" />
+        <Input placeholder="0" name="counted" label="Physical count" required inputMode="decimal" />
         <Input name="cost" label={"Unit cost (" + currency + ")"} required inputMode="decimal" />
       </div>
       <CustomFields data={custom} />

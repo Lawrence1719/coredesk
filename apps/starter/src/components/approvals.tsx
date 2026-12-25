@@ -529,7 +529,7 @@ export function RuleForm({
               name="category"
               defaultValue={rule?.category ?? ""}
               maxLength={60}
-              placeholder="Any category, or e.g. equipment"
+              placeholder="Any category"
             />
           </div>
         )}

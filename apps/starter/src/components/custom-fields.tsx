@@ -52,6 +52,13 @@ export function CustomFields({
           )
         return (
           <Input
+            placeholder={
+              f.kind === "number"
+                ? "Enter a number"
+                : f.kind === "text"
+                  ? "Enter a value"
+                  : undefined
+            }
             key={f.id}
             {...props}
             type={f.kind === "date" ? "date" : "text"}

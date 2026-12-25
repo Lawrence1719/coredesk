@@ -166,6 +166,7 @@ export function ProductForm({
         <h2 className="col-span-full font-semibold">Product details</h2>
         <Input
           label="Name"
+          placeholder="e.g. Coffee beans"
           name="name"
           defaultValue={initial.name}
           maxLength={120}
@@ -174,12 +175,14 @@ export function ProductForm({
         />
         <Input
           label="SKU"
+          placeholder="e.g. BEAN-001"
           name="sku"
           defaultValue={initial.sku}
           maxLength={40}
           hint="Your own product code. Unique."
         />
         <Choice
+          placeholder="Choose or type"
           editable
           label="Category"
           name="category"
@@ -192,12 +195,19 @@ export function ProductForm({
             </option>
           ))}
         </Choice>
-        <Input label="Barcode" name="barcode" defaultValue={initial.barcode} maxLength={64} />
+        <Input
+          label="Barcode"
+          placeholder="Scan or enter barcode"
+          name="barcode"
+          defaultValue={initial.barcode}
+          maxLength={64}
+        />
       </section>
       <section className="grid min-w-0 gap-4 border-t pt-5 @[30rem]:grid-cols-2 @[48rem]:grid-cols-4">
         <h2 className="col-span-full font-semibold">Pricing</h2>
         <Input
           label="Unit"
+          placeholder="e.g. kg"
           name="unit"
           defaultValue={initial.unit}
           maxLength={12}
@@ -220,6 +230,7 @@ export function ProductForm({
         <h2 className="col-span-full font-semibold">Stock and replenishment</h2>
         <Input
           label="Reorder point"
+          placeholder="0"
           name="reorderPoint"
           inputMode="decimal"
           defaultValue={initial.reorderPoint}
@@ -227,6 +238,7 @@ export function ProductForm({
         />
         <Input
           label="Reorder quantity"
+          placeholder="10"
           name="reorderQty"
           inputMode="decimal"
           defaultValue={initial.reorderQty}
@@ -260,6 +272,7 @@ export function ProductForm({
       </section>
       <Textarea
         label="Description"
+        placeholder="Product details, size or variant"
         name="description"
         rows={3}
         maxLength={2000}
@@ -508,7 +521,12 @@ export function StockActions({
           {tab === "receive" && (
             <>
               {locSelect("locationId", "Into", active, errors.locationId)}
-              <Input label={`Quantity (${unit})`} name="quantity" inputMode="decimal" />
+              <Input
+                label={`Quantity (${unit})`}
+                placeholder="1"
+                name="quantity"
+                inputMode="decimal"
+              />
               <Input
                 label="Cost per unit"
                 name="unitCost"
@@ -533,7 +551,12 @@ export function StockActions({
             ) : (
               <>
                 {locSelect("locationId", "From", withStock, errors.locationId)}
-                <Input label={`Quantity (${unit})`} name="quantity" inputMode="decimal" />
+                <Input
+                  label={`Quantity (${unit})`}
+                  placeholder="1"
+                  name="quantity"
+                  inputMode="decimal"
+                />
                 <Choice label="Reason" name="reason" defaultValue="sold">
                   {ISSUE_REASONS.map((r) => (
                     <option key={r} value={r}>
@@ -574,7 +597,12 @@ export function StockActions({
                     </option>
                   ))}
                 </Choice>
-                <Input label={`Quantity (${unit})`} name="quantity" inputMode="decimal" />
+                <Input
+                  label={`Quantity (${unit})`}
+                  placeholder="1"
+                  name="quantity"
+                  inputMode="decimal"
+                />
               </>
             ))}
           {tab === "count" && (
@@ -587,6 +615,7 @@ export function StockActions({
               )}
               <Input
                 label={`Counted (${unit})`}
+                placeholder="0"
                 name="counted"
                 inputMode="decimal"
                 hint="What's actually there. The difference is recorded."

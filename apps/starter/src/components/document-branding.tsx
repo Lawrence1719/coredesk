@@ -53,6 +53,7 @@ export function DocumentBranding({
       </div>
       <div className="grid gap-4 sm:grid-cols-[1fr_9rem]">
         <Input
+          placeholder="Organization name"
           name="documents.name"
           label="Display name"
           defaultValue={initial.name}
@@ -120,6 +121,7 @@ export function DocumentBranding({
         initial={initial.addressBook}
       />
       <Textarea
+        placeholder="Phone, email and tax ID"
         name="documents.details"
         label="Contact and tax details"
         hint="If your old address is here, remove it after adding the company address above."
@@ -128,6 +130,7 @@ export function DocumentBranding({
         maxLength={500}
       />
       <Textarea
+        placeholder="e.g. Thank you for your business!"
         name="documents.footer"
         label="Document footer"
         rows={2}

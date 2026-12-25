@@ -56,6 +56,14 @@ export function Labeled({
   )
 }
 
+function inputPlaceholder({ type, inputMode }: React.ComponentProps<"input">, label: string) {
+  if (type === "email") return "name@example.com"
+  if (type === "tel") return "e.g. +63 9XX XXX XXXX"
+  if (inputMode === "decimal") return "0.00"
+  if (type === "number" || inputMode === "numeric") return "Enter a number"
+  if (!type || type === "text" || type === "search") return label
+}
+
 export function Input({
   label,
   error: fieldError,
@@ -95,6 +103,7 @@ export function Input({
             aria-describedby={d}
             className={cn(control, "h-9")}
             {...props}
+            placeholder={props.placeholder || inputPlaceholder(props, label)}
           />
         )
       }
@@ -169,6 +178,7 @@ export function Textarea({
       {(id, d) => (
         <textarea
           {...props}
+          placeholder={props.placeholder || "Enter details"}
           id={id}
           aria-invalid={!!error || undefined}
           aria-describedby={d}
