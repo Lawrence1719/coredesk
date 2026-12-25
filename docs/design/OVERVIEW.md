@@ -14,6 +14,8 @@ Agreed direction · design details in draft · 2026-12-23 · Baseline: `0f3230c`
 
 **Workspace navigation · 26 December 2026:** [Using the two sidebars](../manual/index.html#desk) · [Verification](VERIFICATION.md#workspace-navigation). Desktop and mobile share the same permitted page groups. Favorites reorder workspaces in the current browser, independently of saved overview layouts.
 
+**System & maintenance · 26 December 2026:** [Owner workflow](../manual/index.html#maintenance) · [Design](specs/2026-12-26-maintenance-design.md) · [Verification](VERIFICATION.md#system--maintenance). Shared scheduler timestamps are separate from business-specific delivery and integrity checks. Owners can pause one business temporarily without disabling recovery settings.
+
 ## 1. Product goal
 
 The product brief asks for one reusable system, available hosted or dedicated, with only the business functions each organization chooses. An industry is a useful starting configuration, not a permanent choice or a separate codebase.

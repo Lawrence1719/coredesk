@@ -24,6 +24,7 @@ import {
 import { redirect } from "next/navigation"
 import { z } from "zod"
 import { flushEventsLater } from "@/lib/events"
+import { isMaintenanceError, paused } from "@/lib/maintenance-error"
 import { requireModulePermission } from "@/lib/module-access"
 
 export type InvoiceResult =
@@ -44,6 +45,7 @@ async function run(
     const r = await fn()
     return { ok: true, ...(r ?? {}) }
   } catch (e) {
+    if (isMaintenanceError(e)) return paused
     if (e instanceof InvoiceError)
       return { ok: false, error: e.message, fieldErrors: e.fieldErrors }
     if (e instanceof AuthError) return { ok: false, error: "You don't have permission to do that." }

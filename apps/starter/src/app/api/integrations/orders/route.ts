@@ -50,6 +50,8 @@ export async function POST(req: Request) {
   }
   const prior = await existing()
   if (prior) return response({ orderId: prior.id, replayed: true })
+  if ((await db.execute(sql`select 1 where business_paused(${app.orgId})`)).length)
+    return response({ error: "Business paused for maintenance. Retry with the same key." }, 503)
   const order = await readOrder(req).catch(() => undefined)
   if (!order)
     return response({ error: "Invalid order. Check the customer, dates, currency and lines." }, 400)

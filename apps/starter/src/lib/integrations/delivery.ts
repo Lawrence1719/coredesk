@@ -119,7 +119,7 @@ export async function dispatchIntegrations(orgId?: string) {
   const claims = await db.execute<Claim>(sql`
  with due as (
  select d.id from integration_delivery d join connected_app a on a.id=d.app_id
- where a.revoked_at is null and a.kind in ('webhook','email','slack') and d.next_at<=now()
+ where not business_paused(a.org_id) and a.revoked_at is null and a.kind in ('webhook','email','slack') and d.next_at<=now()
  and d.status<>'done' ${orgId ? sql`and a.org_id=${orgId}` : sql``}
  order by d.next_at,d.id limit 12 for update of d skip locked
  )
@@ -138,7 +138,7 @@ export async function retry(ctx: Actor, id: number, attempts: number) {
     const [row] = await tx.execute<{ app_id: string; attempts: number }>(sql`
  update integration_delivery d set status='running',attempts=d.attempts+1,next_at=now()+interval '5 minutes'
  from connected_app a where d.id=${id} and d.app_id=a.id and a.org_id=${ctx.orgId} and a.revoked_at is null
- and a.kind in ('webhook','email','slack') and d.status='failed' and d.attempts=${attempts}
+ and not business_paused(a.org_id) and a.kind in ('webhook','email','slack') and d.status='failed' and d.attempts=${attempts}
  returning d.app_id,d.attempts`)
     if (!row) throw new IntegrationError("This attempt changed. Refresh the activity list.")
     await logChange(

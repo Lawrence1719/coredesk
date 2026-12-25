@@ -1,4 +1,5 @@
 "use server"
+import { isMaintenanceError, paused } from "@/lib/maintenance-error"
 
 import "@/lib/retail"
 
@@ -53,6 +54,7 @@ async function run(
     const r = await fn()
     return { ok: true, ...(r ?? {}) }
   } catch (e) {
+    if (isMaintenanceError(e)) return paused
     if (e instanceof PurchasingError)
       return { ok: false, error: e.message, fieldErrors: e.fieldErrors }
     if (e instanceof InventoryError || e instanceof ApprovalError)

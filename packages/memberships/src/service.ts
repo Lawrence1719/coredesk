@@ -1124,6 +1124,7 @@ export async function runMembershipJobs(opts: { orgId?: string } = {}) {
       and(
         eq(membership.status, "active"),
         opts.orgId ? eq(membership.orgId, opts.orgId) : undefined,
+        sql`not business_paused(${membership.orgId})`,
       ),
     )
   const out = { renewed: 0, reminded: 0, failed: 0 }

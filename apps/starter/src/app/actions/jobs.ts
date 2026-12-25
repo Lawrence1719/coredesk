@@ -1,4 +1,5 @@
 "use server"
+import { isMaintenanceError, paused } from "@/lib/maintenance-error"
 
 import "@/lib/retail"
 
@@ -41,6 +42,7 @@ async function run(fn: () => Promise<{ id?: string } | undefined | void>): Promi
     const r = await fn()
     return { ok: true, ...(r ?? {}) }
   } catch (e) {
+    if (isMaintenanceError(e)) return paused
     // Stock shortages are keyed by product ID, not by these forms' input names.
     if (e instanceof InventoryError)
       return { ok: false, error: Object.values(e.fieldErrors ?? {}).join(". ") || e.message }

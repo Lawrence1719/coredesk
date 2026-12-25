@@ -1,4 +1,5 @@
 "use server"
+import { isMaintenanceError, paused } from "@/lib/maintenance-error"
 
 import "@/lib/retail"
 
@@ -32,6 +33,7 @@ async function run(
     const r = await fn()
     return { ok: true, ...(r ?? {}) }
   } catch (e) {
+    if (isMaintenanceError(e)) return paused
     if (e instanceof ApprovalError || e instanceof InventoryError || e instanceof PosError)
       return { ok: false, error: e.message, fieldErrors: e.fieldErrors }
     if (e instanceof AuthError) return { ok: false, error: "You don't have permission to do that." }

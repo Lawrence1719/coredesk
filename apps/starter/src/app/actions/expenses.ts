@@ -5,6 +5,7 @@ import { AuthError, can } from "@templates/auth/guards"
 import type { Permissions } from "@templates/auth/permissions"
 import { cancelExpense, ExpenseError, type ExpenseInput, submitExpense } from "@templates/expenses"
 import { flushEventsLater } from "@/lib/events"
+import { isMaintenanceError, paused } from "@/lib/maintenance-error"
 import { requireModulePermission } from "@/lib/module-access"
 
 export type ExpenseResult =
@@ -18,6 +19,7 @@ async function run(
     const r = await fn()
     return { ok: true, ...(r ?? {}) }
   } catch (e) {
+    if (isMaintenanceError(e)) return paused
     if (e instanceof ExpenseError)
       return { ok: false, error: e.message, fieldErrors: e.fieldErrors }
     if (e instanceof ApprovalError) return { ok: false, error: e.message }

@@ -28,6 +28,7 @@ import { z } from "zod"
 import { FieldError, type FieldInput } from "@/lib/custom-fields"
 import { fieldWriter } from "@/lib/custom-record"
 import { flushEvents, flushEventsLater } from "@/lib/events"
+import { isMaintenanceError, paused } from "@/lib/maintenance-error"
 import { requireModulePermission } from "@/lib/module-access"
 
 export type CrmResult =
@@ -49,6 +50,7 @@ async function run(
     const r = await fn()
     return { ok: true, ...(r ?? {}) }
   } catch (e) {
+    if (isMaintenanceError(e)) return paused
     if (e instanceof FieldError) return { ok: false, error: e.message, fieldErrors: e.fieldErrors }
     if (e instanceof CrmError) return { ok: false, error: e.message, fieldErrors: e.fieldErrors }
     if (e instanceof AuthError) return { ok: false, error: "You don't have permission to do that." }

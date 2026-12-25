@@ -138,6 +138,7 @@ export async function dispatchPending(
           opts.eventIds ? inArray(businessEvent.id, opts.eventIds) : undefined,
           opts.orgId ? eq(businessEvent.orgId, opts.orgId) : undefined,
           inWindow,
+          sql`not business_paused(${businessEvent.orgId})`,
           sql`not exists (
             select 1 from ${businessEventDelivery} d
             where d.event_id = ${businessEvent.id} and d.subscriber = ${sub.name}
@@ -251,6 +252,7 @@ export async function retryDeliveryNow(
   const sub = registry.get(subscriber)
   const event = row.event as Event
   if (!sub || !sub.types.includes(event.type)) return "unavailable"
+  if ((await db.execute(sql`select 1 where business_paused(${orgId})`)).length) return "disabled"
   if (sub.canRetry && !(await sub.canRetry(event))) return "disabled"
   const attempt = await claim(eventId, subscriber, row.attempts)
   if (attempt === null) return "stale"

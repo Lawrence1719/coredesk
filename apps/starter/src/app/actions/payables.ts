@@ -21,6 +21,7 @@ import {
 } from "@templates/payables"
 import { redirect } from "next/navigation"
 import { flushEventsLater } from "@/lib/events"
+import { isMaintenanceError, paused } from "@/lib/maintenance-error"
 import { requireModulePermission } from "@/lib/module-access"
 
 export type PayablesResult =
@@ -34,6 +35,7 @@ async function run(
     const r = await fn()
     return { ok: true, ...(r ?? {}) }
   } catch (e) {
+    if (isMaintenanceError(e)) return paused
     if (e instanceof PayablesError)
       return { ok: false, error: e.message, fieldErrors: e.fieldErrors }
     if (e instanceof ApprovalError) return { ok: false, error: e.message }

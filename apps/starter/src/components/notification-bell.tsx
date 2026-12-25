@@ -18,9 +18,11 @@ const POLL_MS = 60_000
 type Preview = Awaited<ReturnType<typeof getInbox>>
 export function NotificationBell({
   initialUnread,
+  pause,
   memberId,
 }: {
   initialUnread: number
+  pause: string | null
   memberId: string
 }) {
   const router = useRouter()
@@ -32,7 +34,7 @@ export function NotificationBell({
   const items = preview?.items
   useEffect(() => setUnread(initialUnread), [initialUnread])
 
-  // Poll for new notifications while the tab is visible.
+  // Reuse the visible-tab poll to pick up a pause or early resume in another session.
   useEffect(() => {
     const tick = () => {
       if (document.visibilityState !== "visible") return
@@ -42,7 +44,7 @@ export function NotificationBell({
       }
       getUnreadCount().then(
         (r) => {
-          if (r.memberId === memberId) setUnread(r.unread)
+          if (r.memberId === memberId && r.pause === pause) setUnread(r.unread)
           else router.refresh()
         },
         () => {},
@@ -54,7 +56,7 @@ export function NotificationBell({
       clearInterval(id)
       document.removeEventListener("visibilitychange", tick)
     }
-  }, [memberId, router, path])
+  }, [memberId, router, path, pause])
 
   const load = useCallback(async () => {
     setPreview(null)

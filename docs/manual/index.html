@@ -171,6 +171,25 @@
       <p>Review approvals, purchasing quotes and tolerances, bill matching, production costing, job billing and automations before entering live records. A module switch is not a role grant. Test the resulting workflow with the people who actually perform each step.</p>
     </article>
 
+    <article id="maintenance" data-group="Getting started" data-nav="System &amp; maintenance" data-keys="owner health scheduler cron jobs deliveries maintenance mode pause resume duplicate contacts SKU barcode data integrity audit">
+      <h1>Check business health and pause operations</h1>
+      <p>As the owner, open <strong>Settings → System &amp; maintenance</strong>. Check the business name first. A pause affects every site in this business, not your other businesses. For equipment downtime, use <a href="#production">Production</a> instead.</p>
+      <figure><a href="../design/desk/system-maintenance.png"><img loading="lazy" width="1025" height="1054" src="../design/desk/system-maintenance.png" alt="Northwind is active. All five scheduled jobs finished, with one possible duplicate contact to review."></a><figcaption>A finished job does not mean every record was delivered. Check this business’s delivery counts separately.</figcaption></figure>
+      <h2>Investigate a warning</h2>
+      <ul>
+        <li><strong>Business health:</strong> Connected means this page could read the database. Follow a delivery row to the Event log or <a href="#integrations">Integrations</a>. Failed attempts may already have a retry scheduled. Check the destination before retrying a specific delivery.</li>
+        <li><strong>Scheduled jobs:</strong> Times are UTC for the shared daily run, not a history of your transactions. Not observed means no start was recorded yet. No finish recorded means a start without a result for over 15 minutes. Overdue means the last finished run started over 26 hours ago. For a failed or missing run, refresh and ask the host to check the scheduler. Refresh does not run jobs.</li>
+        <li><strong>Data integrity:</strong> Review <a href="#contacts">possible duplicates</a> and contacts without a reference. Compare conflicting SKUs or barcodes in Inventory and the POS catalog. Missing or mismatched claims mean the code is not reserved for the expected item. Ask the host to investigate before reusing it. These checks depend on access and enabled modules. They do not merge, renumber or repair records.</li>
+      </ul>
+      <h2>Pause and reopen safely</h2>
+      <ol>
+        <li>Tell staff to finish open sales and stop timers. Work already claimed may finish and timers keep counting. A pause is not a backup or a way to cancel a transaction.</li>
+        <li>Choose <strong>Pause operations</strong>, select 15, 30, 60 or 120 minutes, enter a short reason without secrets and confirm the business. Staff see the reason and deadline. Already open screens update on refresh or the next notification check. The database rejects new operational writes immediately once the pause takes effect.</li>
+        <li>New sales, edits, public submissions and new store orders must wait. Public visitors do not see your reason. Store integrations should retry with the same order key. Sign-in, business switching, notifications and recovery settings remain available. Scheduled work skips this business and new delivery attempts wait.</li>
+        <li>Choose <strong>Resume operations</strong> and confirm, or let the window expire automatically. Check for <strong>Operations active</strong> and tell staff to refresh. Check existing receipts before resubmitting work. Eligible queued work follows normal retry rules, not an immediate replay. Review the Audit log for the original deadline and any early resume.</li>
+      </ol>
+    </article>
+
     <article id="integrations" data-group="Getting started" data-nav="Connect apps" data-keys="integrations directory connected apps webhook API keys Google Calendar Contacts Slack Stripe email online store deliveries retry revoke">
       <h1>Connect an app to your business</h1>
       <p>As the organization owner, check the business name in the sidebar and open <strong>Settings → Integrations</strong>. An app can receive information from all sites in this business. It does not gain access to your other businesses.</p>

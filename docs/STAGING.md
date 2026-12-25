@@ -88,6 +88,12 @@ Apply [0055](../packages/db/drizzle/0055_integrations.sql) and [0056](../package
 
 Apply [0057](../packages/db/drizzle/0057_contacts_directory.sql) after 0056 and before serving this build. It adds an optional salutation and a directory link table with a guard. No records are automatically linked, moved or renumbered. Verify the journal, then use synthetic records to [check both roles and separate a test merge](manual/index.html#contacts). Check that a user without Buying cannot see a supplier-only record. To roll back the app, leave the additive schema in place. Older code shows the originals separately; retain the links and audit history.
 
+## System & maintenance
+
+Apply [0058](../packages/db/drizzle/0058_system_maintenance.sql) after 0057 **before serving this build**. Plan for trigger installation locks on operational tables. Existing businesses start unpaused. Verify 59/59 journal entries. In an isolated preview, [pause one synthetic business](manual/index.html#maintenance), check another can still transact, then resume and verify both audit entries. Run the authenticated daily check only against disposable data. Expect five recorded steps; no history is fabricated before the first run.
+
+Before rolling the app back to a version without these controls, resume active windows and confirm no pauses remain. Keep the schema: older builds cannot manage these windows and may not skip paused jobs. Expiry uses the database clock even if the scheduler is unavailable. This business pause is not an infrastructure write freeze or a substitute for backup and restore.
+
 ## Read-only migration check
 
 Select the intended project, branch and database first. In a private shell with that branch’s **direct** URL, run this separately for staging and production:
@@ -96,7 +102,7 @@ Select the intended project, branch and database first. In a private shell with 
 DATABASE_URL="${NEON_DEMO_DIRECT_URL:?Set the selected branch URL first}" pnpm --filter @templates/db db:verify
 ```
 
-The [verifier](../packages/db/verify-migrations.mjs) reads the Drizzle journal in a read-only transaction. It does not use the development fallback, print the URL or apply SQL. An exact match exits zero. A clean 0047 database reports 48/58 with 0048–0057 pending on this release. Pending migrations, unexpected rows, checksum differences and connection failures all exit nonzero. For a mismatch, compare the original release and schema before proceeding; do not rewrite applied SQL or edit journal rows to force a pass. For pending migrations, follow the backup and rollout steps below and verify again afterward. A matching journal is not a schema comparison, restore test or proof of scheduler execution.
+The [verifier](../packages/db/verify-migrations.mjs) reads the Drizzle journal in a read-only transaction. It does not use the development fallback, print the URL or apply SQL. An exact match exits zero. A clean 0047 database reports 48/59 with 0048–0058 pending on this release. Pending migrations, unexpected rows, checksum differences and connection failures all exit nonzero. For a mismatch, compare the original release and schema before proceeding; do not rewrite applied SQL or edit journal rows to force a pass. For pending migrations, follow the backup and rollout steps below and verify again afterward. A matching journal is not a schema comparison, restore test or proof of scheduler execution.
 
 When rehearsing a Neon backup on standard PostgreSQL, the server may reject Neon’s `pg_attver` column settings. Keep the original dump intact. For an isolated restore only, exclude those specific settings from the pre-data SQL stream, restore data and post-data without filtering, and stop on any other error. Compare the schema and business totals before trusting the copy. See the [0053 rollout](design/VERIFICATION.md#database-rollout-through-0053).
 
@@ -104,7 +110,7 @@ When rehearsing a Neon backup on standard PostgreSQL, the server may reject Neon
 
 Run `pnpm --filter @templates/tests run pilot:production` from the repository root with Docker or OrbStack running. This [local rehearsal](../tests/README.md#production-recovery-rehearsal) needs no hosted credentials. It is not a backup of a deployed business.
 
-- **Before rollout:** take a recoverable backup, record the release revision and migration level, and confirm the intended database. Apply migrations through [0057](../packages/db/drizzle/0057_contacts_directory.sql) in order before serving this version. Check a Basic release and a managed order in an isolated preview.
+- **Before rollout:** take a recoverable backup, record the release revision and migration level, and confirm the intended database. Apply migrations through [0058](../packages/db/drizzle/0058_system_maintenance.sql) in order before serving this version. Check a Basic release and a managed order in an isolated preview.
 - **To stop using advanced settings:** follow the [operator workflow](design/2026-12-25-production-workflows.md#current-workflow--pause-and-recover-production). Keep the schema and a build that understands existing cards, approvals, issues and holds. Do not roll back to a writer that treats held goods as accepted.
 - **For suspected data loss:** stop writes and background deliveries, preserve the source and record the cutoff. Restore to a separate, isolated database with outbound integrations disabled. Compare migration history, orders, cards, material balances, receipts, stock movements, inspection decisions, costs, event IDs and delivery states at the same cutoff. Reconcile later transactions and external effects before switching traffic; never blindly replay deliveries.
 - **Resume:** check site permissions and pending reviews, compare accepted stock and WIP with the production lead, then resume one writer and monitor the first posting and event delivery. If anything differs, keep writes paused and investigate. Do not use the disposable test reset on a shared database.

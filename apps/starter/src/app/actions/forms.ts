@@ -12,11 +12,13 @@ import {
 import { headers } from "next/headers"
 import { redirect } from "next/navigation"
 import { z } from "zod"
+import { isMaintenanceError, paused } from "@/lib/maintenance-error"
 import { requireModulePermission } from "@/lib/module-access"
 
 type Result = { ok: true } | { ok: false; error: string; fieldErrors?: Record<string, string> }
 
 const asResult = (e: unknown): Result => {
+  if (isMaintenanceError(e)) return paused
   if (e instanceof FormError) return { ok: false, error: e.message, fieldErrors: e.fieldErrors }
   throw e
 }

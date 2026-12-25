@@ -7,6 +7,7 @@ import { z } from "zod"
 import { contactAccess, decideLink } from "@/lib/contacts"
 import { FieldError, type FieldInput } from "@/lib/custom-fields"
 import { fieldWriter } from "@/lib/custom-record"
+import { isMaintenanceError, paused } from "@/lib/maintenance-error"
 
 export async function changeContactLink(expectedOrgId: string, input: unknown) {
   const ctx = await contactAccess()
@@ -77,6 +78,7 @@ export async function addCustomerRole(expectedOrgId: string, id: string, fields?
       return { ok: true as const }
     })
   } catch (e) {
+    if (isMaintenanceError(e)) return paused
     if (e instanceof FieldError)
       return { ok: false as const, error: e.message, fieldErrors: e.fieldErrors }
     throw e

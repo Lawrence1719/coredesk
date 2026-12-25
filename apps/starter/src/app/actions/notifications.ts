@@ -4,6 +4,7 @@ import { requireOrg } from "@templates/auth/guards"
 import { setPreference, unreadCount } from "@templates/notifications"
 import { revalidatePath } from "next/cache"
 import { z } from "zod"
+import { readWindow } from "@/lib/maintenance"
 import { centerAccess, loadPreview, markCenterRead, saveReminder } from "@/lib/notification-center"
 
 export async function getInbox() {
@@ -11,8 +12,9 @@ export async function getInbox() {
 }
 
 export async function getUnreadCount() {
-  const { owner, memberId } = await centerAccess()
-  return { memberId, unread: await unreadCount(owner) }
+  const { desk, owner, memberId } = await centerAccess()
+  const [unread, state] = await Promise.all([unreadCount(owner), readWindow(desk.orgId)])
+  return { memberId, unread, pause: state.active ? state.revision : null }
 }
 
 const idsSchema = z.union([z.literal("all"), z.array(z.uuid()).max(100)])

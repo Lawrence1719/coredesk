@@ -7,6 +7,7 @@ import { auditLog } from "@templates/db/schema"
 import { recordMoney } from "@templates/ledger"
 import { sql } from "drizzle-orm"
 import { z } from "zod"
+import { isMaintenanceError, paused } from "@/lib/maintenance-error"
 import { requireModulePermission } from "@/lib/module-access"
 
 const payment = z.object({
@@ -77,6 +78,7 @@ export async function collectServicePayment(input: z.input<typeof payment>) {
       return { ok: true } as const
     })
   } catch (e) {
+    if (isMaintenanceError(e)) return paused
     const cause = e instanceof Error ? (e.cause ?? e) : e
     const code = typeof cause === "object" && cause && "code" in cause ? cause.code : null
     if (e instanceof AuthError || code === "42501")

@@ -193,6 +193,7 @@ export async function runBriefs() {
       and(
         eq(aiSettings.enabled, true),
         ne(aiSettings.schedule, "off"),
+        sql`not business_paused(${aiSettings.orgId})`,
         sql`not exists (select from ai_usage where org_id=${aiSettings.orgId} and scheduled_day=(now() at time zone 'UTC')::date)`,
       ),
     )

@@ -2,6 +2,7 @@ import { MODULE_PAGES } from "@templates/core/modules"
 import type { NavGroup, NavItem } from "@templates/shell"
 import {
   Activity,
+  ActivitySquare,
   ArrowLeftRight,
   Banknote,
   Bell,
@@ -382,13 +383,6 @@ const pages: NavGroup[] = [
         keywords: ["country", "countries", "region", "province", "city", "barangay", "address"],
       },
       {
-        title: "UI kit",
-        href: "/settings/ui-kit",
-        section: "Configuration",
-        icon: Shapes,
-        keywords: ["components", "dialogs", "toasts", "dropdown", "date picker", "design"],
-      },
-      {
         title: "Approval rules",
         href: "/settings/approvals",
         section: "Configuration",
@@ -397,9 +391,25 @@ const pages: NavGroup[] = [
         keywords: ["approvers", "thresholds", "levels", "sign off"],
       },
       {
+        title: "System & maintenance",
+        href: "/settings/maintenance",
+        section: "System",
+        icon: ActivitySquare,
+        permission: { organization: ["update"] },
+        keywords: [
+          "health",
+          "jobs",
+          "scheduler",
+          "data integrity",
+          "maintenance mode",
+          "pause",
+          "resume",
+        ],
+      },
+      {
         title: "Event log",
         href: "/settings/events",
-        section: "Logs",
+        section: "System",
         icon: Activity,
         permission: { audit: ["read"] },
         keywords: ["events", "automation", "subscribers", "webhooks", "connections"],
@@ -407,10 +417,17 @@ const pages: NavGroup[] = [
       {
         title: "Audit log",
         href: "/settings/audit-log",
-        section: "Logs",
+        section: "System",
         icon: ScrollText,
         permission: { audit: ["read"] },
         keywords: ["history", "activity", "security", "logs"],
+      },
+      {
+        title: "UI kit",
+        href: "/settings/ui-kit",
+        section: "System",
+        icon: Shapes,
+        keywords: ["components", "dialogs", "toasts", "dropdown", "date picker", "design"],
       },
     ],
   },

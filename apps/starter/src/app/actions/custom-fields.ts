@@ -8,10 +8,12 @@ import { revalidatePath } from "next/cache"
 import { z } from "zod"
 import { FieldError, type FieldInput } from "@/lib/custom-fields"
 import { editField, type FieldEdit, fieldWriter } from "@/lib/custom-record"
+import { isMaintenanceError, paused } from "@/lib/maintenance-error"
 import { requireModulePermission } from "@/lib/module-access"
 import { activeCatalog } from "@/lib/record-access"
 
 function failure(e: unknown) {
+  if (isMaintenanceError(e)) return { error: paused.error }
   if (e instanceof AuthError) return { error: "You no longer have permission to make this change." }
   if (e instanceof FieldError) return { error: e.message, fieldErrors: e.fieldErrors }
   throw e

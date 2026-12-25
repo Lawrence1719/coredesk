@@ -8,6 +8,8 @@ This manual covers the modular business system in [the starter](../apps/starter/
 
 **Sales and Buying:** [Find contacts, share a record and review duplicates](manual/index.html#contacts) · [Customers and deals](manual/index.html#crm) · [Purchasing](manual/index.html#purchasing)
 
+**Business owners:** [Check system health, pause and resume operations](manual/index.html#maintenance) · [Release checks](STAGING.md#system--maintenance)
+
 **Integrations:** [Connect apps and review deliveries](manual/index.html#integrations) · [Set up and ask CoreDesk AI](manual/index.html#coredesk-ai) · [API and provider setup](INTEGRATIONS.md)
 
 **Developers:** [Personal demo hosting](STAGING.md) · [Developer Guide](DEVELOPER.md) · [Upgrade policy and version history](UPGRADES.md) · [Offline stack overview](manual/index.html#developer) · [Upgrade and rollback checklist](manual/index.html#upgrades)

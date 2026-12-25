@@ -2,6 +2,7 @@
 import { CreationConflict } from "@templates/db/creation"
 import { FieldError, type FieldInput } from "@/lib/custom-fields"
 import { fieldWriter } from "@/lib/custom-record"
+import { isMaintenanceError, paused } from "@/lib/maintenance-error"
 
 import "@/lib/retail"
 import { ApprovalError, ReviewPending } from "@templates/approvals"
@@ -67,6 +68,7 @@ async function run(
     const r = await fn()
     return { ok: true, ...(r ?? {}) }
   } catch (e) {
+    if (isMaintenanceError(e)) return paused
     if (e instanceof CreationConflict) return { ok: false, error: e.message }
     if (e instanceof FieldError) return { ok: false, error: e.message, fieldErrors: e.fieldErrors }
     if (e instanceof ReviewPending) return { ok: true, pendingReview: e.requestId }
