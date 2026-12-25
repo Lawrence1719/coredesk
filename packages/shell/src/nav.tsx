@@ -77,11 +77,10 @@ export function WorkspaceToggle({ compact, onClick }: { compact: boolean; onClic
       data-nav-hint={compact ? label : undefined}
       aria-expanded={!compact}
       aria-controls="workspace-rail"
-      className={
-        compact
-          ? "hover:bg-white/10 focus-visible:outline-white"
-          : "w-full justify-start gap-3 rounded-lg px-2.5 font-normal text-muted-foreground hover:text-foreground [&_svg]:size-[19px]"
-      }
+      className={cn(
+        "hover:bg-white/10 focus-visible:outline-white",
+        !compact && "w-full justify-start gap-3 rounded-lg px-2.5 font-normal [&_svg]:size-[19px]",
+      )}
       onClick={onClick}
     >
       {compact ? (

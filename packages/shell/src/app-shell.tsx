@@ -157,10 +157,14 @@ function useFavorites(key: string) {
 function OrgSwitcher({
   orgs,
   activeOrgId,
-  stacked = false,
-  compact = false,
-}: Pick<Props, "orgs" | "activeOrgId"> & { stacked?: boolean; compact?: boolean }) {
+  layout = "inline",
+}: Pick<Props, "orgs" | "activeOrgId"> & {
+  layout?: "inline" | "expanded" | "compact" | "mobile"
+}) {
   const router = useRouter()
+  const inRail = layout !== "inline"
+  const compact = layout === "compact"
+  const stacked = compact || layout === "mobile"
   const active = orgs.find((o) => o.id === activeOrgId)
   const name = active?.name ?? "Organizations"
   const identity = (
@@ -168,7 +172,7 @@ function OrgSwitcher({
       <OrganizationPicture
         name={name}
         logo={active?.logo}
-        className={stacked ? "size-8 rounded-lg bg-white text-sm text-[#152441]" : undefined}
+        className={cn(inRail && "bg-white text-[#152441]", stacked && "size-8 rounded-lg text-sm")}
       />
       <span
         className={
@@ -183,7 +187,10 @@ function OrgSwitcher({
         {!active?.locked && (
           <ChevronsUpDown
             aria-hidden
-            className={stacked ? "size-3 shrink-0" : "size-4 text-muted-foreground"}
+            className={cn(
+              stacked ? "size-3 shrink-0" : "size-4",
+              !inRail && "text-muted-foreground",
+            )}
           />
         )}
       </span>
@@ -204,7 +211,7 @@ function OrgSwitcher({
         >
           {identity}
         </div>
-        <p className={stacked ? "mt-1 text-balance" : "text-muted-foreground"}>
+        <p className={cn(stacked && "mt-1 text-balance", !inRail && "text-muted-foreground")}>
           {stacked ? <span className="block font-semibold">Shared demo</span> : "Shared demo · "}
           Fictional data only
         </p>
@@ -218,11 +225,15 @@ function OrgSwitcher({
           title={compact ? undefined : name}
           data-nav-hint={compact ? name : undefined}
           aria-label={`Switch organization: ${name}`}
-          className={
+          className={cn(
+            "flex w-full items-center font-medium",
             stacked
-              ? "flex w-full flex-col items-center gap-1 rounded-lg px-0.5 py-1 text-[11px] font-medium leading-tight text-white hover:bg-white/10 focus-visible:outline-white data-[state=open]:bg-white/10"
-              : "flex w-full items-center gap-3 rounded-md p-1.5 text-left text-base font-medium hover:bg-accent data-[state=open]:bg-accent"
-          }
+              ? "flex-col gap-1 rounded-lg px-0.5 py-1 text-[11px] leading-tight"
+              : "gap-3 rounded-md p-1.5 text-left text-base",
+            inRail
+              ? "text-white hover:bg-white/10 focus-visible:outline-white data-[state=open]:bg-white/10"
+              : "hover:bg-accent data-[state=open]:bg-accent",
+          )}
         >
           {identity}
         </button>
@@ -398,7 +409,7 @@ function WorkspaceNav({
   const mobile = !!onNavigate
   const expanded = !mobile && !compactRail
   const layout = railLayout(nav, favorites.names)
-  const sectionClass = cn("grid gap-0.5 border-b", expanded ? "py-2.5" : "border-white/15 py-1")
+  const sectionClass = cn("grid gap-0.5 border-b border-white/15", expanded ? "py-2.5" : "py-1")
   function renderWorkspace(g: NavGroup) {
     const target = g.items.find((i) => i.href === recent[g.label ?? ""]) ?? g.items[0]
     if (!target) return null
@@ -408,10 +419,10 @@ function WorkspaceNav({
       "data-nav-hint": compactRail ? (g.label ?? g.rail) : undefined,
       "aria-current": g === group ? ("true" as const) : undefined,
       className: cn(
-        "relative flex w-full min-w-0 items-center rounded-lg transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2",
+        "relative flex w-full min-w-0 items-center rounded-lg transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white aria-current:bg-[#406ba6] aria-current:text-white",
         expanded
-          ? "min-h-9 gap-3 px-2.5 text-sm text-muted-foreground hover:bg-foreground/5 hover:text-foreground aria-current:bg-foreground/10 aria-current:font-medium aria-current:text-foreground dark:aria-current:bg-white/[0.13]"
-          : "flex-col justify-center gap-1 text-[11px] font-medium leading-tight hover:bg-white/10 focus-visible:outline-white aria-current:bg-[#406ba6] aria-current:text-white",
+          ? "min-h-9 gap-3 px-2.5 text-sm aria-current:font-medium"
+          : "flex-col justify-center gap-1 text-[11px] font-medium leading-tight",
         mobile ? "min-h-[clamp(2.75rem,6.8dvh,3.5rem)]" : compactRail && "min-h-11",
       ),
     }
@@ -428,11 +439,10 @@ function WorkspaceNav({
         {layout.pinned.includes(g) && (
           <Star
             aria-hidden
-            className={
-              expanded
-                ? "ml-auto size-3.5 shrink-0 fill-current"
-                : "absolute right-1 top-1 size-2.5 fill-current text-[#c0d7ff]"
-            }
+            className={cn(
+              "fill-current text-[#c0d7ff]",
+              expanded ? "ml-auto size-3.5 shrink-0" : "absolute right-1 top-1 size-2.5",
+            )}
           />
         )}
       </>
@@ -456,25 +466,25 @@ function WorkspaceNav({
           id={mobile ? undefined : "workspace-rail"}
           aria-label="Main workspaces"
           className={cn(
-            "flex shrink-0 flex-col overflow-x-hidden overflow-y-auto motion-safe:transition-[width,background-color,color] motion-safe:duration-200",
+            "flex shrink-0 flex-col overflow-x-hidden overflow-y-auto bg-[#152441] text-[#dae5fa] motion-safe:transition-[width] motion-safe:duration-200",
             expanded
-              ? "w-[clamp(13rem,19vw,17rem)] border-r bg-sidebar dark:bg-[#101012]"
-              : "bg-[#152441] pt-1.5 text-[#dae5fa]",
-            mobile ? "w-20 pb-1.5" : compactRail && "w-14",
+              ? "w-[clamp(13rem,19vw,17rem)] border-r border-white/15"
+              : mobile
+                ? "w-20 py-1.5"
+                : "w-14 pt-1.5",
           )}
         >
           <div
             className={cn(
-              "shrink-0 border-b",
-              expanded ? "mx-2.5 flex min-h-14 items-center" : "mx-1.5 mb-1 border-white/15",
+              "shrink-0 border-b border-white/15",
+              expanded ? "mx-2.5 flex min-h-14 items-center" : "mx-1.5 mb-1",
               mobile ? "pb-1.5" : compactRail && "min-h-[50px] pb-1",
             )}
           >
             <OrgSwitcher
               orgs={orgs}
               activeOrgId={activeOrgId}
-              stacked={!expanded}
-              compact={compactRail}
+              layout={mobile ? "mobile" : compactRail ? "compact" : "expanded"}
             />
           </div>
           {layout.start.length > 0 && (
@@ -507,8 +517,8 @@ function WorkspaceNav({
           {layout.end.length > 0 && (
             <div
               className={cn(
-                "grid gap-0.5 border-t",
-                expanded ? "mx-2.5 py-2" : "mx-1.5 border-white/15 pt-1",
+                "grid gap-0.5 border-t border-white/15",
+                expanded ? "mx-2.5 py-2" : "mx-1.5 pt-1",
               )}
             >
               {layout.end.map(renderWorkspace)}
@@ -517,8 +527,8 @@ function WorkspaceNav({
           {sidebars && (
             <div
               className={cn(
-                "flex shrink-0 items-center justify-center border-t",
-                expanded ? "px-2.5 py-3" : "mt-1 h-14 border-white/15",
+                "flex shrink-0 items-center justify-center border-t border-white/15",
+                expanded ? "px-2.5 py-3" : "mt-1 h-14",
               )}
             >
               <WorkspaceToggle
