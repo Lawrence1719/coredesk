@@ -15,7 +15,6 @@ const ctx = await context("inventory")
 const a = await createLocation(ctx, { name: "Front" })
 const b = await createLocation(ctx, { name: "Back" })
 const item = await createProduct(ctx, {
-  sku: "ABC",
   name: "Beans",
   currency: "USD",
   unit: "kg",
@@ -40,7 +39,7 @@ await assert.rejects(
   }),
   /count again/,
 )
-assert.equal((await reorderList(ctx))[0].sku, "ABC")
+assert.equal((await reorderList(ctx))[0].sku, "SKU-000001")
 await review(ctx, "stock_variance", (id) =>
   countStock(ctx, item.id, { locationId: b.id, counted: "2" }, id),
 )

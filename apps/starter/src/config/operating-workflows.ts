@@ -41,7 +41,7 @@ function replenishment({ modules, purchasing, production }: Features): Workflow 
         lane: "Stock manager",
         title: "Set the reorder point",
         detail:
-          "On the product, set a positive threshold, reorder quantity and how to replenish it.",
+          "Leave SKU blank for an automatic code or enter an existing label. Set a positive threshold, reorder quantity and replenishment method.",
         href: "/inventory",
         access: { inventory: ["manage"] },
       },

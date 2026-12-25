@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm"
-import { index, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core"
+import { index, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core"
 
 import { organization, user } from "./auth"
 
@@ -7,6 +7,7 @@ import { organization, user } from "./auth"
 export const form = pgTable(
   "form",
   {
+    businessRef: text("business_ref"),
     id: uuid("id").default(sql`gen_random_uuid()`).primaryKey(),
     orgId: uuid("org_id")
       .notNull()
@@ -33,12 +34,16 @@ export const form = pgTable(
       .$onUpdate(() => new Date())
       .notNull(),
   },
-  (t) => [index("form_org_idx").on(t.orgId, t.createdAt.desc())],
+  (t) => [
+    uniqueIndex("form_business_ref_uq").on(t.orgId, t.businessRef),
+    index("form_org_idx").on(t.orgId, t.createdAt.desc()),
+  ],
 )
 
 export const formSubmission = pgTable(
   "form_submission",
   {
+    businessRef: text("business_ref"),
     id: uuid("id").default(sql`gen_random_uuid()`).primaryKey(),
     formId: uuid("form_id")
       .notNull()
@@ -54,6 +59,7 @@ export const formSubmission = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
+    uniqueIndex("form_submission_business_ref_uq").on(t.orgId, t.businessRef),
     index("form_submission_form_idx").on(t.formId, t.createdAt.desc()),
     index("form_submission_rate_idx").on(t.formId, t.ipHash, t.createdAt),
   ],

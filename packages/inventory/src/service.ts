@@ -5,6 +5,7 @@ import { ReviewPending, retailReview } from "@templates/approvals"
 import { audit } from "@templates/audit"
 import { integrationEnabled } from "@templates/core/modules"
 import { db, type RecordExtension, tableOrder, writeRecord } from "@templates/db"
+import { type CreationKey, createItemOnce } from "@templates/db/creation"
 import { customer, location, product, stockLevel, stockMovement, user } from "@templates/db/schema"
 import { type ScopedOrg, scopedAccess, siteFilter } from "@templates/db/scope"
 import { dispatchPending, emit, subscribe } from "@templates/events"
@@ -285,6 +286,7 @@ async function saveProduct(
   id: string | null,
   input: ProductInput,
   extend?: RecordExtension,
+  key?: CreationKey,
 ) {
   const { cost, price, reorderPoint, reorderQty, ...v } = parse(productInputSchema, input)
   if (v.preferredSupplierId) {
@@ -305,7 +307,8 @@ async function saveProduct(
   }
   try {
     if (id) {
-      await ownProduct(ctx, id)
+      if (!v.sku) throw invalid({ sku: "Keep the existing SKU or enter a replacement." })
+      const before = await ownProduct(ctx, id)
       const row = await writeRecord(async (conn) => {
         const [row] = await conn
           .update(product)
@@ -315,19 +318,37 @@ async function saveProduct(
         if (!row) throw notFound()
         return row
       }, extend)
+      if (before.sku !== row.sku)
+        await audit(ctx, "product.sku_changed", `Changed SKU from ${before.sku} to ${row.sku}`, {
+          target: { type: "product", id },
+        })
       return row
     }
-    const row = await writeRecord(async (conn) => {
-      const [row] = await conn
-        .insert(product)
-        .values({ ...values, orgId: ctx.orgId })
-        .returning()
-      if (!row) throw new Error("insert failed")
-      return row
-    }, extend)
-    await audit(ctx, "product.created", `Added product ${row.sku} ${row.name}`, {
-      target: { type: "product", id: row.id },
-    })
+    const { row, replayed } = await createItemOnce(
+      ctx,
+      key,
+      ["product", input],
+      async (conn) => {
+        const [row] = await conn
+          .insert(product)
+          .values({ ...values, orgId: ctx.orgId })
+          .returning()
+        if (!row) throw new Error("insert failed")
+        return row
+      },
+      async (tx, id) =>
+        (
+          await tx
+            .select()
+            .from(product)
+            .where(and(eq(product.orgId, ctx.orgId), eq(product.id, id)))
+        )[0],
+      extend,
+    )
+    if (!replayed)
+      await audit(ctx, "product.created", `Added product ${row.sku} ${row.name}`, {
+        target: { type: "product", id: row.id },
+      })
     return row
   } catch (e) {
     if (pgCode(e) === "23505") throw invalid({ sku: "Another product already uses this SKU" })
@@ -339,7 +360,8 @@ export const createProduct = (
   ctx: InventoryContext,
   input: ProductInput,
   extend?: RecordExtension,
-) => saveProduct(ctx, null, input, extend)
+  key?: CreationKey,
+) => saveProduct(ctx, null, input, extend, key)
 export const updateProduct = (
   ctx: InventoryContext,
   id: string,
@@ -439,6 +461,7 @@ export async function deleteProduct(ctx: InventoryContext, id: string) {
 export async function listLocations(ctx: ScopedOrg, opts: { includeArchived?: boolean } = {}) {
   return db
     .select({
+      businessRef: location.businessRef,
       id: location.id,
       name: location.name,
       address: location.address,

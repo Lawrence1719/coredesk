@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache"
 import type { ImportKind, ImportRow } from "@/lib/spreadsheet"
 import { importSheet } from "@/lib/spreadsheet-import"
 
-type Input = { kind: ImportKind; orgId: string; rows: ImportRow[] }
+type Input = { kind: ImportKind; orgId: string; rows: ImportRow[]; requestId?: string }
 export async function previewSpreadsheet(input: Input) {
   return importSheet(input, false)
 }

@@ -146,7 +146,12 @@ export default async function MembershipsPage({ searchParams }: PageProps<"/memb
               member: (
                 <>
                   <Link href={`/memberships/${m.id}`} className="font-medium hover:underline">
-                    {m.customerName}
+                    {m.customerName}{" "}
+                    {m.businessRef && (
+                      <span className="block font-mono text-xs font-normal text-muted-foreground">
+                        {m.businessRef}
+                      </span>
+                    )}
                   </Link>
                   {m.customerEmail && (
                     <span className="block text-xs text-muted-foreground">{m.customerEmail}</span>

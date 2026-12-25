@@ -76,11 +76,27 @@ To stop visitor access, remove the variable and redeploy. This restores normal
 registration and login; it does not remove any data. To keep registration closed,
 take the demo offline instead. No scheduled reset or cleanup of business records runs.
 
+## Automatic references · upgrade from 0053
+
+[0054](../packages/db/drizzle/0054_automatic_references.sql) is required before starting the new application. On an isolated copy, compare product and catalog labels before and after. Check `SELECT count(*) FROM item_claim WHERE item_id IS NULL` for quarantined legacy conflicts. Investigate any conflicts without reassigning labels. Old records receive no new human codes. Verify an empty SKU, a supplied SKU and an import on staging, then check the journal before production. Keep the schema when rolling the application back; dropping the counters or claims risks reissuing labels. See the [workflow and checks](design/2026-12-26-automatic-references.md).
+
+## Read-only migration check
+
+Select the intended project, branch and database first. In a private shell with that branch’s **direct** URL, run this separately for staging and production:
+
+```sh
+DATABASE_URL="${NEON_DEMO_DIRECT_URL:?Set the selected branch URL first}" pnpm --filter @templates/db db:verify
+```
+
+The [verifier](../packages/db/verify-migrations.mjs) reads the Drizzle journal in a read-only transaction. It does not use the development fallback, print the URL or apply SQL. An exact match exits zero. A clean 0047 database reports 48/55 with 0048–0054 pending on this release. Pending migrations, unexpected rows, checksum differences and connection failures all exit nonzero. For a mismatch, compare the original release and schema before proceeding; do not rewrite applied SQL or edit journal rows to force a pass. For pending migrations, follow the backup and rollout steps below and verify again afterward. A matching journal is not a schema comparison, restore test or proof of scheduler execution.
+
+When rehearsing a Neon backup on standard PostgreSQL, the server may reject Neon’s `pg_attver` column settings. Keep the original dump intact. For an isolated restore only, exclude those specific settings from the pre-data SQL stream, restore data and post-data without filtering, and stop on any other error. Compare the schema and business totals before trusting the copy. See the [0053 rollout](design/VERIFICATION.md#database-rollout-through-0053).
+
 ## Production module recovery
 
 Run `pnpm --filter @templates/tests run pilot:production` from the repository root with Docker or OrbStack running. This [local rehearsal](../tests/README.md#production-recovery-rehearsal) needs no hosted credentials. It is not a backup of a deployed business.
 
-- **Before rollout:** take a recoverable backup, record the release revision and migration level, and confirm the intended database. Apply migrations through [0053](../packages/db/drizzle/0053_production_pause.sql) in order before serving this version. Check a Basic release and a managed order in an isolated preview.
+- **Before rollout:** take a recoverable backup, record the release revision and migration level, and confirm the intended database. Apply migrations through [0054](../packages/db/drizzle/0054_automatic_references.sql) in order before serving this version. Check a Basic release and a managed order in an isolated preview.
 - **To stop using advanced settings:** follow the [operator workflow](design/2026-12-25-production-workflows.md#current-workflow--pause-and-recover-production). Keep the schema and a build that understands existing cards, approvals, issues and holds. Do not roll back to a writer that treats held goods as accepted.
 - **For suspected data loss:** stop writes and background deliveries, preserve the source and record the cutoff. Restore to a separate, isolated database with outbound integrations disabled. Compare migration history, orders, cards, material balances, receipts, stock movements, inspection decisions, costs, event IDs and delivery states at the same cutoff. Reconcile later transactions and external effects before switching traffic; never blindly replay deliveries.
 - **Resume:** check site permissions and pending reviews, compare accepted stock and WIP with the production lead, then resume one writer and monitor the first posting and event delivery. If anything differs, keep writes paused and investigate. Do not use the disposable test reset on a shared database.

@@ -41,10 +41,14 @@ it("walks a shop through real records, resumes, and reopens an archived location
   expect((await save("location", { name: "Counter" })).ok).toBe(true)
   const [loc] = await listLocations(ctx)
   expect((await read()).steps.find((s) => !s.complete)?.id).toBe("product")
-  expect(
-    (await save("product", { name: "Beans", sku: "B1", unit: "bag", price: "100", cost: "50" })).ok,
-  ).toBe(true)
-  expect((await listProducts(ctx)).rows[0]).toMatchObject({ currency: "PHP", onHandMilli: 0 })
+  expect((await save("product", { name: "Beans", unit: "bag", price: "100", cost: "50" })).ok).toBe(
+    true,
+  )
+  expect((await listProducts(ctx)).rows[0]).toMatchObject({
+    currency: "PHP",
+    sku: "SKU-000001",
+    onHandMilli: 0,
+  })
   expect((await save("register", { name: "Main", locationId: loc!.id })).ok).toBe(true)
   expect((await listRegisters(ctx))[0]?.locationId).toBe(loc!.id)
   expect((await getPosSettings(ctx)).currency).toBe("PHP")
@@ -61,10 +65,10 @@ it("keeps a POS-only till independent and does not overwrite an existing currenc
   expect((await read()).steps.map((s) => s.id)).toEqual(["business", "register", "item", "team"])
   expect((await save("register", { name: "Main" })).ok).toBe(true)
   expect(
-    (await save("item", { name: "Repair", sku: "FIX", unit: "hour", price: "12", kind: "service" }))
-      .ok,
+    (await save("item", { name: "Repair", unit: "hour", price: "12", kind: "service" })).ok,
   ).toBe(true)
   expect((await read()).steps.find((s) => s.id === "item")?.complete).toBe(true)
+  expect((await read()).steps.find((s) => s.id === "item")?.record).toContain("SKU-000001")
   expect((await getPosSettings(ctx)).currency).toBe("EUR")
   expect(await listLocations(ctx)).toHaveLength(0)
 })

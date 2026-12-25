@@ -535,7 +535,12 @@ export async function getEmployee(ctx: Org, id: string, opts: { showPrivate?: bo
   return { employee: record as typeof e, department: dept, manager: mgr, reports, account }
 }
 
-export async function listEmployees(ctx: Org, f: EmployeeFilter = {}, table?: TableParams) {
+export async function listEmployees(
+  ctx: Org,
+  f: EmployeeFilter = {},
+  table?: TableParams,
+  includeReference = true,
+) {
   const pagination = tableWindow(
     table,
     {
@@ -553,12 +558,18 @@ export async function listEmployees(ctx: Org, f: EmployeeFilter = {}, table?: Ta
   if (filter.department) where.push(eq(employee.departmentId, filter.department))
   if (filter.q) {
     const t = likeTerm(filter.q)
-    const s = or(ilike(employee.name, t), ilike(employee.jobTitle, t), ilike(employee.workEmail, t))
+    const s = or(
+      includeReference ? ilike(employee.businessRef, t) : undefined,
+      ilike(employee.name, t),
+      ilike(employee.jobTitle, t),
+      ilike(employee.workEmail, t),
+    )
     if (s) where.push(s)
   }
   const rows = await db
     .select({
       ...pagination.count,
+      businessRef: employee.businessRef,
       id: employee.id,
       name: employee.name,
       jobTitle: employee.jobTitle,
@@ -593,6 +604,7 @@ export async function directory(ctx: Org, f: EmployeeFilter = {}, table?: TableP
     ctx,
     { ...f, status: "active" },
     table ? { ...table, sort: publicSort } : undefined,
+    false,
   )
   return {
     rows: rows.map((r) => ({
@@ -1344,6 +1356,7 @@ export async function listLeave(
   if (f.to && isDay(f.to)) where.push(lte(leaveRequest.startDay, f.to))
   const rows = db
     .select({
+      businessRef: leaveRequest.businessRef,
       id: leaveRequest.id,
       employeeId: leaveRequest.employeeId,
       employeeName: employee.name,

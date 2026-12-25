@@ -8,6 +8,7 @@ import { notFound, redirect } from "next/navigation"
 import { ApprovalTrail } from "@/components/approvals"
 import { ExpenseStatusBadge, WithdrawExpense } from "@/components/expenses"
 import { RecordDetail } from "@/components/record-detail"
+import { RecordReference } from "@/components/record-reference"
 import { expenseFlow } from "@/lib/record-workflows"
 
 export const metadata: Metadata = { title: "Expense" }
@@ -41,6 +42,7 @@ export default async function ExpensePage({ params }: PageProps<"/expenses/[id]"
           ) : null
         }
       />
+      <RecordReference code={e.businessRef} />
       <RecordDetail
         workflow={expenseFlow(e.status, approval?.status === "approved")}
         type="expense"

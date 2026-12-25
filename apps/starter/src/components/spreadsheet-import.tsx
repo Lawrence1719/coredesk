@@ -23,6 +23,8 @@ export function SpreadsheetImport({ kind, orgId }: { kind: ImportKind; orgId: st
   const [error, setError] = useState("")
   const [fileName, setFileName] = useState("")
   const [review, setReview] = useState<ImportReview[]>([])
+  const requestId = useRef("")
+  const [saved, setSaved] = useState(false)
   const rows = useRef<ImportRow[]>([])
   const input = useRef<HTMLInputElement>(null)
   const spec = sheets[kind]
@@ -32,11 +34,13 @@ export function SpreadsheetImport({ kind, orgId }: { kind: ImportKind; orgId: st
   function reset() {
     setError("")
     setReview([])
+    setSaved(false)
     setFileName("")
     rows.current = []
   }
   async function choose(file: File) {
     reset()
+    requestId.current = crypto.randomUUID()
     setFileName(file.name)
     setPending("review")
     try {
@@ -59,6 +63,18 @@ export function SpreadsheetImport({ kind, orgId }: { kind: ImportKind; orgId: st
       setPending(null)
     }
   }
+  async function downloadReferences() {
+    const { default: Papa } = await import("papaparse")
+    const csv = Papa.unparse(
+      [["Source row", "Name", "Reference"], ...review.map((r) => [r.line, r.name, r.detail])],
+      { escapeFormulae: true },
+    )
+    const link = document.createElement("a")
+    link.href = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }))
+    link.download = kind + "-references.csv"
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+  }
   async function save() {
     if (busy || !count || problems) return
     if (
@@ -72,7 +88,12 @@ export function SpreadsheetImport({ kind, orgId }: { kind: ImportKind; orgId: st
     setPending("save")
     setError("")
     try {
-      const result = await commitSpreadsheet({ orgId, kind, rows: rows.current })
+      const result = await commitSpreadsheet({
+        orgId,
+        kind,
+        rows: rows.current,
+        requestId: requestId.current,
+      })
       if ("error" in result) {
         setError(result.error)
         setReview([])
@@ -83,12 +104,18 @@ export function SpreadsheetImport({ kind, orgId }: { kind: ImportKind; orgId: st
         return
       }
       toast.success(`Imported ${result.created} ${result.created === 1 ? "record" : "records"}`)
-      setOpen(false)
-      reset()
+      if (result.assigned) {
+        setReview(result.assigned)
+        setSaved(true)
+      } else {
+        setOpen(false)
+        reset()
+      }
       router.refresh()
     } catch {
-      setError("Couldn’t confirm the result. Reload the list before retrying.")
-      setReview([])
+      setError(
+        "Couldn’t confirm the result. Retry this import to check it without adding duplicates.",
+      )
     } finally {
       setPending(null)
     }
@@ -126,15 +153,22 @@ export function SpreadsheetImport({ kind, orgId }: { kind: ImportKind; orgId: st
                 setOpen(false)
               }}
             >
-              Cancel
+              {saved ? "Done" : "Cancel"}
             </Button>
-            <Button type="button" disabled={busy || !count || problems > 0} onClick={save}>
-              {pending === "save"
-                ? "Importing…"
-                : count && !problems
-                  ? `Import ${count} ${count === 1 ? "record" : "records"}`
-                  : "Import"}
-            </Button>
+            {saved && (
+              <Button type="button" onClick={downloadReferences}>
+                Download references
+              </Button>
+            )}
+            {!saved && (
+              <Button type="button" disabled={busy || !count || problems > 0} onClick={save}>
+                {pending === "save"
+                  ? "Importing…"
+                  : count && !problems
+                    ? `Import ${count} ${count === 1 ? "record" : "records"}`
+                    : "Import"}
+              </Button>
+            )}
           </div>
         }
       >
@@ -202,9 +236,11 @@ export function SpreadsheetImport({ kind, orgId }: { kind: ImportKind; orgId: st
           {count > 0 && (
             <div className="grid min-w-0 gap-2">
               <p role="status" className={problems ? "font-medium text-danger" : "font-medium"}>
-                {problems
-                  ? `${problems} ${problems === 1 ? "row needs" : "rows need"} attention out of ${count}. Fix the file and choose it again. Nothing was imported.`
-                  : `${count} ${count === 1 ? "row" : "rows"} ready to import`}
+                {saved
+                  ? "Imported · assigned references by source row"
+                  : problems
+                    ? `${problems} ${problems === 1 ? "row needs" : "rows need"} attention out of ${count}. Fix the file and choose it again. Nothing was imported.`
+                    : `${count} ${count === 1 ? "row" : "rows"} ready to import`}
               </p>
               <div className="max-h-[34dvh] overflow-auto rounded-lg border">
                 <table className="w-full table-fixed text-left text-sm [overflow-wrap:anywhere]">
@@ -212,7 +248,9 @@ export function SpreadsheetImport({ kind, orgId }: { kind: ImportKind; orgId: st
                     <tr>
                       <th className="w-12 p-2 font-medium">Row</th>
                       <th className="w-2/5 p-2 font-medium">Name</th>
-                      <th className="p-2 font-medium">{problems ? "Review" : "Details"}</th>
+                      <th className="p-2 font-medium">
+                        {saved ? "Reference" : problems ? "Review" : "Details"}
+                      </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y">

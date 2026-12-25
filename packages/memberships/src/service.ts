@@ -914,13 +914,19 @@ export async function listMemberships(ctx: Org, f: MembershipFilter = {}) {
   if (filter.q) {
     const term = likeTerm(filter.q)
     where.push(
-      or(ilike(customer.name, term), ilike(customer.email, term), ilike(customer.phone, term)),
+      or(
+        ilike(membership.businessRef, term),
+        ilike(customer.name, term),
+        ilike(customer.email, term),
+        ilike(customer.phone, term),
+      ),
     )
   }
   const cond = and(...where)
   const [rows, [total]] = await Promise.all([
     db
       .select({
+        businessRef: membership.businessRef,
         id: membership.id,
         status: membership.status,
         periodStart: membership.periodStart,
@@ -1031,6 +1037,7 @@ export async function customerMemberships(ctx: Org, customerId: string) {
   if (!isUuid(customerId)) return []
   return db
     .select({
+      businessRef: membership.businessRef,
       id: membership.id,
       status: membership.status,
       periodEnd: membership.periodEnd,

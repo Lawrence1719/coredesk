@@ -61,7 +61,8 @@ export default async function ProjectsPage({ searchParams }: PageProps<"/project
                   className="grid h-full gap-3 rounded-xl border p-5 transition-colors hover:bg-muted/50"
                 >
                   <div>
-                    <h2 className="font-semibold">{p.name}</h2>
+                    <h2 className="font-semibold">{p.name}</h2>{" "}
+                    <span className="font-mono text-xs text-muted-foreground">{p.businessRef}</span>
                     {p.description && (
                       <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
                         {p.description}

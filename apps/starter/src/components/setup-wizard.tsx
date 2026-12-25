@@ -109,11 +109,10 @@ function SetupFields({ data, step, errors }: { data: SetupData; step: SetupStep;
           <div className="grid min-w-0 gap-4 sm:grid-cols-2">
             <Input
               label="SKU"
-              placeholder={step.id === "item" ? "e.g. WRAP-001" : "e.g. BEAN-001"}
+              placeholder="Automatic on save"
               name="sku"
-              hint="A unique item code"
+              hint="Leave blank or enter an existing SKU."
               maxLength={40}
-              required
               error={errors.sku}
             />
             <Input
@@ -167,6 +166,7 @@ export function SetupWizard({ data }: { data: SetupData }) {
   const [pending, start] = useTransition()
   const [message, setMessage] = useState("")
   const [errors, setErrors] = useState<Errors>({})
+  const requestId = useRef<string | null>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const done = steps.filter((s) => s.complete).length
   const first = steps.find((s) => !s.complete)
@@ -188,6 +188,7 @@ export function SetupWizard({ data }: { data: SetupData }) {
         const result = await saveSetupAction({
           orgId: data.orgId,
           step: step.id,
+          requestId: (requestId.current ??= crypto.randomUUID()),
           version: data.version,
           schemaVersion:
             step.id === "product"
@@ -206,6 +207,7 @@ export function SetupWizard({ data }: { data: SetupData }) {
           setErrors(result.fieldErrors ?? {})
           return
         }
+        requestId.current = null
         show(reopen ? step.id : undefined)
       } catch {
         setMessage(

@@ -8,6 +8,7 @@ import {
   isEditable,
   OrderError,
   orderOptions,
+  shippingReadiness,
   today,
 } from "@templates/orders"
 import { Card } from "@templates/ui/card"
@@ -15,7 +16,6 @@ import { cn } from "@templates/ui/cn"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound, redirect } from "next/navigation"
-import { DocumentLink } from "@/components/document-link"
 import { formatDay } from "@/components/invoice-document"
 import { OrderBadge } from "@/components/order-badge"
 import { OrderActions, OrderEditor, OrderNoteBox } from "@/components/orders"
@@ -38,10 +38,21 @@ export default async function OrderPage({ params }: PageProps<"/orders/[id]">) {
     throw e
   })
   const { order: o, customer, lines, events, invoice, location } = data
-  const [canWrite, canConfirm, canFulfill, canCancel, canInvoice, options] = await Promise.all([
+  const [
+    canWrite,
+    canConfirm,
+    canFulfillOrder,
+    canMove,
+    canReadStock,
+    canCancel,
+    canInvoice,
+    options,
+  ] = await Promise.all([
     can({ order: ["write"] }),
     can({ order: ["confirm"] }),
-    can({ order: ["fulfill"], inventory: ["move"] }),
+    can({ order: ["fulfill"] }),
+    can({ inventory: ["move"] }),
+    can({ inventory: ["read"] }),
     can({ order: ["cancel"] }),
     can({ invoice: ["write"] }),
     orderOptions(ctx),
@@ -50,6 +61,11 @@ export default async function OrderPage({ params }: PageProps<"/orders/[id]">) {
   const hasInvoice = !!invoice && invoice.status !== "void"
   const hasStockLines = lines.some((l) => l.productId)
   const canShip = !hasStockLines || (features.modules.inventory && options.locations.length > 0)
+  const canFulfill = canFulfillOrder && canMove
+  const shortages =
+    o.status === "confirmed" && hasStockLines && canShip && canFulfill && canReadStock
+      ? await shippingReadiness(ctx, id)
+      : {}
   const due = o.status === "confirmed" && !!o.requestedOn && o.requestedOn <= t
   const editable = isEditable(o.status) && canWrite && !hasInvoice
 
@@ -82,27 +98,25 @@ export default async function OrderPage({ params }: PageProps<"/orders/[id]">) {
             )}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <DocumentLink kind="order" id={o.id} />
-          <OrderActions
-            key={o.updatedAt.toISOString()}
-            version={o.updatedAt.toISOString()}
-            id={o.id}
-            number={o.number}
-            status={o.status}
-            hasStockLines={hasStockLines}
-            locationId={options.locations.some((l) => l.id === o.locationId) ? o.locationId : null}
-            locations={options.locations}
-            hasInvoice={hasInvoice}
-            can={{
-              write: canWrite,
-              confirm: canConfirm,
-              fulfill: canFulfill && canShip,
-              cancel: canCancel,
-              invoice: showInvoices && canInvoice,
-            }}
-          />
-        </div>
+        <OrderActions
+          key={o.updatedAt.toISOString()}
+          version={o.updatedAt.toISOString()}
+          id={o.id}
+          number={o.number}
+          status={o.status}
+          hasStockLines={hasStockLines}
+          shortages={shortages}
+          locationId={options.locations.some((l) => l.id === o.locationId) ? o.locationId : null}
+          locations={options.locations}
+          hasInvoice={hasInvoice}
+          can={{
+            write: canWrite,
+            confirm: canConfirm,
+            fulfill: canFulfill && canShip,
+            cancel: canCancel,
+            invoice: showInvoices && canInvoice,
+          }}
+        />
       </div>
 
       <RecordDetail
@@ -151,7 +165,7 @@ export default async function OrderPage({ params }: PageProps<"/orders/[id]">) {
                 products={options.products}
                 locations={options.locations}
                 available={lines.map((l) =>
-                  l.productId && l.available !== null
+                  canReadStock && l.productId && l.available !== null
                     ? formatQuantity(l.available, l.unit ?? "")
                     : null,
                 )}
@@ -232,7 +246,7 @@ export default async function OrderPage({ params }: PageProps<"/orders/[id]">) {
               <h2 className="font-semibold">Delivery</h2>
               <p className="text-muted-foreground">
                 {hasStockLines
-                  ? `${o.fulfilledAt ? "Shipped" : "Ships"} from ${location?.name ?? "a location chosen when shipping"}`
+                  ? `${o.fulfilledAt ? "Shipped from" : "Planned source:"} ${location?.name ?? "a location chosen when shipping"}`
                   : "No stock movement required."}
               </p>
               {canFulfill && o.status === "confirmed" && !canShip && (

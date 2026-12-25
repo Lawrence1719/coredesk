@@ -543,8 +543,79 @@ export async function addOrderNote(ctx: OrdersContext, id: string, body: string)
 
 // ---------- Reading ----------
 
+/** A point-in-time check, never a reservation. Match issueMany's single-site,
+ * combined product demand even when two lines have different prices. */
+export async function shippingReadiness(ctx: OrdersContext, id: string) {
+  const shortages: Record<string, ShippingShortage[]> = {}
+  const { modules } = await getFeatures(ctx.orgId)
+  if (!modules.orders || !modules.inventory || !isUuid(id)) return shortages
+
+  const demand = db
+    .select({
+      productId: salesOrderLine.productId,
+      required: sql<number>`sum(${salesOrderLine.quantityMilli})`.mapWith(Number).as("required"),
+    })
+    .from(salesOrderLine)
+    .innerJoin(salesOrder, eq(salesOrder.id, salesOrderLine.orderId))
+    .where(
+      and(
+        eq(salesOrderLine.orgId, ctx.orgId),
+        eq(salesOrder.id, id),
+        eq(salesOrder.status, "confirmed"),
+        isNotNull(salesOrderLine.productId),
+      ),
+    )
+    .groupBy(salesOrderLine.productId)
+    .as("demand")
+  const rows = await db
+    .select({
+      locationId: location.id,
+      sku: product.sku,
+      name: product.name,
+      unit: product.unit,
+      requiredMilli: demand.required,
+      onHand: stockLevel.quantityMilli,
+      held: stockLevel.reservedMilli,
+    })
+    .from(location)
+    .crossJoin(demand)
+    .innerJoin(product, eq(product.id, demand.productId))
+    .leftJoin(
+      stockLevel,
+      and(eq(stockLevel.locationId, location.id), eq(stockLevel.productId, product.id)),
+    )
+    .where(
+      and(
+        eq(location.orgId, ctx.orgId),
+        eq(location.status, "active"),
+        siteFilter(ctx, "inventory.read", location.id),
+        siteFilter(ctx, "inventory.move", location.id),
+      ),
+    )
+    .orderBy(asc(product.sku))
+  for (const { locationId, onHand, held, ...item } of rows) {
+    const atSite = (shortages[locationId] ??= [])
+    const heldMilli = held ?? 0
+    const freeMilli = (onHand ?? 0) - heldMilli
+    const shortMilli = item.requiredMilli - freeMilli
+    if (shortMilli > 0) atSite.push({ ...item, freeMilli, heldMilli, shortMilli })
+  }
+  return shortages
+}
+
+export type ShippingShortage = {
+  sku: string
+  name: string
+  unit: string
+  requiredMilli: number
+  freeMilli: number
+  heldMilli: number
+  shortMilli: number
+}
+
 export async function getOrder(ctx: ScopedOrg, id: string) {
   const o = await ownOrder(ctx, id)
+  const showStock = o.locationId && (await getFeatures(ctx.orgId)).modules.inventory
   const author = user
   const [cust, lines, events, inv, loc] = await Promise.all([
     db
@@ -570,13 +641,13 @@ export async function getOrder(ctx: ScopedOrg, id: string) {
         sku: product.sku,
         unit: product.unit,
         productStatus: product.status,
-        /** On hand at the order's location (null without one). */
-        available: o.locationId
-          ? sql<
-              number | null
-            >`(select ${stockLevel.quantityMilli} from ${stockLevel} where ${stockLevel.productId} = ${salesOrderLine.productId} and ${stockLevel.locationId} = ${o.locationId} and ${siteFilter(ctx, "inventory.read", stockLevel.locationId)})`.mapWith(
-              (v) => (v === null ? 0 : Number(v)),
-            )
+        /** Missing levels mean zero. Do not imply zero for hidden sites or services. */
+        available: showStock
+          ? sql<number | null>`case when ${salesOrderLine.productId} is not null
+              and ${siteFilter(ctx, "inventory.read", sql`${o.locationId}::uuid`)} then
+              coalesce((select ${stockLevel.quantityMilli} - ${stockLevel.reservedMilli}
+                from ${stockLevel} where ${stockLevel.productId} = ${salesOrderLine.productId}
+                and ${stockLevel.locationId} = ${o.locationId}), 0) end`.mapWith(Number)
           : sql<null>`null`,
       })
       .from(salesOrderLine)
@@ -733,6 +804,7 @@ export async function orderOptions(ctx: ScopedOrg) {
     db
       .select({
         id: customer.id,
+        businessRef: customer.businessRef,
         name: customer.name,
         address: customer.address,
         addressBook: customer.addressBook,

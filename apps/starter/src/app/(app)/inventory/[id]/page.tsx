@@ -20,6 +20,7 @@ import { CustomDetails } from "@/components/custom-fields"
 import { ProductStatusActions, StockActions } from "@/components/inventory"
 import { StockBadge } from "@/components/inventory-shared"
 import { RecordDetail } from "@/components/record-detail"
+import { RecordReference } from "@/components/record-reference"
 import { timeAgo } from "@/components/time-ago"
 import { recordFields } from "@/lib/custom-record"
 
@@ -75,7 +76,7 @@ export default async function ProductPage({ params }: PageProps<"/inventory/[id]
               {archived && <BusinessStatus status="archived">Archived</BusinessStatus>}
             </h1>
             <p className="font-mono text-sm text-muted-foreground">
-              {p.sku}
+              <RecordReference code={p.sku} />
               {p.barcode && ` · ${p.barcode}`}
               {p.category && <span className="font-sans"> · {p.category}</span>}
             </p>

@@ -19,6 +19,7 @@ import { employee } from "./hr"
 export const payrollRun = pgTable(
   "payroll_run",
   {
+    businessRef: text("business_ref"),
     id: uuid("id").defaultRandom().primaryKey(),
     orgId: uuid("org_id")
       .notNull()
@@ -39,6 +40,7 @@ export const payrollRun = pgTable(
     reference: text("reference"),
   },
   (t) => [
+    uniqueIndex("payroll_run_business_ref_uq").on(t.orgId, t.businessRef),
     uniqueIndex("payroll_active_week").on(t.orgId, t.week).where(sql`${t.status} <> 'returned'`),
     index("payroll_history").on(t.orgId, t.week, t.submittedAt),
   ],

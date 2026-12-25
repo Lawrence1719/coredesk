@@ -58,11 +58,13 @@ function inputs(orgId: string, report: PayrollWeek, legacy = false) {
     // Recompute the original fingerprint for submissions already awaiting review at upgrade.
     const { frequency: _, ...old } = report
     const people = report.people.map(
-      ({ items, baseCents, netCents, adjustmentCurrency, ...person }) => person,
+      ({ items, baseCents, netCents, adjustmentCurrency, businessRef, ...person }) => person,
     )
     return fingerprint(orgId, { ...old, people, current: undefined })
   }
-  return fingerprint(orgId, { ...report, current: undefined })
+  // Display codes are not pay inputs. Keep pre-upgrade payroll reviews valid.
+  const people = report.people.map(({ businessRef, ...person }) => person)
+  return fingerprint(orgId, { ...report, people, current: undefined })
 }
 const stale = () => new HrError("Payroll changed. Reload the period and review it again.", 409)
 
@@ -223,6 +225,7 @@ export async function payrollDesk(ctx: HrContext, opts: PayrollOptions = {}) {
         run: run
           ? {
               id: run.id,
+              businessRef: run.businessRef,
               status: run.status,
               submittedBy: names.get(run.submittedBy) ?? "Former manager",
               mine: run.submittedBy === ctx.user.id,

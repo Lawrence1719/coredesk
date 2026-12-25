@@ -31,9 +31,16 @@ const money = (fallback = "0") =>
 
 /** Product identity and pricing shared by the stockroom and the till. */
 export const catalogInputSchema = z.object({
-  sku: required(40, "Give it a SKU").pipe(
-    z.string().regex(/^[A-Za-z0-9._/-]+$/, "Letters, numbers, . _ / and - only"),
-  ),
+  sku: z
+    .string()
+    .nullish()
+    .transform((v) => v?.trim() ?? "")
+    .pipe(
+      z
+        .string()
+        .max(40, "Keep it under 40 characters")
+        .regex(/^[A-Za-z0-9._/-]*$/, "Letters, numbers, . _ / and - only"),
+    ),
   name: required(120, "Give it a name"),
   description: text(2000),
   category: text(60),

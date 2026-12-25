@@ -69,7 +69,12 @@ export default async function ShiftsPage({ searchParams }: PageProps<"/pos/shift
               opened: (
                 <div className="whitespace-nowrap">
                   <Link href={`/pos/shifts/${s.id}`} className="font-medium hover:underline">
-                    {stamp.format(s.openedAt)}
+                    {stamp.format(s.openedAt)}{" "}
+                    {s.businessRef && (
+                      <span className="block font-mono text-xs font-normal text-muted-foreground">
+                        {s.businessRef}
+                      </span>
+                    )}
                   </Link>
                 </div>
               ),

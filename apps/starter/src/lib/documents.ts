@@ -73,6 +73,7 @@ function items(
     unitPriceCents: number
     taxRateBp: number
     amountCents: number
+    sku?: string | null
     unit?: string | null
   }[],
   currency: string,
@@ -81,7 +82,7 @@ function items(
   return {
     columns: ["Description", "Qty", "Unit price", ...(tax ? ["Tax"] : []), "Amount"],
     rows: lines.map((l) => [
-      l.description,
+      join(l.description, l.sku),
       formatStockQuantity(l.quantityMilli, l.unit ?? undefined),
       formatMoney(l.unitPriceCents, currency),
       ...(tax ? [l.taxRateBp ? formatPercent(l.taxRateBp) : "—"] : []),
@@ -262,6 +263,7 @@ export function receiptDocument(
     rows: lines.map((l) => [
       join(
         l.description,
+        l.sku,
         formatQuantity(l.quantityMilli) +
           " × " +
           money(l.unitPriceCents) +
@@ -369,7 +371,7 @@ export function payslipDocument(
   return {
     brand,
     title: "Payslip",
-    number: report.week + "-" + p.id.slice(0, 8),
+    number: report.week + "-" + (p.businessRef ?? p.id.slice(0, 8)),
     status: paidAt ? "Paid" : "Approved · not yet paid",
     party: {
       label: "Employee",

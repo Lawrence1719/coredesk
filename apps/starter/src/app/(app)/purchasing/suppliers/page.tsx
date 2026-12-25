@@ -61,7 +61,12 @@ export default async function SuppliersPage({ searchParams }: PageProps<"/purcha
                     href={`/purchasing/suppliers/${s.id}`}
                     className="font-medium hover:underline"
                   >
-                    {s.name}
+                    {s.name}{" "}
+                    {s.businessRef && (
+                      <span className="block font-mono text-xs font-normal text-muted-foreground">
+                        {s.businessRef}
+                      </span>
+                    )}
                   </Link>
                   <span className="block text-xs text-muted-foreground">
                     {s.isCustomer ? "Also a customer" : (s.email ?? s.supplierCurrency)}

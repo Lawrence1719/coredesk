@@ -41,7 +41,12 @@ export default async function FormsPage() {
               <li key={f.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3.5">
                 <div className="min-w-0 flex-1">
                   <Link href={`/forms/${f.id}`} className="font-medium hover:underline">
-                    {f.title}
+                    {f.title}{" "}
+                    {f.businessRef && (
+                      <span className="block font-mono text-xs font-normal text-muted-foreground">
+                        {f.businessRef}
+                      </span>
+                    )}
                   </Link>
                   <p className="text-xs text-muted-foreground">
                     {f.visibility === "public" ? "Anyone with the link" : "Members only"} · edited{" "}

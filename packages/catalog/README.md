@@ -4,7 +4,7 @@ Inventory and POS share [validation](./src/definitions.ts) for SKU, name, catego
 
 - In the starter, a POS manager can add items in **Point of sale → Setup**. The server chooses the till currency. A cashier can select an item but cannot change its shelf price through checkout.
 - A tracked line keeps its original product ID. An untracked line carries a catalog item ID instead. A custom line has neither. The till rejects a line with both references and re-reads prices by organization. Only a tracked line can lead to a stock return.
-- SKU and barcode uniqueness for non-stock items is scoped to that catalog and organization. Tracked products retain their legacy table and SKU index. When a scan matches more than one item the cashier must choose one; conversion requires an explicit opening count.
+- Leave SKU blank or omit it on create for automatic numbering. The [shared allocator](../db/drizzle/0054_automatic_references.sql) protects SKUs and barcodes together across Inventory and POS within each business. Case and surrounding spaces do not distinguish labels. Existing labels stay reserved after correction or deletion. When a scan matches more than one item the cashier must choose one; conversion requires an explicit opening count.
 
 Existing full-suite deployments need [migration 0038](../db/drizzle/0038_standalone_catalog.sql) before the updated starter. It adds a table, a nullable sale-line reference and an optional register location. It does not rewrite old prices, product IDs, stock movements or receipts. For fresh package-only checks see [the standalone instructions](../core/README.md#clean-package-checks).
 

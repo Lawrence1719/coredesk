@@ -86,5 +86,8 @@ export function pilotSchema(pilot) {
       (inventory || !s.includes('"product_fields"')) &&
       (pos || !s.includes('"catalog_item_fields"')),
   )
-  return [...shared, ...retail, ...fields, ...(pos ? parts("0045_pos_journal") : [])]
+  const references = parts("0054_automatic_references").filter(
+    (s) => selected(s) || (inventory && pos && s.startsWith("-- @combined")),
+  )
+  return [...shared, ...retail, ...fields, ...(pos ? parts("0045_pos_journal") : []), ...references]
 }

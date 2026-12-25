@@ -11,6 +11,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core"
 
@@ -165,6 +166,7 @@ export const bookingTimeOff = pgTable(
 export const booking = pgTable(
   "booking",
   {
+    businessRef: text("business_ref"),
     id: uuid("id").default(sql`gen_random_uuid()`).primaryKey(),
     orgId: orgId(),
     serviceId: uuid("service_id").notNull(),
@@ -198,6 +200,7 @@ export const booking = pgTable(
     ...timestamps,
   },
   (t) => [
+    uniqueIndex("booking_business_ref_uq").on(t.orgId, t.businessRef),
     index("booking_org_time_idx").on(t.orgId, t.startsAt),
     index("booking_resource_time_idx").on(t.resourceId, t.startsAt),
     index("booking_rate_idx").on(t.orgId, t.ipHash, t.createdAt),

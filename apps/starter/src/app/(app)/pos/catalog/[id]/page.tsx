@@ -10,6 +10,7 @@ import { notFound } from "next/navigation"
 import { z } from "zod"
 import { CustomDetails } from "@/components/custom-fields"
 import { RecordDetail } from "@/components/record-detail"
+import { RecordReference } from "@/components/record-reference"
 import { recordFields } from "@/lib/custom-record"
 import { currentFeatures } from "@/lib/features"
 import { activeCatalog } from "@/lib/record-access"
@@ -43,7 +44,7 @@ export default async function CatalogItemPage({ params }: PageProps<"/pos/catalo
         <Card>
           <dl className="divide-y text-sm">
             {Object.entries({
-              SKU: item.sku,
+              SKU: <RecordReference code={item.sku} />,
               Price: formatMoney(item.priceCents, item.currency) + " per " + item.unit,
               Barcode: item.barcode,
               Category: item.category,

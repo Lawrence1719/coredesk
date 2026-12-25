@@ -37,6 +37,7 @@ export const TASK_RECURRENCES = ["none", "daily", "weekly", "monthly"] as const
 export const project = pgTable(
   "project",
   {
+    businessRef: text("business_ref"),
     id: uuid("id").default(sql`gen_random_uuid()`).primaryKey(),
     orgId: orgId(),
     name: text("name").notNull(),
@@ -48,6 +49,7 @@ export const project = pgTable(
     ...timestamps,
   },
   (t) => [
+    uniqueIndex("project_business_ref_uq").on(t.orgId, t.businessRef),
     index("project_org_idx").on(t.orgId, t.status),
     // Lets tasks reference (id, org_id), so a task can't join another org's project.
     unique("project_id_org_uq").on(t.id, t.orgId),
@@ -57,6 +59,7 @@ export const project = pgTable(
 export const task = pgTable(
   "task",
   {
+    businessRef: text("business_ref"),
     id: uuid("id").default(sql`gen_random_uuid()`).primaryKey(),
     orgId: orgId(),
     /** Optional. Deleting a project deletes its tasks; archive it to keep them. */
@@ -84,6 +87,7 @@ export const task = pgTable(
     ...timestamps,
   },
   (t) => [
+    uniqueIndex("task_business_ref_uq").on(t.orgId, t.businessRef),
     index("task_org_status_idx").on(t.orgId, t.status, t.dueOn),
     index("task_assignee_idx").on(t.orgId, t.assigneeId, t.status),
     index("task_project_idx").on(t.projectId),

@@ -1,4 +1,5 @@
 "use server"
+import { CreationConflict } from "@templates/db/creation"
 import { FieldError, type FieldInput } from "@/lib/custom-fields"
 import { fieldWriter } from "@/lib/custom-record"
 
@@ -43,6 +44,7 @@ export type PosResult =
   | {
       ok: true
       pendingReview?: string
+      sku?: string
       id?: string
       number?: string
       changeCents?: number
@@ -65,6 +67,7 @@ async function run(
     const r = await fn()
     return { ok: true, ...(r ?? {}) }
   } catch (e) {
+    if (e instanceof CreationConflict) return { ok: false, error: e.message }
     if (e instanceof FieldError) return { ok: false, error: e.message, fieldErrors: e.fieldErrors }
     if (e instanceof ReviewPending) return { ok: true, pendingReview: e.requestId }
     if (e instanceof ApprovalError) return { ok: false, error: e.message }
@@ -138,6 +141,7 @@ export async function createCatalogItemAction(
   expectedCurrency?: string,
   expectedOrgId?: string,
   custom?: FieldInput,
+  requestId?: string,
 ) {
   return run(async () => {
     const ctx = await ctxWith(manage, expectedOrgId)
@@ -158,8 +162,9 @@ export async function createCatalogItemAction(
         ctx,
         { ...input, currency: parsed.data.currency },
         fieldWriter(ctx, "catalog_item", custom),
+        requestId ? { requestId, custom } : undefined,
       )
-      return { id: item.id }
+      return { id: item.id, sku: item.sku }
     } catch (e) {
       if ((e as { cause?: { code?: string } }).cause?.code === "23505")
         throw new PosError("That SKU or barcode is already in use.", 409)

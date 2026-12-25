@@ -7,6 +7,7 @@ import { Plus } from "lucide-react"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { redirect } from "next/navigation"
+import { RecordReference } from "@/components/record-reference"
 import { RecordTable } from "@/components/record-table"
 import { pageInfo, tableParams } from "@/lib/table"
 
@@ -149,7 +150,8 @@ export default async function StaffPage({ searchParams }: PageProps<"/hr">) {
                     <span className="font-medium">{e.name}</span>
                   )}
                   <span className="block text-xs text-muted-foreground">
-                    {e.jobTitle ?? "—"}
+                    {e.jobTitle ?? "—"}{" "}
+                    {"businessRef" in e && <RecordReference code={e.businessRef} />}
                     {"linked" in e && !e.linked && " · no app account"}
                   </span>
                 </>

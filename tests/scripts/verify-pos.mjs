@@ -24,7 +24,7 @@ await setFeatures(ctx, { automation: { posJournal: true } })
 const item = await createCatalogItem(ctx, {
   kind: "service",
   name: "Repair",
-  sku: "FIX",
+
   price: "15",
   currency: "USD",
   unit: "hour",
@@ -51,7 +51,7 @@ assert.equal(sale.totalCents, 3000)
 assert.equal((await checkout(ctx, request)).replay, true)
 assert.equal((await listSales(ctx, { q: sale.number })).total, 1)
 const receipt = await getSale(ctx, sale.id)
-assert.equal(receipt.lines[0].sku, "FIX")
+assert.equal(receipt.lines[0].sku, "SKU-000001")
 assert.equal(receipt.lines[0].productId, null)
 const change = async (change) => {
   const { rows } = await catalogPage(ctx, "USD", { page: 1 })

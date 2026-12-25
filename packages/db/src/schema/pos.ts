@@ -76,6 +76,7 @@ export const posRegister = pgTable(
 export const posShift = pgTable(
   "pos_shift",
   {
+    businessRef: text("business_ref"),
     id: uuid("id").default(sql`gen_random_uuid()`).primaryKey(),
     orgId: orgId(),
     registerId: uuid("register_id").notNull(),
@@ -95,6 +96,7 @@ export const posShift = pgTable(
     closedAt: timestamp("closed_at", { withTimezone: true }),
   },
   (t) => [
+    uniqueIndex("pos_shift_business_ref_uq").on(t.orgId, t.businessRef),
     // One open shift per register.
     uniqueIndex("pos_shift_open_uq").on(t.registerId).where(sql`${t.status} = 'open'`),
     index("pos_shift_org_idx").on(t.orgId, t.openedAt.desc()),

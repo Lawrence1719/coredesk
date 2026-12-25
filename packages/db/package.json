@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./pilot-schema": "./pilot-schema.mjs",
+    "./creation": "./src/creation.ts",
     "./address": "./src/address.ts",
     "./scope": "./src/scope.ts",
     "./schema": "./src/schema/index.ts"
@@ -14,6 +15,7 @@
     "typecheck": "tsc",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
+    "db:verify": "node verify-migrations.mjs",
     "db:studio": "drizzle-kit studio"
   },
   "dependencies": {

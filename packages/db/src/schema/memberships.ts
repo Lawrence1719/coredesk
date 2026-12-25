@@ -79,6 +79,7 @@ export const membershipPlan = pgTable(
 export const membership = pgTable(
   "membership",
   {
+    businessRef: text("business_ref"),
     id: uuid("id").default(sql`gen_random_uuid()`).primaryKey(),
     orgId: orgId(),
     customerId: uuid("customer_id").notNull(),
@@ -103,6 +104,7 @@ export const membership = pgTable(
       .notNull(),
   },
   (t) => [
+    uniqueIndex("membership_business_ref_uq").on(t.orgId, t.businessRef),
     uniqueIndex("membership_card_uq").on(t.cardToken),
     index("membership_org_idx").on(t.orgId, t.status, t.periodEnd),
     index("membership_customer_idx").on(t.customerId),

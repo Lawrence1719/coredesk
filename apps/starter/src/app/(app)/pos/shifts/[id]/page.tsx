@@ -1,4 +1,5 @@
 import { RecordDetail } from "@/components/record-detail"
+import { RecordReference } from "@/components/record-reference"
 import "@/lib/retail"
 
 import { requirePermission } from "@templates/auth/guards"
@@ -53,7 +54,8 @@ export default async function ShiftPage({ params }: PageProps<"/pos/shifts/[id]"
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">
           {r.register?.name ?? "Register"} · {s.status === "open" ? "open shift" : "shift report"}
-        </h1>
+        </h1>{" "}
+        <RecordReference code={s.businessRef} />
         <p className="text-sm text-muted-foreground">
           {r.register?.locationName} · opened {stamp.format(s.openedAt)}
           {r.openedByName ? ` by ${r.openedByName}` : ""}

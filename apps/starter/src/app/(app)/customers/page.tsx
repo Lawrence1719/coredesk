@@ -133,7 +133,12 @@ export default async function CustomersPage({ searchParams }: PageProps<"/custom
                     />
                     <div className="grid min-w-0 gap-1">
                       <Link href={`/customers/${c.id}`} className="font-medium hover:underline">
-                        {c.name}
+                        {c.name}{" "}
+                        {c.businessRef && (
+                          <span className="block font-mono text-xs font-normal text-muted-foreground">
+                            {c.businessRef}
+                          </span>
+                        )}
                       </Link>
                       {(c.email || c.phone) && (
                         <span className="truncate text-xs text-muted-foreground">

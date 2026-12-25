@@ -7,9 +7,9 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import { redirect } from "next/navigation"
 import { BusinessStatus } from "@/components/business-status"
-
 import { CancelLeaveButton, DecisionForm } from "@/components/hr"
 import { formatRange } from "@/components/hr-format"
+import { RecordReference } from "@/components/record-reference"
 
 export const metadata: Metadata = { title: "Leave" }
 
@@ -60,7 +60,8 @@ export default async function LeavePage() {
                     >
                       {r.employeeName}
                     </Link>{" "}
-                    · {leaveLabel(r.typeName, r.paid)} · {formatDays(r.halfDays)}
+                    <RecordReference code={r.businessRef} /> · {leaveLabel(r.typeName, r.paid)} ·{" "}
+                    {formatDays(r.halfDays)}
                   </p>
                   <p className="text-sm text-muted-foreground">asked {stamp.format(r.createdAt)}</p>
                 </div>
@@ -121,11 +122,17 @@ export default async function LeavePage() {
               {decided.map((r) => (
                 <li
                   key={r.id}
+                  id={"leave-" + r.id}
                   className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5"
                 >
                   <span>
-                    <span className="font-medium">{r.employeeName}</span> · {r.typeName} ·{" "}
-                    {formatRange(r.startDay, r.endDay, r.halfDay)}
+                    <span className="font-medium">{r.employeeName}</span>{" "}
+                    {r.businessRef && (
+                      <span className="block font-mono text-xs font-normal text-muted-foreground">
+                        {r.businessRef}
+                      </span>
+                    )}{" "}
+                    · {r.typeName} · {formatRange(r.startDay, r.endDay, r.halfDay)}
                   </span>
                   <span className="flex items-center gap-2 text-muted-foreground">
                     <BusinessStatus status={r.status}>

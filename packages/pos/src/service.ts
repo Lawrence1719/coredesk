@@ -555,12 +555,17 @@ export async function listShifts(
   if (f.status === "open" || f.status === "closed") where.push(eq(posShift.status, f.status))
   if (f.q?.trim()) {
     const term = likeTerm(f.q.trim().slice(0, 100))
-    const match = or(ilike(posRegister.name, term), ilike(opener.name, term))
+    const match = or(
+      ilike(posShift.businessRef, term),
+      ilike(posRegister.name, term),
+      ilike(opener.name, term),
+    )
     if (match) where.push(match)
   }
   const [rows, [total]] = await Promise.all([
     db
       .select({
+        businessRef: posShift.businessRef,
         id: posShift.id,
         status: posShift.status,
         openedAt: posShift.openedAt,

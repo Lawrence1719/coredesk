@@ -2,23 +2,36 @@ import "server-only"
 import { AuthError, can } from "@templates/auth/guards"
 import { db } from "@templates/db"
 import {
+  bom,
   booking,
   catalogItem,
   customer,
+  deal,
   employee,
   expense,
   file,
   form,
+  formSubmission,
+  goodsReceipt,
   invoice,
   job,
+  leaveRequest,
+  location,
   member,
+  payrollRun,
   posSale,
+  posShift,
   product,
+  productionMachine,
   project,
   purchaseOrder,
   purchaseRequisition,
+  purchaseReturn,
   salesOrder,
+  membership as subscription,
   supplierBill,
+  supplierCredit,
+  supplierPayment,
   task,
   workOrder,
 } from "@templates/db/schema"
@@ -46,6 +59,8 @@ type Source = {
   table: PgTable & { id: PgColumn; orgId: PgColumn }
   label: string | SQL
   title: SQLWrapper
+  routeId?: SQLWrapper
+  reference?: PgColumn
   detail?: SQLWrapper
   match?: SQLWrapper[]
   customerId?: PgColumn
@@ -75,8 +90,78 @@ export async function searchRecords(input: unknown) {
   // Only these fields can be matched or returned. In particular no private employee
   // data, attachment bytes, access tokens, prices, stock balances or drawer amounts.
   const sources: Record<SearchSource, Source> = {
+    "/deals": {
+      table: deal,
+      label: "Deal",
+      title: deal.title,
+      reference: deal.businessRef,
+      destination: (id) => "/deals#deal-" + id,
+    },
+    "/memberships": {
+      table: subscription,
+      label: "Membership",
+      title: subscription.businessRef,
+      detail: subscription.status,
+    },
+    "/inventory/locations": {
+      table: location,
+      label: "Location",
+      title: location.name,
+      reference: location.businessRef,
+      where: siteFilter(desk, "inventory.read", location.id),
+      destination: (id) => "/inventory/locations#location-" + id,
+    },
+    "/production/machines": {
+      table: productionMachine,
+      label: "Machine",
+      title: productionMachine.name,
+      reference: productionMachine.businessRef,
+      where: sql`production_can(${productionMachine.orgId},${user.id},'read',${productionMachine.locationId})`,
+      destination: (id) => "/production/machines#machine-" + id,
+    },
+    "/production/recipes": {
+      table: bom,
+      label: "Recipe",
+      title: bom.businessRef,
+      routeId: bom.productId,
+    },
+    "/pos/shifts": {
+      table: posShift,
+      label: "Shift",
+      title: posShift.businessRef,
+      detail: posShift.status,
+      where: siteFilter(desk, "pos.read", posShift.registerId),
+    },
+    "/hr/leave": {
+      table: leaveRequest,
+      label: "Leave request",
+      title: leaveRequest.businessRef,
+      detail: leaveRequest.status,
+      destination: (id) => "/hr/leave#leave-" + id,
+    },
+    "/hr/payroll": {
+      table: payrollRun,
+      label: "Payroll",
+      title: payrollRun.businessRef,
+      detail: payrollRun.week,
+      routeId: sql`${payrollRun.week}::text || '&frequency=' || coalesce(${payrollRun.snapshot}->>'frequency','weekly')`,
+      destination: (id) => "/hr/payroll?week=" + id,
+    },
+    "/payables/payments": {
+      table: supplierPayment,
+      label: "Supplier payment",
+      title: supplierPayment.number,
+      destination: (_, number) => "/payables/payments?q=" + encodeURIComponent(number),
+    },
+    "/payables/credits": {
+      table: supplierCredit,
+      label: "Supplier credit",
+      title: supplierCredit.number,
+      destination: (_, number) => "/payables/credits?q=" + encodeURIComponent(number),
+    },
     "/customers": {
       table: customer,
+      reference: customer.businessRef,
       label: "Customer",
       title: customer.name,
       detail: customer.email,
@@ -85,6 +170,7 @@ export async function searchRecords(input: unknown) {
     },
     "/purchasing/suppliers": {
       table: customer,
+      reference: customer.businessRef,
       label: "Supplier",
       title: customer.name,
       detail: customer.email,
@@ -93,6 +179,7 @@ export async function searchRecords(input: unknown) {
     },
     "/hr": {
       table: employee,
+      reference: staffAccess ? employee.businessRef : undefined,
       label: staffAccess ? "Employee" : "Directory",
       title: employee.name,
       detail: employee.jobTitle,
@@ -133,6 +220,7 @@ export async function searchRecords(input: unknown) {
     },
     "/expenses": {
       table: expense,
+      reference: expense.businessRef,
       label: "Expense",
       title: expense.description,
       detail: expense.category,
@@ -170,14 +258,33 @@ export async function searchRecords(input: unknown) {
     },
     "/files": {
       table: file,
+      reference: file.businessRef,
       where: enabled("/files") ? await visibleFiles(desk) : undefined,
       label: "File",
       title: file.name,
       destination: (id) => "/api/files/" + id,
     },
-    "/forms": { table: form, label: "Form", title: form.title, detail: form.status },
-    "/tasks": { table: task, label: "Task", title: task.title, detail: task.dueOn },
-    "/projects": { table: project, label: "Project", title: project.name, detail: project.status },
+    "/forms": {
+      table: form,
+      reference: form.businessRef,
+      label: "Form",
+      title: form.title,
+      detail: form.status,
+    },
+    "/tasks": {
+      table: task,
+      reference: task.businessRef,
+      label: "Task",
+      title: task.title,
+      detail: task.dueOn,
+    },
+    "/projects": {
+      table: project,
+      reference: project.businessRef,
+      label: "Project",
+      title: project.name,
+      detail: project.status,
+    },
     "/jobs": {
       table: job,
       label: "Job",
@@ -193,13 +300,24 @@ export async function searchRecords(input: unknown) {
     },
     "/bookings": {
       table: booking,
+      reference: booking.businessRef,
       label: "Booking",
       title: booking.customerName,
       detail: sql`to_char(${booking.startsAt} at time zone ${features.business.timeZone},'YYYY-MM-DD HH24:MI')`,
     },
   }
   const queries = (Object.keys(sources) as SearchSource[]).filter(enabled).map((path) => {
-    const { table, label, title, detail, match = [], where, customerId } = sources[path]
+    const {
+      table,
+      label,
+      title,
+      detail,
+      match = [],
+      where,
+      customerId,
+      reference,
+      routeId,
+    } = sources[path]
     // A number remains discoverable without CRM. Only join customer names if
     // the viewer can also open Customers; the transaction's own scope still applies.
     const withCustomer = customerId && allowed.includes("/customers")
@@ -209,8 +327,11 @@ export async function searchRecords(input: unknown) {
       : sql.empty()
     const subtitle = withCustomer
       ? sql`nullif(concat_ws(' · ',${customer.name},${detail ?? null}::text),'')`
-      : detail
+      : reference
+        ? sql`nullif(concat_ws(' · ',${reference},${detail ?? null}::text),'')`
+        : detail
     const fields = withCustomer ? [title, ...match, customer.name] : [title, ...match]
+    if (reference) fields.push(reference)
     // Each branch is independently tenant-scoped and only allowed branches enter
     // the query. Literal comparisons keep % and _ from acting as wildcards.
     const ranks = fields.map(
@@ -219,10 +340,21 @@ export async function searchRecords(input: unknown) {
      else case coalesce(strpos(lower(${field}::text),lower(${q})),0)
      when 0 then 3 when 1 then 1 else 2 end end`,
     )
-    return sql`select ${path}::text as source,${table.id} as id,${label}::text as label,
+    return sql`select ${path}::text as source,${routeId ?? table.id}::text as id,${label}::text as label,
      ${title}::text as title,${subtitle ?? null}::text as detail,least(${sql.join(ranks, sql`, `)}) as score
      from ${table} ${join} where ${and(eq(table.orgId, orgId), where)}`
   })
+  // Child documents open their existing authorized parent screen, not an invented ID route.
+  if (enabled("/forms") && (await can({ response: ["read"] })))
+    queries.push(sql`select '/forms'::text as source,${formSubmission.formId}::text || '/responses?q=' || ${formSubmission.businessRef} as id,
+    'Submission'::text as label,${formSubmission.businessRef} as title,null::text as detail,0 as score
+    from ${formSubmission} where ${formSubmission.orgId}=${orgId} and ${formSubmission.businessRef}=upper(${q})`)
+  if (enabled("/purchasing/orders"))
+    for (const t of [goodsReceipt, purchaseReturn]) {
+      queries.push(sql`select '/purchasing/orders'::text as source,${t.purchaseOrderId}::text as id,
+      ${t === goodsReceipt ? "Goods receipt" : "Purchase return"}::text as label,${t.number} as title,null::text as detail,0 as score
+      from ${t} where ${t.orgId}=${orgId} and lower(${t.number})=lower(${q})`)
+    }
   if (!queries.length) return { items: [], more: false }
   const rows =
     await db.execute<Row>(sql`select source,id,label,title,detail from (${sql.join(queries, sql` union all `)}) hits

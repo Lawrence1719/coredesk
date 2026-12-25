@@ -28,10 +28,10 @@ import {
 } from "@templates/ui/form"
 import { Dialog, DialogClose, DialogTrigger, ModalContent } from "@templates/ui/sheet"
 import { EmptyState } from "@templates/ui/states"
-import { notifyAction } from "@templates/ui/toast"
+import { notifyAction, toast } from "@templates/ui/toast"
 import { Plus, Trash2, Warehouse } from "lucide-react"
 import { useRouter } from "next/navigation"
-import { useState, useTransition } from "react"
+import { useRef, useState, useTransition } from "react"
 import {
   countAction,
   deleteProductAction,
@@ -87,6 +87,7 @@ export function ProductForm({
   const { pending, submit, errors, formError, reset } = useModuleAction<InventoryResult>()
   const quick = useCreationHost(pending)
   const [files, setFiles] = useState<ProductUpload[]>([])
+  const requestId = useRef<string | null>(null)
   const [savedId, setSavedId] = useState<string>()
   const finish = (productId: string) => {
     if (quick) quick.created(productId)
@@ -153,7 +154,14 @@ export function ProductForm({
               const error = await checkProductFiles(files, media.maxBytes)
               if (error) return { ok: false, error }
             }
-            const result = await saveProductAction(id, input, custom.orgId, fields)
+            const result = await saveProductAction(
+              id,
+              input,
+              custom.orgId,
+              fields,
+              id ? undefined : (requestId.current ??= crypto.randomUUID()),
+            )
+            if (!id && result.ok && result.sku) toast.success("Product saved · " + result.sku)
             return result.ok && result.id && files.length ? attach(result.id) : result
           },
           (r) => {
@@ -175,11 +183,15 @@ export function ProductForm({
         />
         <Input
           label="SKU"
-          placeholder="e.g. BEAN-001"
+          placeholder={id ? "Enter SKU" : "Automatic on save"}
           name="sku"
           defaultValue={initial.sku}
           maxLength={40}
-          hint="Your own product code. Unique."
+          hint={
+            id
+              ? "Keep this code unless correcting a label."
+              : "Leave blank or enter an existing SKU."
+          }
         />
         <Choice
           placeholder="Choose or type"

@@ -19,6 +19,7 @@ import {
   VoidCheckInButton,
 } from "@/components/memberships"
 import { RecordDetail } from "@/components/record-detail"
+import { RecordReference } from "@/components/record-reference"
 import { ServicePayment } from "@/components/service-collections"
 import { deskAccess } from "@/lib/desk-access"
 import { serviceBalances } from "@/lib/service-collections"
@@ -63,7 +64,8 @@ export default async function MembershipPage({ params }: PageProps<"/memberships
           <Link href="/memberships" className="text-sm text-muted-foreground hover:underline">
             ← Memberships
           </Link>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight">{c?.name}</h1>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight">{c?.name}</h1>{" "}
+          <RecordReference code={m.businessRef} />
           <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
             {plan?.name} <StateBadge state={data.state} />
           </p>

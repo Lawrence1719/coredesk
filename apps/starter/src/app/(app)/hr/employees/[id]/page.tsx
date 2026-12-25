@@ -33,6 +33,7 @@ import {
 } from "@/components/hr"
 import { entryView, formatHrDay, formatLongDay, formatRange } from "@/components/hr-format"
 import { RecordDetail } from "@/components/record-detail"
+import { RecordReference } from "@/components/record-reference"
 
 export const metadata: Metadata = { title: "Employee" }
 
@@ -72,7 +73,8 @@ export default async function EmployeePage({
           <Link href="/hr" className="text-sm text-muted-foreground hover:underline">
             ← Staff
           </Link>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight">{e.name}</h1>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight">{e.name}</h1>{" "}
+          <RecordReference code={e.businessRef} />
           <p className="text-sm text-muted-foreground">
             {[e.jobTitle, data.department?.name, EMPLOYMENT_LABELS[e.employmentType]]
               .filter(Boolean)

@@ -25,7 +25,7 @@ export default async function RecipesPage({ searchParams }: PageProps<"/producti
   const { rows: visible, pagination } = calculatedPage(
     rows,
     tableParams(await searchParams),
-    (r) => r.product.name + " " + r.product.sku,
+    (r) => [r.product.name, r.product.sku, r.bom?.businessRef].join(" "),
     {
       name: (r) => r.product.name,
       version: (r) => r.bom?.version ?? 0,
@@ -62,7 +62,12 @@ export default async function RecipesPage({ searchParams }: PageProps<"/producti
                     href={`/production/recipes/${r.product.id}`}
                     className="font-medium hover:underline"
                   >
-                    {r.product.name}
+                    {r.product.name}{" "}
+                    {r.bom?.businessRef && (
+                      <span className="block font-mono text-xs font-normal text-muted-foreground">
+                        {r.bom?.businessRef}
+                      </span>
+                    )}
                   </Link>
                   <span className="block text-xs text-muted-foreground">
                     {r.product.sku} · {LABEL[r.product.replenishment]}

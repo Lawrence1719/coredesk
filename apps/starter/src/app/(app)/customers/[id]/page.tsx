@@ -34,6 +34,7 @@ import { formatDay, StageBadge, StatusBadge, Tags } from "@/components/crm-badge
 import { CustomDetails } from "@/components/custom-fields"
 import { SupplierRoleToggle } from "@/components/purchasing"
 import { RecordDetail } from "@/components/record-detail"
+import { RecordReference } from "@/components/record-reference"
 import { timeAgo } from "@/components/time-ago"
 import { recordFields } from "@/lib/custom-record"
 import { customer360 } from "@/lib/customer-360"
@@ -132,7 +133,8 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
           </Link>
           <div className="flex flex-wrap items-center gap-3">
             <KindIcon className="size-6 text-muted-foreground" aria-hidden />
-            <h1 className="text-2xl font-semibold tracking-tight">{c.name}</h1>
+            <h1 className="text-2xl font-semibold tracking-tight">{c.name}</h1>{" "}
+            <RecordReference code={c.businessRef} />
             <StatusBadge status={c.status} />
           </div>
           <Tags tags={c.tags} />

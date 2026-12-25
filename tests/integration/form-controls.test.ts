@@ -43,7 +43,13 @@ it("routes real validation failures to the right controls and permission failure
     { orgId: owner.orgId, user: owner },
     { modules: planModules(["inventory"]).modules },
   )
-  const product = { sku: "", name: "", unit: "pcs", currency: "USD" as const, price: "5" }
+  const product = {
+    sku: "invalid sku",
+    name: "",
+    unit: "pcs",
+    currency: "USD" as const,
+    price: "5",
+  }
   owner.client.asCurrentRequest()
   const result = validation(await saveProductAction(null, product, owner.orgId))
   expect(result.formError).toBeNull()

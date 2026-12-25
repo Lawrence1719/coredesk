@@ -144,7 +144,7 @@ it("keeps inventory and POS spreadsheet answers separate even with the same labe
   for (const target of ["product", "catalog_item"] as const) {
     await editField({ ...definition(orgId), target, label: "Style", kind: "text", options: [] })
     const pos = target === "catalog_item"
-    const row = ["T01", "Tea", "bag", "2", "USD", pos ? "Retail" : "Wholesale"]
+    const row = [pos ? "T02" : "T01", "Tea", "bag", "2", "USD", pos ? "Retail" : "Wholesale"]
     expect(
       await importSheet(
         {

@@ -71,6 +71,7 @@ export const hrDepartment = pgTable(
 export const employee = pgTable(
   "employee",
   {
+    businessRef: text("business_ref"),
     id: uuid("id").default(sql`gen_random_uuid()`).primaryKey(),
     orgId: orgId(),
     /** Their app account, so they can clock in and request leave themselves. */
@@ -101,6 +102,7 @@ export const employee = pgTable(
     ...timestamps,
   },
   (t) => [
+    uniqueIndex("employee_business_ref_uq").on(t.orgId, t.businessRef),
     uniqueIndex("employee_user_uq").on(t.orgId, t.userId).where(sql`${t.userId} is not null`),
     index("employee_org_idx").on(t.orgId, t.status, t.name),
     unique("employee_id_org_uq").on(t.id, t.orgId),
@@ -183,6 +185,7 @@ export const hrHoliday = pgTable(
 export const leaveRequest = pgTable(
   "leave_request",
   {
+    businessRef: text("business_ref"),
     id: uuid("id").default(sql`gen_random_uuid()`).primaryKey(),
     orgId: orgId(),
     employeeId: uuid("employee_id").notNull(),
@@ -202,6 +205,7 @@ export const leaveRequest = pgTable(
     ...timestamps,
   },
   (t) => [
+    uniqueIndex("leave_request_business_ref_uq").on(t.orgId, t.businessRef),
     index("leave_request_employee_idx").on(t.employeeId, t.startDay.desc()),
     index("leave_request_org_idx").on(t.orgId, t.status, t.startDay),
     foreignKey({

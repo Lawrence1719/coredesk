@@ -6,6 +6,7 @@ import Link from "next/link"
 import { notFound, redirect } from "next/navigation"
 import { ArchiveRecipe, RecipeEditor } from "@/components/production"
 import { RecordDetail } from "@/components/record-detail"
+import { RecordReference } from "@/components/record-reference"
 import { currentFeatures } from "@/lib/features"
 
 export const metadata: Metadata = { title: "Recipe" }
@@ -31,6 +32,7 @@ export default async function RecipePage({ params }: PageProps<"/production/reci
       <Link href="/production/recipes" className="text-sm text-muted-foreground hover:underline">
         ← Recipes
       </Link>
+      <RecordReference code={r.active?.businessRef} />
       <PageHeader
         title={`${p.name} recipe`}
         description={

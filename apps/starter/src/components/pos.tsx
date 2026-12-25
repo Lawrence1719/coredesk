@@ -23,7 +23,7 @@ import {
 } from "@templates/ui/form"
 import { toast } from "@templates/ui/toast"
 import Link from "next/link"
-import { useState } from "react"
+import { useRef, useState } from "react"
 import {
   createCatalogItemAction,
   type PosResult,
@@ -521,6 +521,7 @@ export function RegisterRow({
 
 /** The till currency is resolved on the server, not supplied by the browser. */
 export function CatalogItemForm({ currency, custom }: { currency: string; custom: FieldData }) {
+  const requestId = useRef<string | null>(null)
   const { pending, submit, errors, formError } = useModuleAction<PosResult>()
   return (
     <ActionForm
@@ -546,17 +547,25 @@ export function CatalogItemForm({ currency, custom }: { currency: string; custom
               currency,
               custom.orgId,
               collectFields(custom, data),
+              (requestId.current ??= crypto.randomUUID()),
             ),
-          () => {
+          (result) => {
+            requestId.current = null
             form.reset()
-            toast.success("Item added to the till")
+            toast.success("Item added to the till · " + result.sku)
           },
         )
       }}
     >
       <div className="grid gap-4 sm:grid-cols-2 @[48rem]:grid-cols-3">
         <Input label="Item name" placeholder="e.g. Gift wrapping" name="name" maxLength={120} />
-        <Input label="SKU" placeholder="e.g. WRAP-001" name="sku" maxLength={40} />
+        <Input
+          label="SKU"
+          placeholder="Automatic on save"
+          hint="Leave blank or enter an existing SKU."
+          name="sku"
+          maxLength={40}
+        />
         <Input
           label="Barcode (optional)"
           placeholder="Scan or enter barcode"

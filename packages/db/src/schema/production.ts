@@ -49,6 +49,7 @@ export const productionSettings = pgTable("production_settings", {
 export const bom = pgTable(
   "bom",
   {
+    businessRef: text("business_ref"),
     id: uuid("id").default(sql`gen_random_uuid()`).primaryKey(),
     orgId: orgId(),
     productId: uuid("product_id").notNull(),
@@ -61,6 +62,7 @@ export const bom = pgTable(
     ...timestamps,
   },
   (t) => [
+    uniqueIndex("bom_business_ref_uq").on(t.orgId, t.businessRef),
     uniqueIndex("bom_version_uq").on(t.productId, t.version),
     uniqueIndex("bom_active_uq").on(t.productId).where(sql`${t.active}`),
     index("bom_org_idx").on(t.orgId),
@@ -471,6 +473,7 @@ export const qualityEvent = pgTable(
 export const productionMachine = pgTable(
   "production_machine",
   {
+    businessRef: text("business_ref"),
     id: uuid().primaryKey().defaultRandom(),
     orgId: orgId(),
     locationId: uuid("location_id").notNull(),
@@ -481,6 +484,7 @@ export const productionMachine = pgTable(
     createdAt: timestamps.createdAt,
   },
   (t) => [
+    uniqueIndex("production_machine_business_ref_uq").on(t.orgId, t.businessRef),
     unique().on(t.id, t.orgId),
     uniqueIndex("production_machine_name").on(t.locationId, sql`lower(${t.name})`),
     foreignKey({

@@ -149,7 +149,12 @@ async function assertCustomer(
 /** Customers for the picker. */
 export async function invoiceCustomers(ctx: Pick<InvoicingContext, "orgId">) {
   return db
-    .select({ id: customer.id, name: customer.name, email: customer.email })
+    .select({
+      id: customer.id,
+      businessRef: customer.businessRef,
+      name: customer.name,
+      email: customer.email,
+    })
     .from(customer)
     .where(and(eq(customer.orgId, ctx.orgId), ne(customer.status, "inactive")))
     .orderBy(asc(customer.name))

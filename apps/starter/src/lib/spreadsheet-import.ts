@@ -5,11 +5,13 @@ import { AuthError } from "@templates/auth/guards"
 import { untrackedInputSchema } from "@templates/catalog/definitions"
 import { customerInputSchema } from "@templates/crm/definitions"
 import { db } from "@templates/db"
+import { CreationConflict, creationAttempt } from "@templates/db/creation"
 import {
   auditLog,
   catalogItem,
   crmActivity,
   customer,
+  itemClaim,
   posSettings,
   product,
 } from "@templates/db/schema"
@@ -40,6 +42,7 @@ import {
 
 const request = z.object({
   orgId: z.uuid(),
+  requestId: z.uuid().optional(),
   kind: z.enum(importKinds),
   rows: z
     .array(
@@ -132,7 +135,7 @@ function prepare(
       detail:
         kind === "customers"
           ? v.email || v.phone || v.type || "company"
-          : [v.sku, v.currency, v.price].filter(Boolean).join(" · "),
+          : [v.sku || "Automatic on import", v.currency, v.price].filter(Boolean).join(" · "),
       keys: [],
     }
     entries.push(row)
@@ -187,8 +190,11 @@ function prepare(
       if (data.email) row.keys.push("email:" + key(data.email))
       people.push({ ...data, id, orgId, createdBy: actorId })
     } else {
-      row.keys = ["sku:" + key(data.sku)]
-      if (data.barcode) row.keys.push("barcode:" + key(data.barcode))
+      row.keys = [
+        ...new Set(
+          [data.sku, data.barcode].flatMap((value) => (value ? ["SKU/barcode:" + key(value)] : [])),
+        ),
+      ]
       if ("kind" in data) {
         row.currency = data.currency
         const { price, ...item } = data
@@ -244,23 +250,11 @@ async function findConflicts(tx: Tx, orgId: string, kind: ImportKind, seen: Map<
       if (r.email) existing.add("email:" + key(r.email))
     }
   } else {
-    const t = kind === "products" ? product : catalogItem
     const matches = await tx
-      .select({ sku: t.sku, barcode: t.barcode })
-      .from(t)
-      .where(
-        and(
-          eq(t.orgId, orgId),
-          or(
-            inArray(sql`lower(${t.sku})`, keys("sku")),
-            inArray(sql`lower(${t.barcode})`, keys("barcode")),
-          ),
-        ),
-      )
-    for (const r of matches) {
-      existing.add("sku:" + key(r.sku))
-      if (r.barcode) existing.add("barcode:" + key(r.barcode))
-    }
+      .select({ code: itemClaim.code })
+      .from(itemClaim)
+      .where(and(eq(itemClaim.orgId, orgId), inArray(itemClaim.code, keys("SKU/barcode"))))
+    for (const r of matches) existing.add("SKU/barcode:" + r.code)
   }
   return existing
 }
@@ -280,6 +274,23 @@ export async function importSheet(input: unknown, commit: boolean): Promise<Impo
       // Serialize simultaneous imports for the same business and recheck after waiting.
       if (commit)
         await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${orgId}),hashtext(${kind}))`)
+      const attempt =
+        commit && parsed.data.requestId
+          ? await creationAttempt(tx, ctx, parsed.data.requestId, ["sheet", kind, parsed.data.rows])
+          : undefined
+      if (attempt?.prior) {
+        const result = z
+          .object({ created: z.number(), codes: z.array(z.string()) })
+          .parse(attempt.prior)
+        return {
+          created: result.created,
+          assigned: parsed.data.rows.slice(1).map((row, i) => ({
+            line: row.line,
+            name: row.values[parsed.data.rows[0]!.values.findIndex((h) => key(h) === "name")]!,
+            detail: result.codes[i]!,
+          })),
+        }
+      }
       const type =
         kind === "customers" ? "customer" : kind === "products" ? "product" : "catalog_item"
       const fields = (await fieldSet(orgId, type, tx)).fields.filter((f) => !f.archived)
@@ -306,21 +317,33 @@ export async function importSheet(input: unknown, commit: boolean): Promise<Impo
       })
       if (!commit || review.some((r) => r.error)) return { rows: review }
       // No stock, ownership, approvals or financial postings can be supplied by a file.
+      // Reserve every explicit scan value before the first blank SKU is issued.
+      const records = kind === "customers" ? people : kind === "products" ? products : items
+      if (kind !== "customers" && seen.size) {
+        const claims = entries.flatMap((row, i) =>
+          row.keys.map((k) => ({
+            orgId,
+            code: k.slice("SKU/barcode:".length),
+            itemId: records[i]!.id!,
+          })),
+        )
+        await tx.insert(itemClaim).values(claims.sort((a, b) => a.code.localeCompare(b.code)))
+      }
       const added =
         kind === "customers"
           ? await tx
               .insert(customer)
               .values(people)
-              .returning({ id: customer.id, name: customer.name })
+              .returning({ id: customer.id, name: customer.name, code: customer.businessRef })
           : kind === "products"
             ? await tx
                 .insert(product)
                 .values(products)
-                .returning({ id: product.id, name: product.name })
+                .returning({ id: product.id, name: product.name, code: product.sku })
             : await tx
                 .insert(catalogItem)
                 .values(items)
-                .returning({ id: catalogItem.id, name: catalogItem.name })
+                .returning({ id: catalogItem.id, name: catalogItem.name, code: catalogItem.sku })
       if (extras.length) await tx.insert(fieldTables[type]).values(extras)
       if (kind === "customers")
         await tx.insert(crmActivity).values(
@@ -345,9 +368,18 @@ export async function importSheet(input: unknown, commit: boolean): Promise<Impo
           metadata: { source: "spreadsheet", batchSize: added.length },
         })),
       )
+      const codesById = new Map(added.map((row) => [row.id, row.code!]))
+      const codes = records.map((row) => codesById.get(row.id!)!)
+      await attempt?.remember({ created: added.length, codes })
+      if (attempt || products.some((p) => !p.sku) || items.some((p) => !p.sku))
+        return {
+          created: added.length,
+          assigned: review.map((row, i) => ({ ...row, detail: codes[i]! })),
+        }
       return { created: added.length }
     })
   } catch (e) {
+    if (e instanceof CreationConflict) return { error: e.message }
     if (e instanceof AuthError)
       return { error: "Access or business changed. Reload this page before importing." }
     if ((e as { cause?: { code?: string } })?.cause?.code === "23505")

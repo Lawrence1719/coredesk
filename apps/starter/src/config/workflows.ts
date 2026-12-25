@@ -206,7 +206,7 @@ export function workflows(
           stage: "Open",
           lane: "Cashier",
           title: "Open a shift",
-          detail: "Choose an available register and enter opening cash.",
+          detail: "Choose a register and enter opening cash. CoreDesk assigns the shift reference.",
           href: "/pos",
           access: { pos: ["sell"] },
         },
@@ -215,7 +215,7 @@ export function workflows(
           stage: "Checkout",
           lane: "Cashier",
           title: "Take payment",
-          detail: "Add items, check the total and record the tender.",
+          detail: "Scan the SKU or barcode, check the total and record the tender.",
           href: "/pos",
           access: { pos: ["sell"] },
         },
@@ -265,7 +265,8 @@ export function workflows(
           stage: "Request",
           lane: "Employee",
           title: "Ask for leave",
-          detail: "Check the balance, choose the leave type and enter dates.",
+          detail:
+            "Check the balance, choose the type and enter dates. Use the assigned reference to follow the request.",
           href: "/hr/me",
           access: { hr: ["self"] },
         },
@@ -425,7 +426,8 @@ export function workflows(
           stage: "Contact",
           lane: "Sales rep",
           title: "Add a customer",
-          detail: "Find the existing customer or create a record.",
+          detail:
+            "Find the contact by name or reference. A new contact gets one code, even if also a supplier.",
           href: "/customers",
           access: { customer: ["write"] },
         },
@@ -434,7 +436,7 @@ export function workflows(
           stage: "Pipeline",
           lane: "Deal owner",
           title: "Track the deal",
-          detail: "Update the stage, value and expected close date.",
+          detail: "Use the deal reference to follow the stage, value and expected close date.",
           href: "/deals",
           access: { deal: ["write"] },
         },
@@ -465,7 +467,8 @@ export function workflows(
         detail: "Billing can create one draft invoice from a confirmed or fulfilled order.",
       },
       sources: ["/orders"],
-      summary: "Sales confirms the order before fulfillment. Product lines leave stock together.",
+      summary:
+        "Confirmation does not reserve stock. Fulfillment ships all products from one location.",
       steps: [
         {
           id: "draft",
@@ -493,9 +496,12 @@ export function workflows(
           stage: "Fulfill",
           lane: "Fulfillment",
           title: "Fulfill the order",
-          detail: "Check the shipping location and fulfill all lines.",
+          detail: features.modules.inventory
+            ? "Choose a ship-from location. Ready means free stock covers the saved order, including repeated items. Fulfill rechecks stock."
+            : "Enable Inventory to fulfill product lines. Services and fees need no stock movement.",
           href: "/orders",
-          access: { order: ["fulfill"], inventory: ["move"] },
+          access: { order: ["fulfill"] },
+          stockAccess: "move",
         },
       ],
       branches: [
@@ -503,7 +509,8 @@ export function workflows(
           from: "ship",
           to: "ship",
           when: "Insufficient stock",
-          outcome: "No lines ship. Resolve the shortage before trying again.",
+          outcome:
+            "Nothing ships. Choose another location or replenish the short items, then refresh stock. Do not issue the goods manually.",
         },
         {
           from: "confirm",
@@ -533,7 +540,7 @@ export function workflows(
           stage: "Issue",
           lane: "Billing",
           title: "Issue the invoice",
-          detail: "Finalize the invoice and share it with the customer.",
+          detail: "Send the invoice to assign its number and share it with the customer.",
           href: "/invoices",
           access: { invoice: ["send"] },
         },

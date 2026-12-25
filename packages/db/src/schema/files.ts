@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm"
-import { bigint, index, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core"
+import { bigint, index, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core"
 
 import { organization, user } from "./auth"
 
@@ -10,6 +10,7 @@ import { organization, user } from "./auth"
 export const file = pgTable(
   "file",
   {
+    businessRef: text("business_ref"),
     id: uuid("id").default(sql`gen_random_uuid()`).primaryKey(),
     orgId: uuid("org_id")
       .notNull()
@@ -28,6 +29,7 @@ export const file = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
+    uniqueIndex("file_business_ref_uq").on(t.orgId, t.businessRef),
     index("file_org_created_idx").on(t.orgId, t.createdAt.desc()),
     index("file_attachment_idx").on(t.orgId, t.attachedToType, t.attachedToId),
   ],

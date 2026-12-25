@@ -1,6 +1,7 @@
 import { type FileListItem, formatBytes } from "@templates/files"
 import { FileArchive, File as FileIcon, FileImage, FileSpreadsheet, FileText } from "lucide-react"
 import { DeleteFileButton } from "@/components/files"
+import { RecordReference } from "@/components/record-reference"
 import { timeAgo } from "@/components/time-ago"
 
 function iconFor(mime: string) {
@@ -36,7 +37,8 @@ export function FileList({
                 {f.name}
               </a>
               <p className="text-xs text-muted-foreground">
-                {formatBytes(f.size)} · {f.uploaderName ?? "Former member"} · {timeAgo(f.createdAt)}
+                {formatBytes(f.size)} <RecordReference code={f.businessRef} /> ·{" "}
+                {f.uploaderName ?? "Former member"} · {timeAgo(f.createdAt)}
               </p>
             </div>
             {/^image\/|pdf$/.test(f.mimeType) && (

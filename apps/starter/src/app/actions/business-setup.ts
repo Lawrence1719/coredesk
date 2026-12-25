@@ -13,6 +13,7 @@ const request = z.strictObject({
   version: z.string(),
   schemaVersion: z.int().nonnegative().optional(),
   step: z.string(),
+  requestId: z.uuid().optional(),
   values: z.record(z.string(), z.string()),
   reopen: z.boolean().optional(),
 })
@@ -72,6 +73,7 @@ export async function saveSetupAction(input: unknown): Promise<Result> {
           },
           ctx.orgId,
           custom,
+          parsed.data.requestId,
         )
         break
       }
@@ -93,6 +95,7 @@ export async function saveSetupAction(input: unknown): Promise<Result> {
           plan.currency,
           ctx.orgId,
           custom,
+          parsed.data.requestId,
         )
         break
       default:

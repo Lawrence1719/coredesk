@@ -72,6 +72,7 @@ export const product = pgTable(
 export const location = pgTable(
   "location",
   {
+    businessRef: text("business_ref"),
     id: uuid("id").default(sql`gen_random_uuid()`).primaryKey(),
     orgId: orgId(),
     name: text("name").notNull(),
@@ -83,6 +84,7 @@ export const location = pgTable(
     ...timestamps,
   },
   (t) => [
+    uniqueIndex("location_business_ref_uq").on(t.orgId, t.businessRef),
     uniqueIndex("location_name_uq").on(t.orgId, sql`lower(${t.name})`),
     unique("location_id_org_uq").on(t.id, t.orgId),
   ],

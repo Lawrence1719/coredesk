@@ -1,9 +1,17 @@
 import "@/lib/retail"
 import { randomUUID } from "node:crypto"
 import { readFileSync } from "node:fs"
+import { createCustomer } from "@templates/crm"
 import { db } from "@templates/db"
 import { setFeatures } from "@templates/features"
 import { createLocation, createProduct, issueStock, receiveStock } from "@templates/inventory"
+import {
+  confirmOrder,
+  createOrder as createSale,
+  fulfillOrder,
+  getOrder,
+  shippingReadiness,
+} from "@templates/orders"
 import { checkout, openShift, saveRegister } from "@templates/pos"
 import {
   closeWorkOrder,
@@ -290,4 +298,44 @@ it("tracks fractional issue value across partial returns, refuses stale picks an
   const member = await loadWorkflow("production")
   expect(member.flow?.steps.find((s) => s.id === "reserve")?.href).toBe("/production/materials")
   expect(member.flow?.steps.find((s) => s.id === "return")?.href).toBeNull()
+})
+
+it("shows free stock by dispatch site and rechecks a new production hold before shipping", async () => {
+  const { ctx, site, part, id, line, balance } = await fixture()
+  const other = await createLocation(ctx, { name: "Depot" })
+  const buyer = await createCustomer(ctx, { name: "Buyer", kind: "company", status: "active" })
+  const goods = { productId: part.id, description: "Plate", quantity: "1.5", unitPrice: "5" }
+  const sale = await createSale(ctx, {
+    customerId: buyer.id,
+    locationId: site.id,
+    orderDate: "2026-12-26",
+    currency: "USD",
+    lines: [goods, { description: "Freight", quantity: "1", unitPrice: "1" }, goods],
+  })
+  const check = () => shippingReadiness(ctx, sale.id)
+  expect(await check()).toEqual({})
+  await confirmOrder(ctx, sale.id)
+  expect(await check()).toMatchObject({
+    [site.id]: [],
+    [other.id]: [{ sku: part.sku, requiredMilli: 3000, freeMilli: 0, shortMilli: 3000 }],
+  })
+  await moveMaterial(ctx, id, {
+    action: "reserve",
+    materialId: (await line()).materialId,
+    quantity: "10",
+    key: randomUUID(),
+    revision: 0,
+  })
+  await expect(fulfillOrder(ctx, sale.id)).rejects.toThrow(/reserved/i)
+  expect(await balance()).toEqual({ qty: 12000, held: 10000 })
+  expect((await getOrder(ctx, sale.id)).lines.map((l) => l.available)).toEqual([2000, null, 2000])
+  expect((await check())[site.id]).toMatchObject([
+    { sku: part.sku, requiredMilli: 3000, freeMilli: 2000, heldMilli: 10000, shortMilli: 1000 },
+  ])
+  await receiveStock(ctx, part.id, { locationId: other.id, quantity: "3" })
+  expect((await check())[other.id]).toEqual([])
+  await fulfillOrder(ctx, sale.id, { locationId: other.id })
+  expect(await check()).toEqual({})
+  expect(await balance()).toEqual({ qty: 12000, held: 10000 })
+  expect((await getOrder(ctx, sale.id)).lines[0]?.available).toBe(0)
 })

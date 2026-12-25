@@ -43,6 +43,12 @@ The [module catalog](../packages/core/src/modules.ts) defines the host keys. The
 | `files`       | [Work: shared files](manual/index.html#files)                                                                                     | [Files](../packages/files/README.md)                                               |
 | `forms`       | [Work: forms and responses](manual/index.html#files)                                                                              | [Forms](../packages/forms/README.md)                                               |
 
+## Business workflow guides
+
+**Automatic references · 26 December 2026:** [Workflow and examples](design/2026-12-26-automatic-references.md) · [All 17 modules](design/specs/2026-12-26-automatic-numbering-design.md). New records get readable codes without changing existing document numbers.
+
+[Sales dispatch](design/2026-12-26-sales-dispatch.md) follows an order from confirmation to shipment when the workshop has reserved some units. The [integration audit](design/2026-12-25-integration-audit.md) distinguishes automatic updates from staff actions. When changing a workflow, update the relevant walkthrough, operator manual, in-app Workflow map and verification evidence in the same change.
+
 ## Production planning documents
 
 For current features, see the [Production manual](manual/index.html#production). For the implemented presets, job cards, materials, WIP, quality control, machine scheduling, maintenance, [performance and cost review](design/2026-12-25-production-workflows.md#current-workflow--cost-and-time-review) and later factory proposals, read the [business walkthrough](design/2026-12-25-production-workflows.md) and [architecture and acceptance criteria](design/specs/2026-12-25-production-expansion-design.md). Basic remains the default. Scheduling and final inspection are opt-in. Attendance comparison is read-only. The [local pilot](design/VERIFICATION.md#production-pilot-and-recovery) covers [pausing and resuming work](design/2026-12-25-production-workflows.md#current-workflow--pause-and-recover-production), not live enrollment.

@@ -86,7 +86,12 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
                   what: (
                     <>
                       <Link href={`/expenses/${e.id}`} className="font-medium hover:underline">
-                        {e.description}
+                        {e.description}{" "}
+                        {e.businessRef && (
+                          <span className="block font-mono text-xs font-normal text-muted-foreground">
+                            {e.businessRef}
+                          </span>
+                        )}
                       </Link>
                       <span className="block text-xs text-muted-foreground capitalize">
                         {e.category}

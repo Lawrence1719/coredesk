@@ -55,6 +55,7 @@ import {
   updateTaskAction,
 } from "@/app/actions/tasks"
 import { BusinessStatus } from "@/components/business-status"
+import { RecordReference } from "@/components/record-reference"
 import { useCreationHost } from "./quick-create-context"
 import { useModuleAction } from "./use-module-action"
 
@@ -134,6 +135,7 @@ export function CompleteToggle({
 }
 
 export type TaskRow = {
+  businessRef?: string | null
   id: string
   title: string
   status: TaskStatus
@@ -166,7 +168,7 @@ function TaskLine({ t, showAssignee }: { t: TaskRow; showAssignee: boolean }) {
           >
             {t.title}
           </Link>
-          <PriorityBadge priority={t.priority} />
+          <PriorityBadge priority={t.priority} /> <RecordReference code={t.businessRef} />
           {t.sourceType && t.sourceId && (
             // Raised by another module; links to what it's about.
             <Link

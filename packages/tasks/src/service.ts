@@ -142,7 +142,11 @@ export async function listTasks(
   if (filter.project) where.push(eq(task.projectId, filter.project))
   if (filter.q) {
     const term = likeTerm(filter.q)
-    const search = or(ilike(task.title, term), ilike(task.description, term))
+    const search = or(
+      ilike(task.businessRef, term),
+      ilike(task.title, term),
+      ilike(task.description, term),
+    )
     if (search) where.push(search)
   }
 
@@ -165,6 +169,7 @@ export async function listTasks(
 
   return db
     .select({
+      businessRef: task.businessRef,
       id: task.id,
       title: task.title,
       status: task.status,
@@ -478,6 +483,7 @@ export async function listProjects(
     .as("stats")
   return db
     .select({
+      businessRef: project.businessRef,
       id: project.id,
       name: project.name,
       description: project.description,
@@ -505,6 +511,7 @@ export async function projectTasks(ctx: Pick<TasksContext, "orgId">, projectId: 
   const p = await ownProject(ctx, projectId)
   const rows = await db
     .select({
+      businessRef: task.businessRef,
       id: task.id,
       title: task.title,
       status: task.status,

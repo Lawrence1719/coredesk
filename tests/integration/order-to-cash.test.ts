@@ -23,6 +23,7 @@ import {
   getOrder,
   invoiceOrder,
   orderOptions,
+  shippingReadiness,
   updateOrder,
 } from "@templates/orders"
 import { eq } from "drizzle-orm"
@@ -31,6 +32,7 @@ import { recordPaymentAction, sendInvoiceAction } from "@/app/actions/invoicing"
 import { fulfillOrderAction, invoiceOrderAction } from "@/app/actions/orders"
 import { accessSettings, changeAccess } from "@/lib/retail-access"
 import { JOBS } from "@/lib/retail-rights"
+import { loadWorkflow } from "@/lib/workflow-map"
 import { addMember, newOrgOwner } from "../setup/client"
 
 vi.mock("@/lib/events", async (original) => ({
@@ -152,6 +154,8 @@ it("allows replacing a void invoice without erasing the original", async () => {
 it("checks enabled modules at both handoffs", async () => {
   const { ctx, order, stock } = await setup()
   await setFeatures(ctx, { modules: { inventory: false, invoicing: false } })
+  expect(await shippingReadiness(ctx, order.id)).toEqual({})
+  expect((await getOrder(ctx, order.id)).lines[0]?.available).toBeNull()
   expect((await invoiceOrderAction(order.id)).ok).toBe(false)
   expect((await fulfillOrderAction(order.id, null)).ok).toBe(false)
   expect(await stock()).toBe(5000)
@@ -176,6 +180,11 @@ it("rejects an old order snapshot and an unassigned shipping location", async ()
     revision: 0,
     grants: [{ kind: "location", target: other.id, rights: JOBS["Stock clerk"]! }],
   })
+  expect(Object.keys(await shippingReadiness({ orgId, user }, order.id))).toEqual([other.id])
+  const outsider = await newOrgOwner("Other business")
+  const foreign = { orgId: outsider.orgId, user: outsider }
+  await createLocation(foreign, { name: "Warehouse" })
+  expect(await shippingReadiness(foreign, order.id)).toEqual({})
   expect((await orderOptions({ orgId, user })).locations.map((l) => l.id)).toEqual([other.id])
   await expect(createOrder({ orgId, user }, input)).rejects.toMatchObject({
     fieldErrors: { locationId: expect.any(String) },
@@ -183,6 +192,31 @@ it("rejects an old order snapshot and an unassigned shipping location", async ()
   expect((await getOrder({ orgId, user }, order.id)).lines[0]?.available).toBeNull()
   await expect(fulfillOrder({ orgId, user }, order.id)).rejects.toMatchObject({ status: 403 })
   expect(await stock()).toBe(5000)
+})
+
+it("lets a scoped dispatcher ship only from an assigned site with movement rights", async () => {
+  const { ctx, order, loc, stock } = await setup()
+  const user = await addMember(ctx.user, "member")
+  const shipStep = async () =>
+    (await loadWorkflow("orders", "mine")).flow?.steps.find((s) => s.id === "ship")
+  const assign = async (job: string, revision: number) => {
+    ctx.user.client.asCurrentRequest()
+    await changeAccess(ctx, {
+      type: "profile",
+      id: user.memberId,
+      revision,
+      grants: [{ kind: "location", target: loc.id, rights: JOBS[job]! }],
+    })
+    user.client.asCurrentRequest()
+  }
+  await assign("Inventory controller", 0)
+  expect(await shipStep()).toMatchObject({ href: null, highlight: false })
+  expect(await shippingReadiness({ orgId: ctx.orgId, user }, order.id)).toEqual({})
+  expect((await fulfillOrderAction(order.id, loc.id)).ok).toBe(false)
+  await assign("Stock clerk", 1)
+  expect(await shipStep()).toMatchObject({ href: "/orders", highlight: true })
+  expect((await fulfillOrderAction(order.id, loc.id)).ok).toBe(true)
+  expect(await stock()).toBe(3000)
 })
 
 it("does not double post concurrent retries, changed requests, or stale partial payments", async () => {

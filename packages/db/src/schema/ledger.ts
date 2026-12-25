@@ -81,6 +81,7 @@ export const EXPENSE_PAID_VIA = ["cash", "card", "bank", "other"] as const
 export const expense = pgTable(
   "expense",
   {
+    businessRef: text("business_ref"),
     id: uuid("id").default(sql`gen_random_uuid()`).primaryKey(),
     orgId: uuid("org_id")
       .notNull()
@@ -99,6 +100,7 @@ export const expense = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
+    uniqueIndex("expense_business_ref_uq").on(t.orgId, t.businessRef),
     index("expense_org_idx").on(t.orgId, t.spentOn.desc()),
     index("expense_status_idx").on(t.orgId, t.status),
     unique("expense_id_org_uq").on(t.id, t.orgId),

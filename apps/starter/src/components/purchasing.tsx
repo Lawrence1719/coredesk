@@ -61,7 +61,7 @@ import { EditorCancel } from "./editor-cancel"
 import { useModuleAction } from "./use-module-action"
 
 type Currency = (typeof CURRENCIES)[number]
-type Option = { id: string; name: string }
+type Option = { businessRef?: string | null; id: string; name: string }
 export type ProductOption = {
   id: string
   sku: string
@@ -512,7 +512,7 @@ function LineEditor({
                 <option value="">Decide later</option>
                 {suppliers.map((s) => (
                   <option key={s.id} value={s.id}>
-                    {s.name}
+                    {s.name} {s.businessRef && " · " + s.businessRef}
                   </option>
                 ))}
               </Choice>
@@ -866,7 +866,7 @@ export function QuoteForm({
           <option value="">Choose…</option>
           {suppliers.map((s) => (
             <option key={s.id} value={s.id}>
-              {s.name}
+              {s.name} {s.businessRef && " · " + s.businessRef}
             </option>
           ))}
         </Choice>
@@ -1086,7 +1086,7 @@ export function PurchaseOrderEditor({
           <option value="">Choose a supplier…</option>
           {suppliers.map((s) => (
             <option key={s.id} value={s.id}>
-              {s.name}
+              {s.name} {s.businessRef && " · " + s.businessRef}
             </option>
           ))}
         </Choice>

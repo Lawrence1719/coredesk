@@ -198,7 +198,7 @@ export async function listExpenses(
       amount: expense.amountCents,
       status: expense.status,
     },
-    [expense.description, expense.category, hrDepartment.name],
+    [expense.businessRef, expense.description, expense.category, hrDepartment.name],
     opts.limit,
   )
   return db

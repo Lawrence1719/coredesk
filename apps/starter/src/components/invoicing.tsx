@@ -51,7 +51,7 @@ import { EditorCancel } from "./editor-cancel"
 import { useCreationHost } from "./quick-create-context"
 import { useModuleAction } from "./use-module-action"
 
-type Customer = { id: string; name: string; email: string | null }
+type Customer = { businessRef?: string | null; id: string; name: string; email: string | null }
 
 // ---------- Editor ----------
 
@@ -161,7 +161,7 @@ export function InvoiceEditor({
           <option value="">Choose a customer…</option>
           {customers.map((c) => (
             <option key={c.id} value={c.id}>
-              {c.name}
+              {c.name} {c.businessRef && " · " + c.businessRef}
             </option>
           ))}
         </Choice>

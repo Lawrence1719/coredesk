@@ -6,6 +6,7 @@ import Link from "next/link"
 import { notFound, redirect } from "next/navigation"
 import { BusinessStatus } from "@/components/business-status"
 import { RecordDetail } from "@/components/record-detail"
+import { RecordReference } from "@/components/record-reference"
 
 import { DueLabel, PriorityBadge, ProjectActions, QuickAdd, StatusSelect } from "@/components/tasks"
 
@@ -35,7 +36,8 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
           <h1 className="flex flex-wrap items-center gap-2 text-2xl font-semibold tracking-tight">
             {p.name}
             {archived && <BusinessStatus status="archived">Archived</BusinessStatus>}
-          </h1>
+          </h1>{" "}
+          <RecordReference code={p.businessRef} />
           {p.description && <p className="text-sm text-muted-foreground">{p.description}</p>}
           <p className="text-xs text-muted-foreground">
             {done} of {tasks.length} tasks done

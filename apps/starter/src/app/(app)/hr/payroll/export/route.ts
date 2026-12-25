@@ -54,6 +54,8 @@ export async function GET(request: Request) {
       ...payKinds.map((k) => payLabels[k]),
       "Net pay",
       "Adjustment details",
+      "Employee reference",
+      "Payroll reference",
     ],
     ...report.people.map((p) => [
       report.week,
@@ -85,6 +87,8 @@ export async function GET(request: Request) {
       (p.items ?? [])
         .map((i) => payLabels[i.kind] + ": " + i.label + " " + (i.cents / 100).toFixed(2))
         .join("; "),
+      p.businessRef ?? null,
+      run?.businessRef ?? null,
     ]),
   ])
 }

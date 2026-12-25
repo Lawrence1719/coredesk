@@ -37,7 +37,7 @@ export async function listSuppliers(orgId: string, opts: { table?: TableParams; 
       terms: sql`coalesce(${supplierProfile.paymentTermsDays}, 30)`,
       lead: sql`coalesce(${supplierProfile.leadTimeDays}, 7)`,
     },
-    [customer.name, customer.email],
+    [customer.businessRef, customer.name, customer.email],
     500,
   )
   const q = opts.q?.trim().slice(0, 100)
@@ -86,7 +86,12 @@ export async function listSuppliers(orgId: string, opts: { table?: TableParams; 
 /** For pickers. */
 export async function supplierOptions(orgId: string) {
   return db
-    .select({ id: customer.id, name: customer.name, currency: supplierProfile.currency })
+    .select({
+      id: customer.id,
+      businessRef: customer.businessRef,
+      name: customer.name,
+      currency: supplierProfile.currency,
+    })
     .from(customer)
     .leftJoin(supplierProfile, eq(supplierProfile.supplierId, customer.id))
     .where(and(eq(customer.orgId, orgId), eq(customer.isSupplier, true)))

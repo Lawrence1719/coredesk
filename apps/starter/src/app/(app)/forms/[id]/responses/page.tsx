@@ -5,6 +5,7 @@ import { ExportMenu } from "@templates/ui/export-menu"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound, redirect } from "next/navigation"
+import { RecordReference } from "@/components/record-reference"
 import { RecordTable } from "@/components/record-table"
 import { pageInfo, tableParams } from "@/lib/table"
 
@@ -60,7 +61,7 @@ export default async function ResponsesPage({
           cells: {
             submitted: (
               <div className="min-w-32 text-muted-foreground">
-                {fmt.format(r.createdAt)}
+                {fmt.format(r.createdAt)} <RecordReference code={r.businessRef} />
                 {r.submitterEmail && <span className="block text-xs">{r.submitterEmail}</span>}
               </div>
             ),

@@ -66,7 +66,10 @@ export async function fulfillOrderAction(
   expectedUpdatedAt?: string,
 ) {
   return run(async () => {
-    await fulfillOrder(await ctxWith({ order: ["fulfill"], inventory: ["move"] }), id, {
+    // Scoped stock assignments supplement, but never replace, the order permission.
+    const ctx = await ctxWith({ order: ["fulfill"] })
+    await requireModulePermission("orders", { inventory: ["move"] }, ctx.orgId)
+    await fulfillOrder(ctx, id, {
       locationId,
       expectedUpdatedAt,
     })

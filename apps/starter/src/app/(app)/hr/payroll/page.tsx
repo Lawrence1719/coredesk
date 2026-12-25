@@ -16,6 +16,7 @@ import { redirect } from "next/navigation"
 import { HrWeek } from "@/components/hr-week"
 import { PayrollAdjustments } from "@/components/payroll-adjustments"
 import { PayrollQueue, PayrollStage } from "@/components/payroll-stage"
+import { RecordReference } from "@/components/record-reference"
 import { payrollReview } from "@/lib/payroll"
 
 export const metadata: Metadata = { title: "Payroll" }
@@ -53,6 +54,7 @@ export default async function PayrollPage({ searchParams }: PageProps<"/hr/payro
           </div>
         }
       />
+      <RecordReference code={run?.businessRef} />
       <HrWeek
         week={week}
         timeZone={report.timeZone}
@@ -131,7 +133,7 @@ export default async function PayrollPage({ searchParams }: PageProps<"/hr/payro
                   >
                     <div className="grid gap-1">
                       <Link className="w-fit font-medium hover:underline" href={detail}>
-                        {p.name}
+                        {p.name} {p.businessRef && " · " + p.businessRef}
                       </Link>
                       {p.rateCents && p.currency && p.payType ? (
                         <span className="text-xs text-muted-foreground">

@@ -232,6 +232,7 @@ it("freezes adjustments, prevents overlapping pay periods and posts net pay once
   ).toEqual({ ok: true })
   expect(await entries(ctx.orgId)).toMatchObject([{ amountCents: -18000 }])
   const slip = await printRecord("payslip", runId, e.id)
+  expect(slip?.number).toMatch(/-EMP-[0-9]{6}$/)
   expect(slip?.totals.at(-1)).toEqual(["Net pay", "$180.00", true])
   expect(slip?.rows).toContainEqual(["Meals", "Allowance", "$10.00"])
   expect(JSON.stringify(slip)).not.toContain("External payment")
@@ -295,7 +296,9 @@ it("keeps a previously submitted weekly snapshot reviewable after the upgrade", 
   const { frequency, ...old } = (await payrollReview(week)).report
   const snapshot = {
     ...old,
-    people: old.people.map(({ items, baseCents, netCents, adjustmentCurrency, ...p }) => p),
+    people: old.people.map(
+      ({ businessRef, items, baseCents, netCents, adjustmentCurrency, ...p }) => p,
+    ),
   }
   const revision = createHash("sha256")
     .update(JSON.stringify([ctx.orgId, { ...snapshot, current: undefined }]))

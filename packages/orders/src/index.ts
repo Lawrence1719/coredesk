@@ -17,5 +17,7 @@ export {
   orderOptions,
   orderSummary,
   PAGE_SIZE,
+  type ShippingShortage,
+  shippingReadiness,
   updateOrder,
 } from "./service"

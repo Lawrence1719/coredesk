@@ -1,7 +1,9 @@
 "use client"
 import type { Address } from "@templates/db/address"
 
+import { formatQuantity } from "@templates/inventory/definitions"
 import { parsePercent, parseQuantity, parseSignedMoney } from "@templates/invoicing/definitions"
+import type { ShippingShortage } from "@templates/orders"
 import {
   CURRENCIES,
   computeTotals,
@@ -38,10 +40,11 @@ import {
   saveOrderAction,
 } from "@/app/actions/orders"
 import { AddressEditor } from "./address-fields"
+import { DocumentLink } from "./document-link"
 import { EditorCancel } from "./editor-cancel"
 import { useModuleAction } from "./use-module-action"
 
-type Option = { id: string; name: string }
+type Option = { businessRef?: string | null; id: string; name: string }
 type ProductOption = { id: string; sku: string; name: string; unit: string; priceCents: number }
 type LineDraft = {
   key: string
@@ -79,7 +82,7 @@ export function OrderEditor({
   customers: (Option & { address: string | null; destination?: Address })[]
   products: ProductOption[]
   locations: Option[]
-  /** On hand per line at the order's location, when saved. */
+  /** Free stock per line at the order's location, when saved. */
   available?: (string | null)[]
   stockErrors?: Record<string, string>
 }) {
@@ -92,6 +95,7 @@ export function OrderEditor({
       : [{ productId: "", description: "", quantity: "1", unitPrice: "", taxRate: "0" }]
     ).map((l) => ({ ...l, key: newKey() })),
   )
+  const [editorSite, setEditorSite] = useState(initial.locationId)
   const [currency, setCurrency] = useState(initial.currency)
   const [destination, setDestination] = useState({
     customerId: initial.customerId,
@@ -153,7 +157,7 @@ export function OrderEditor({
           <option value="">Choose a customer…</option>
           {customers.map((c) => (
             <option key={c.id} value={c.id}>
-              {c.name}
+              {c.name} {c.businessRef && " · " + c.businessRef}
             </option>
           ))}
         </Choice>
@@ -165,9 +169,10 @@ export function OrderEditor({
           defaultValue={initial.requestedOn}
         />
         <Choice
-          label="Ship from"
+          label="Planned ship-from location"
           name="locationId"
-          defaultValue={initial.locationId}
+          value={editorSite}
+          onChange={(e) => setEditorSite(e.target.value)}
           className="@min-[28rem]:col-span-2"
         >
           <option value="">Decide when shipping</option>
@@ -247,11 +252,15 @@ export function OrderEditor({
                     <span className="text-xs text-danger">{err(i, "description")}</span>
                   )}
                   {err(i) && <span className="text-xs text-danger">{err(i)}</span>}
-                  {!err(i) && p && available?.[i] != null && (
-                    <span className="text-xs text-muted-foreground">
-                      {available[i]} on hand at the ship-from location
-                    </span>
-                  )}
+                  {!err(i) &&
+                    p &&
+                    editorSite === initial.locationId &&
+                    initial.lines[i]?.productId === p.id &&
+                    available?.[i] != null && (
+                      <span className="text-xs text-muted-foreground">
+                        {available[i]} free at the saved location
+                      </span>
+                    )}
                 </div>
                 {(
                   [
@@ -372,6 +381,7 @@ export function OrderActions({
   version,
   status,
   hasStockLines,
+  shortages,
   locationId,
   locations,
   hasInvoice,
@@ -382,6 +392,7 @@ export function OrderActions({
   version: string
   status: "draft" | "confirmed" | "fulfilled" | "cancelled"
   hasStockLines: boolean
+  shortages: Record<string, ShippingShortage[]>
   locationId: string | null
   locations: Option[]
   hasInvoice: boolean
@@ -390,25 +401,30 @@ export function OrderActions({
   const router = useRouter()
   const [pending, start] = useTransition()
   const [shipFrom, setShipFrom] = useState(locationId ?? "")
+  const selected = locations.find((l) => l.id === shipFrom)
+  const short = selected && shortages[selected.id]
   const [message, setMessage] = useState<string | null>(null)
   const act = (fn: () => Promise<OrderResult>, then?: (r: OrderResult & { ok: true }) => void) =>
     start(async () => {
       setMessage(null)
       const r = await fn()
       if (!r.ok) {
-        const lines = r.fieldErrors ? Object.values(r.fieldErrors) : []
+        const lines = r.fieldErrors ? new Set(Object.values(r.fieldErrors)) : []
         setMessage([r.error, ...lines].join(" "))
       } else then?.(r)
       router.refresh()
     })
   return (
-    <div className="grid justify-items-end gap-2">
+    <div className="ml-auto grid min-w-0 justify-items-end gap-2">
       <div className="flex flex-wrap justify-end gap-2">
+        <DocumentLink kind="order" id={id} />
         {status === "draft" && can.confirm && (
           <ConfirmButton
             confirmation={{
               title: `Confirm order ${number}?`,
-              description: "This order will leave draft status.",
+              description: hasStockLines
+                ? "Confirmation does not reserve stock. Check availability before shipping."
+                : "This order will leave draft status.",
               confirmLabel: "Confirm order",
             }}
             disabled={pending}
@@ -418,30 +434,34 @@ export function OrderActions({
           </ConfirmButton>
         )}
         {status === "confirmed" && can.fulfill && (
-          <>
+          <div className="flex min-w-0 flex-wrap justify-end gap-2">
             {hasStockLines && (
               <Select
                 aria-label="Ship from"
                 value={shipFrom}
-                onChange={(e) => setShipFrom(e.target.value)}
-                className="w-44"
+                onChange={(e) => {
+                  setShipFrom(e.target.value)
+                  setMessage(null)
+                }}
+                className="w-56 max-w-full"
               >
                 <option value="">Ship from…</option>
                 {locations.map((l) => (
                   <option key={l.id} value={l.id}>
                     {l.name}
+                    {shortages[l.id] ? (shortages[l.id]?.length ? " · Short" : " · Ready") : ""}
                   </option>
                 ))}
               </Select>
             )}
             <Button
-              disabled={pending || (hasStockLines && !shipFrom)}
+              disabled={pending || (hasStockLines && (!selected || !!short?.length))}
               onClick={async () => {
                 if (
                   !(await confirm({
                     title: `Mark ${number} as fulfilled?`,
                     description: hasStockLines
-                      ? `All products will leave ${locations.find((l) => l.id === shipFrom)?.name ?? "this location"}. This cannot be undone.`
+                      ? `All products will leave ${selected?.name ?? "this location"}. This cannot be undone.`
                       : undefined,
                     confirmLabel: "Mark fulfilled",
                     tone: "danger",
@@ -453,7 +473,7 @@ export function OrderActions({
             >
               Fulfill
             </Button>
-          </>
+          </div>
         )}
         {(status === "confirmed" || status === "fulfilled") && can.invoice && !hasInvoice && (
           <ConfirmButton
@@ -528,6 +548,47 @@ export function OrderActions({
           </Button>
         )}
       </div>
+      {short && (
+        <div className="grid min-w-0 max-w-lg gap-1 text-right text-sm wrap-anywhere">
+          <div aria-live="polite" className="grid gap-1">
+            {short.length ? (
+              <>
+                <p className="font-medium">Not enough stock at {selected.name}</p>
+                <ul className="grid max-h-40 gap-1 overflow-auto text-muted-foreground tabular-nums">
+                  {short.map((s) => (
+                    <li key={s.sku} className="wrap-anywhere">
+                      <span className="font-medium text-danger">
+                        {s.name}
+                        {s.sku !== s.name && ` (${s.sku})`}: short{" "}
+                        {formatQuantity(s.shortMilli, s.unit)}
+                      </span>
+                      <br />
+                      {formatQuantity(s.freeMilli, s.unit)} free of{" "}
+                      {formatQuantity(s.requiredMilli, s.unit)} needed
+                      {s.heldMilli > 0 && ` · ${formatQuantity(s.heldMilli, s.unit)} reserved`}
+                    </li>
+                  ))}
+                </ul>
+                <p>Choose another location or replenish this one.</p>
+              </>
+            ) : (
+              <p>{selected.name} can fill the saved order. This check does not reserve stock.</p>
+            )}
+          </div>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="justify-self-end"
+            disabled={pending}
+            onClick={() => {
+              setMessage(null)
+              start(() => router.refresh())
+            }}
+          >
+            Refresh stock
+          </Button>
+        </div>
+      )}
       {message && (
         <p role="alert" className="max-w-md text-right text-sm text-danger">
           {message}

@@ -19,6 +19,16 @@ export const searchSources = {
   "/jobs": "Work",
   "/production/work-orders": "Work",
   "/bookings": "Work",
+  "/deals": "Work",
+  "/memberships": "People",
+  "/inventory/locations": "Products",
+  "/production/machines": "Work",
+  "/production/recipes": "Work",
+  "/pos/shifts": "Transactions",
+  "/hr/leave": "Work",
+  "/hr/payroll": "Work",
+  "/payables/payments": "Transactions",
+  "/payables/credits": "Documents",
 } as const
 export type SearchSource = keyof typeof searchSources
 export function searchCategories(allowed: string[]) {

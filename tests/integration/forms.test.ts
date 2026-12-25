@@ -261,10 +261,10 @@ describe("CSV export", () => {
     })
     const [head, row] = (await submissionsCsv(ctx, form.id)).split("\n")
     expect(head).toBe(
-      '"submitted_at","submitted_by","Name","Email","Budget","Team size","Services","I agree"',
+      '"submitted_at","submitted_by","Name","Email","Budget","Team size","Services","I agree","submission_reference"',
     )
     expect(row).toContain(`"'=HYPERLINK(""http://evil"")"`)
-    expect(row).toContain('"Web","Yes"')
+    expect(row).toContain('"Web","Yes","SUB-000001"')
   })
 })
 

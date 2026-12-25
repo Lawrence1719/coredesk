@@ -4,9 +4,9 @@ Products, the locations you keep them in, and an append-only ledger of every sto
 
 ## Features
 
-- **Products** with SKU (unique per org, case-insensitive), barcode, category, unit (pcs, kg, L, box…), cost, price, reorder point and reorder quantity
+- **Products** with SKU (automatic when blank on create, shared with POS, case-insensitive per business), barcode, category, unit (pcs, kg, L, box…), cost, price, reorder point and reorder quantity
 - **Product files** in the starter (optional Files module): product editors with file read/upload access can select a cover and multiple attachments before saving. The newest `product_image` attachment is the thumbnail; replacing it retains older images in Attachments. Deleting the newest image reveals the previous one. Ordinary `product` attachments never change the cover. Uploads use the Files storage configuration and retry independently of product creation.
-- **Locations**: warehouses, stores, vans, shelves; archive one once it's empty
+- **Locations**: new locations receive a stable `LOC-` reference. Use warehouses, stores, vans, shelves; archive one once it's empty
 - **Stock actions** from the product page:
   - **Receive** into a location, with cost per unit and a PO reference
   - **Issue** out of a location with a reason (sold, used, damaged, expired, returned, other)

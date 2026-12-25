@@ -8,7 +8,7 @@ await pos.updatePosSettings(ctx, { receiptPrefix: "POS", currency: "PHP", timeZo
 const location = await inventory.createLocation(ctx, { name: "Front" })
 const product = await inventory.createProduct(ctx, {
   name: "Coffee",
-  sku: "BAG",
+  sku: "",
   currency: "PHP",
   unit: "bag",
   price: "100",

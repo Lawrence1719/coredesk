@@ -14,6 +14,7 @@ import { notFound, redirect } from "next/navigation"
 import { BookingStatusActions } from "@/components/bookings"
 import { BusinessStatus } from "@/components/business-status"
 import { RecordDetail } from "@/components/record-detail"
+import { RecordReference } from "@/components/record-reference"
 import { ServicePayment } from "@/components/service-collections"
 import { timeAgo } from "@/components/time-ago"
 import { deskAccess } from "@/lib/desk-access"
@@ -52,7 +53,8 @@ export default async function BookingPage({ params }: PageProps<"/bookings/[id]"
           </Link>
           <h1 className="text-2xl font-semibold tracking-tight">
             {serviceName} · {b.customerName}
-          </h1>
+          </h1>{" "}
+          <RecordReference code={b.businessRef} />
           <p className="text-sm text-muted-foreground">
             {formatDate(b.startsAt, timeZone)}, {formatTime(b.startsAt, timeZone)}–
             {formatTime(b.endsAt, timeZone)} with {resourceName}

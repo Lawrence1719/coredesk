@@ -7,6 +7,7 @@ Take an order, confirm it, ship it from stock and invoice it, with every step on
 - **Orders** for a customer with product lines (picked from Inventory, name and price filled in) and free lines for services or fees; per-line tax, live totals, delivery address, wanted-by date and ship-from location
 - **Numbers** like `SO-0001`, assigned on creation from a row-locked counter
 - **Workflow**: draft → confirmed → fulfilled, or cancelled (with a reason) before fulfillment. Drafts and confirmed orders can still be edited until linked to a live invoice
+- **[Dispatch readiness](../../docs/design/2026-12-26-sales-dispatch.md)** compares combined quantities per product against on-hand less reservations at each active location with read and movement access. `shippingReadiness` returns a list of shortages by location ID. An empty list means ready; an absent key means no preview, not a promise of stock. Confirmation and preview do not reserve units.
 - **Fulfill** takes every product line out of the chosen location in one transaction, recorded in the inventory ledger as "sold" with the order number. If anything is short, nothing changes and each short line is named
 - **Create invoice**: the order lock covers reading the lines, creating the invoice, linking it and logging the event in one transaction. One live invoice per order. The order shows the outstanding balance and due date
 - **History**: created, edited (with old and new totals), confirmed, fulfilled, cancelled, invoiced, and notes, with who and when

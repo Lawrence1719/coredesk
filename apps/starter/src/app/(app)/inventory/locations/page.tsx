@@ -5,8 +5,8 @@ import { cn } from "@templates/ui/cn"
 import { EmptyState } from "@templates/ui/states"
 import type { Metadata } from "next"
 import { redirect } from "next/navigation"
-
 import { LocationEditor } from "@/components/inventory"
+import { RecordReference } from "@/components/record-reference"
 
 export const metadata: Metadata = { title: "Locations" }
 
@@ -34,7 +34,11 @@ export default async function LocationsPage() {
         ) : (
           <ul className="divide-y">
             {locations.map((l) => (
-              <li key={l.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5">
+              <li
+                key={l.id}
+                id={"location-" + l.id}
+                className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5"
+              >
                 <div className="min-w-0 basis-full wrap-anywhere sm:flex-1">
                   <p
                     className={cn(
@@ -42,7 +46,7 @@ export default async function LocationsPage() {
                       l.status === "archived" && "text-muted-foreground",
                     )}
                   >
-                    {l.name}
+                    {l.name} <RecordReference code={l.businessRef} />
                     {l.status === "archived" && (
                       <span className="ml-2 text-xs font-normal">(archived)</span>
                     )}

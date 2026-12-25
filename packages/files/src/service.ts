@@ -191,6 +191,7 @@ export async function listFiles(
   const types = opts.attachedTo?.type
   return db
     .select({
+      businessRef: file.businessRef,
       id: file.id,
       name: file.name,
       mimeType: file.mimeType,

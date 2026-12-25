@@ -1,4 +1,5 @@
 "use server"
+import { CreationConflict } from "@templates/db/creation"
 import { FieldError, type FieldInput } from "@/lib/custom-fields"
 import { fieldWriter } from "@/lib/custom-record"
 
@@ -33,7 +34,7 @@ import { flushEventsLater } from "@/lib/events"
 import { requireModulePermission } from "@/lib/module-access"
 
 export type InventoryResult =
-  | { ok: true; pendingReview?: string; id?: string }
+  | { ok: true; pendingReview?: string; id?: string; sku?: string }
   | { ok: false; error: string; fieldErrors?: Record<string, string> }
 
 async function ctxWith(permission: Permissions, expectedOrgId?: string) {
@@ -50,6 +51,7 @@ async function run(
     const r = await fn()
     return { ok: true, ...(r ?? {}) }
   } catch (e) {
+    if (e instanceof CreationConflict) return { ok: false, error: e.message }
     if (e instanceof FieldError) return { ok: false, error: e.message, fieldErrors: e.fieldErrors }
     if (e instanceof ReviewPending) return { ok: true, pendingReview: e.requestId }
     if (e instanceof ApprovalError) return { ok: false, error: e.message }
@@ -68,16 +70,15 @@ export async function saveProductAction(
   input: ProductInput,
   expectedOrgId?: string,
   custom?: FieldInput,
+  requestId?: string,
 ) {
   return run(async () => {
     const ctx = await ctxWith(manage, expectedOrgId)
     const extend = fieldWriter(ctx, "product", custom)
-    return {
-      id: (id
-        ? await updateProduct(ctx, id, input, extend)
-        : await createProduct(ctx, input, extend)
-      ).id,
-    }
+    const row = id
+      ? await updateProduct(ctx, id, input, extend)
+      : await createProduct(ctx, input, extend, requestId ? { requestId, custom } : undefined)
+    return { id: row.id, sku: row.sku }
   })
 }
 

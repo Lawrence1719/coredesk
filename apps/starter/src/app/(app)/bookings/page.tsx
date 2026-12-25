@@ -176,7 +176,12 @@ export default async function BookingsPage({ searchParams }: PageProps<"/booking
                                 b.status === "cancelled" && "line-through",
                               )}
                             >
-                              {b.customerName} · {b.serviceName}
+                              {b.customerName} · {b.serviceName}{" "}
+                              {b.businessRef && (
+                                <span className="block font-mono text-xs font-normal text-muted-foreground">
+                                  {b.businessRef}
+                                </span>
+                              )}
                             </span>
                             <span className="text-xs text-muted-foreground">{b.resourceName}</span>
                             {b.status !== "confirmed" && (

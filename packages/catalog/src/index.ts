@@ -1,7 +1,8 @@
 import "server-only"
 
 import { audit } from "@templates/audit"
-import { db, type RecordExtension, type TableParams, tableWindow, writeRecord } from "@templates/db"
+import { db, type RecordExtension, type TableParams, tableWindow } from "@templates/db"
+import { type CreationKey, createItemOnce } from "@templates/db/creation"
 import { auditLog, catalogItem } from "@templates/db/schema"
 import { and, asc, eq, inArray, sql } from "drizzle-orm"
 import {
@@ -21,19 +22,34 @@ export async function createCatalogItem(
   ctx: Context,
   input: UntrackedInput,
   extend?: RecordExtension,
+  key?: CreationKey,
 ) {
   const { price, ...fields } = untrackedInputSchema.parse(input)
-  const row = await writeRecord(async (conn) => {
-    const [row] = await conn
-      .insert(catalogItem)
-      .values({ ...fields, orgId: ctx.orgId, priceCents: price })
-      .returning()
-    if (!row) throw new Error("Catalog item was not saved")
-    return row
-  }, extend)
-  await audit(ctx, "catalog_item.created", `Added ${row.kind} ${row.sku} ${row.name}`, {
-    target: { type: "catalog_item", id: row.id },
-  })
+  const { row, replayed } = await createItemOnce(
+    ctx,
+    key,
+    ["catalogItem", input],
+    async (conn) => {
+      const [row] = await conn
+        .insert(catalogItem)
+        .values({ ...fields, orgId: ctx.orgId, priceCents: price })
+        .returning()
+      if (!row) throw new Error("Catalog item was not saved")
+      return row
+    },
+    async (tx, id) =>
+      (
+        await tx
+          .select()
+          .from(catalogItem)
+          .where(and(eq(catalogItem.orgId, ctx.orgId), eq(catalogItem.id, id)))
+      )[0],
+    extend,
+  )
+  if (!replayed)
+    await audit(ctx, "catalog_item.created", `Added ${row.kind} ${row.sku} ${row.name}`, {
+      target: { type: "catalog_item", id: row.id },
+    })
   return row
 }
 

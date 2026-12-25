@@ -10,6 +10,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
 import { equipmentAction, type ProductionResult } from "@/app/actions/production"
+import { RecordReference } from "@/components/record-reference"
 import { useModuleAction } from "./use-module-action"
 
 type Board = Awaited<ReturnType<typeof equipmentBoard>>
@@ -204,9 +205,9 @@ function Machine({ org, board, rights, m }: { m: Board["machines"][number] } & P
   const active = open.some((t) => t.start <= board.now)
   return (
     <Card className="grid min-w-0 gap-4 wrap-anywhere p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div id={"machine-" + m.id} className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-semibold">{m.name}</h2>
+          <h2 className="font-semibold">{m.name}</h2> <RecordReference code={m.businessRef} />
           <p className={hint}>
             {m.site} · {m.station} · {m.setup} min setup
           </p>

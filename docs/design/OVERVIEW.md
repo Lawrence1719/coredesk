@@ -6,6 +6,8 @@ Agreed direction · design details in draft · 2026-12-23 · Baseline: `0f3230c`
 
 **Production expansion · 26 December 2026 · P1–P7 verified locally:** [Business workflows and worked examples](2026-12-25-production-workflows.md) · [Architecture, decisions and acceptance stages](specs/2026-12-25-production-expansion-design.md). The [operator manual](../manual/index.html#production) covers setup, independent release review, job cards, dated planning, reservations, unused returns, inspection, rework, accepted receipts, machine bookings, downtime, card time review, cost reconciliation and attendance comparison. The [synthetic pilot and recovery rehearsal](VERIFICATION.md#production-pilot-and-recovery) did not enroll a live business.
 
+**Automatic references · 26 December 2026:** [Workflow and examples](2026-12-26-automatic-references.md) · [All 17 modules](specs/2026-12-26-automatic-numbering-design.md). New records get readable codes without changing existing document numbers.
+
 ## 1. Product goal
 
 The product brief asks for one reusable system, available hosted or dedicated, with only the business functions each organization chooses. An industry is a useful starting configuration, not a permanent choice or a separate codebase.
@@ -166,6 +168,7 @@ The [dependency audit](./specs/2026-12-23-module-independence-design.md) and [fo
 
 ### Stage 4 — Prove reuse beyond retail, then expand
 
+- [x] Distribution readiness (local): [compare free stock across authorized shipping locations](2026-12-26-sales-dispatch.md). Confirmation is not a hold. Dispatch still ships a whole order from one site. [Verification](VERIFICATION.md#sales-dispatch-and-migration-checks).
 - [ ] Distribution: reserve 10, dispatch 6, leave 4 reserved; payment must not issue stock again. Services: book and complete an appointment without stock, then enable billing without recreating the booking.
 - [ ] Run the existing full-suite regression tests and test migration and rollback with synthetic historical records. Verify a shared deployment and an isolated installation using the same release.
 

@@ -63,6 +63,7 @@ jobs:
         run: |
           pnpm --filter @templates/db db:migrate
           pnpm --filter @templates/db db:migrate
+          pnpm --filter @templates/db db:verify
       - name: Lint
         run: pnpm lint
       - name: Typecheck

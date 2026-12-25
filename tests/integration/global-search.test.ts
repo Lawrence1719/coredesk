@@ -1,7 +1,7 @@
 import "@/lib/retail"
 import { randomUUID } from "node:crypto"
 import { createCatalogItem } from "@templates/catalog"
-import { planModules } from "@templates/core/modules"
+import { MODULES, planModules } from "@templates/core/modules"
 import { db } from "@templates/db"
 import { customer, employee, expense, file, invoice, member, task } from "@templates/db/schema"
 import { setFeatures } from "@templates/features"
@@ -71,6 +71,9 @@ it("ranks exact identifiers, searches literal punctuation and pages without leak
   const find = (q: string, page = 1, category = "All") =>
     searchRecords({ memberId, q, page, category })
   const result = await find("  bEaN  ")
+  expect((await find("con-000001")).items).toMatchObject([
+    { href: "/customers/" + c!.id, detail: expect.stringContaining("CON-000001") },
+  ])
   expect(result.items[0]).toMatchObject({ href: "/inventory/" + item.id, title: "House blend" })
   expect(result.more).toBe(true)
   const all = [...result.items, ...(await find("bean", 2)).items, ...(await find("bean", 3)).items]
@@ -218,4 +221,18 @@ it("runs the full authorized registry and rejects a stale business, invalid fiel
   expect((await request(body)).status).toBe(403)
   new TestClient().asCurrentRequest()
   expect((await request(body)).status).toBe(401)
+})
+
+it("finds new references in the full desk and respects disabled modules", async () => {
+  const user = await newOrgOwner("All modules")
+  const orgId = user.orgId
+  user.client.asCurrentRequest()
+  const memberId = await membership(orgId, user.id)
+  await setFeatures({ user, orgId }, { modules: planModules(MODULES).modules })
+  const [row] = await db.insert(task).values({ orgId, title: "Open store" }).returning()
+  expect((await searchRecords({ memberId, q: "tsk-000001" })).items).toMatchObject([
+    { title: "Open store", href: "/tasks/" + row!.id, detail: "TSK-000001" },
+  ])
+  await setFeatures({ user, orgId }, { modules: planModules(["inventory"]).modules })
+  expect((await searchRecords({ memberId, q: "tsk-000001" })).items).toEqual([])
 })

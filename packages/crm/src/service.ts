@@ -173,6 +173,7 @@ function customerWhere(ctx: Pick<CrmContext, "orgId"> & { userId?: string }, f: 
   if (filter.q) {
     const term = likeTerm(filter.q)
     const search = or(
+      ilike(customer.businessRef, term),
       ilike(customer.name, term),
       ilike(customer.email, term),
       ilike(customer.phone, term),
@@ -209,6 +210,7 @@ export async function listCustomers(
   const [rows, [total]] = await Promise.all([
     db
       .select({
+        businessRef: customer.businessRef,
         id: customer.id,
         kind: customer.kind,
         name: customer.name,
@@ -272,6 +274,7 @@ export async function getCustomer(ctx: Pick<CrmContext, "orgId">, id: string) {
       .orderBy(desc(customerContact.isPrimary), asc(customerContact.name)),
     db
       .select({
+        businessRef: deal.businessRef,
         id: deal.id,
         title: deal.title,
         valueCents: deal.valueCents,
@@ -572,6 +575,7 @@ export async function listDeals(
   if (f.customerId && isUuid(f.customerId)) where.push(eq(deal.customerId, f.customerId))
   return db
     .select({
+      businessRef: deal.businessRef,
       id: deal.id,
       title: deal.title,
       valueCents: deal.valueCents,
@@ -775,6 +779,7 @@ export async function customersCsv(
   const { where } = customerWhere(ctx, f)
   const rows = await db
     .select({
+      businessRef: customer.businessRef,
       id: customer.id,
       name: customer.name,
       kind: customer.kind,
@@ -809,6 +814,7 @@ export async function customersCsv(
     "tags",
     "owner",
     "created_at",
+    "contact_reference",
     ...(extra?.head ?? []),
   ]
   const lines = rows.map((r) =>
@@ -823,6 +829,7 @@ export async function customersCsv(
       r.tags.join("; "),
       r.owner,
       r.createdAt.toISOString(),
+      r.businessRef,
       ...(extra?.cells(r.id) ?? []),
     ]
       .map(cell)

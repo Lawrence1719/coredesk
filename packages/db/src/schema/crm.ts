@@ -10,6 +10,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core"
 import type { Address } from "../address"
@@ -33,6 +34,7 @@ const timestamps = {
 export const customer = pgTable(
   "customer",
   {
+    businessRef: text("business_ref"),
     id: uuid("id").default(sql`gen_random_uuid()`).primaryKey(),
     orgId: orgId(),
     kind: text("kind", { enum: ["company", "person"] })
@@ -59,6 +61,7 @@ export const customer = pgTable(
     ...timestamps,
   },
   (t) => [
+    uniqueIndex("customer_business_ref_uq").on(t.orgId, t.businessRef),
     index("customer_org_idx").on(t.orgId, t.updatedAt.desc()),
     index("customer_org_status_idx").on(t.orgId, t.status),
     index("customer_org_owner_idx").on(t.orgId, t.ownerId),
@@ -99,6 +102,7 @@ export const DEAL_STAGES = ["new", "qualified", "proposal", "won", "lost"] as co
 export const deal = pgTable(
   "deal",
   {
+    businessRef: text("business_ref"),
     id: uuid("id").default(sql`gen_random_uuid()`).primaryKey(),
     orgId: orgId(),
     customerId: uuid("customer_id").notNull(),
@@ -115,6 +119,7 @@ export const deal = pgTable(
     ...timestamps,
   },
   (t) => [
+    uniqueIndex("deal_business_ref_uq").on(t.orgId, t.businessRef),
     index("deal_org_stage_idx").on(t.orgId, t.stage),
     index("deal_customer_idx").on(t.customerId),
     foreignKey({

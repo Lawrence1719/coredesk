@@ -8,6 +8,7 @@ import Link from "next/link"
 import { notFound, redirect } from "next/navigation"
 import { OrderStatus, SupplierForm, SupplierPrices } from "@/components/purchasing"
 import { RecordDetail } from "@/components/record-detail"
+import { RecordReference } from "@/components/record-reference"
 
 export const metadata: Metadata = { title: "Supplier" }
 
@@ -30,6 +31,7 @@ export default async function SupplierPage({ params }: PageProps<"/purchasing/su
       <Link href="/purchasing/suppliers" className="text-sm text-muted-foreground hover:underline">
         ← Suppliers
       </Link>
+      <RecordReference code={s.businessRef} />
       <PageHeader
         title={s.name}
         description={`${s.isCustomer ? "Also a customer" : "Supplier"}${owed.length ? ` · owed ${owed.map((o) => formatMoney(o.cents, o.currency)).join(", ")}` : ""}`}

@@ -74,7 +74,7 @@
       <h2>Set up the counter</h2>
       <ol>
         <li>As owner, open <strong>Settings → Modules</strong>. Choose <strong>Retail shop</strong>, review the changes and apply them. Select <strong>Continue to setup</strong>.</li>
-        <li>Check the currency and time zone. Add a location called Front shop and a product called Coffee bag with a unique SKU and a selling price of 24.50. Use a zero tax rate for this example.</li>
+        <li>Check the currency and time zone. Add a location called Front shop and a product called Coffee bag with a blank SKU and a selling price of 24.50. Use a zero tax rate for this example.</li>
         <li>Link a register to Front shop. Check that the cashier can sell there. If you use site assignments, check the cashier’s register access and the stock keeper’s location access separately.</li>
         <li>In <strong>Inventory → Products &amp; stock</strong>, receive 11 bags at Front shop. Check the movement and on-hand quantity. Creating a product alone does not receive stock.</li>
       </ol>
@@ -239,7 +239,7 @@
       <h2>Set up a product</h2>
       <ol>
         <li>Open <strong>Inventory → Locations</strong> and create a store, shelf, warehouse or van. Give it a name staff will recognize.</li>
-        <li>In <strong>Products &amp; stock</strong>, create a product. Enter a unique SKU, name, unit, cost and selling price. Add a barcode, category, reorder point and reorder quantity where needed. SKU matching ignores case.</li>
+        <li>In <strong>Products &amp; stock</strong>, create a product. Enter the name, unit, cost and selling price. Leave SKU blank for <strong>Automatic on save</strong> or enter the existing label. Add a barcode, category, reorder point and reorder quantity where needed. SKU matching ignores case.</li>
         <li>With Files enabled and upload access, choose <strong>Add product image</strong> for the thumbnail and <strong>Add attachments</strong> for specifications or extra photos. Save the product. If a file fails, use <strong>Retry uploads</strong> instead of adding the product again. Find saved files in the product’s <strong>Attachments</strong> tab.</li>
         <li>Save. Receive the opening quantity at the correct location. For a purchase order, <a href="#purchasing">receive through the order</a> instead. Do not receive the same delivery twice.</li>
       </ol>
@@ -268,6 +268,7 @@
         <li><strong>Custom line:</strong> use for an authorized one-off sale. It does not create an inventory product.</li>
       </ul>
       <figure><a href="../design/desk/retail-catalog.png"><img loading="lazy" width="1280" height="830" src="../design/desk/retail-catalog.png" alt="Identify the item and tracking type before changing the catalog."></a><figcaption>Identify the item and tracking type before changing the catalog.</figcaption></figure>
+      <p>Inventory and POS use one SKU series, including services. A label already assigned to another item cannot be used as a SKU or barcode, even after archiving. Check the existing item before creating another. Use the original barcode from the packaging, including leading zeroes.</p>
       <h2>Start tracking an existing good</h2>
       <ol>
         <li>Enable Inventory and POS, create a location and close open shifts. The operator needs POS management plus inventory management and adjustment access.</li>
@@ -345,8 +346,13 @@
         <li>Check the promised date and total. Confirm the order. If it won’t proceed, cancel before fulfillment and give a reason.</li>
       </ol>
       <h2>Fulfill from one location</h2>
-      <p>Choose a location that can supply every product line. Check quantities and confirm fulfillment. A shortage blocks the whole issue. Transfer or receive the missing units, then recheck before retrying. Do not manually issue the same goods as well.</p>
-      <figure><a href="../design/desk/sales-shipping.png"><img loading="lazy" width="1280" height="900" src="../design/desk/sales-shipping.png" alt="Review the source location and all product lines before fulfillment."></a><figcaption>Review the source location and all product lines before fulfillment.</figcaption></figure>
+      <p>Confirmation does not reserve goods. Save any changes first. The planned location in the editor is a suggestion. Use <strong>Ship from</strong> beside <strong>Fulfill</strong> to choose the actual source. You need order fulfillment and stock movement rights at the site. Stock previews also require stock read access.</p>
+      <ol>
+        <li><strong>Ready:</strong> this location has enough free stock for the entire saved order. Repeated lines for the same product count together. Services and fees use no stock.</li>
+        <li><strong>Short:</strong> compare the missing amount with what is free and what <a href="#production">Production</a> has reserved. Choose another location, or receive or transfer the missing units and select <strong>Refresh stock</strong>. Never release a workshop hold just to clear a sale.</li>
+        <li>Choose <strong>Fulfill</strong> and confirm the location. CoreDesk checks again. If stock changed and the order is short, nothing ships. Otherwise check the delivery source and order activity. Do not issue the same goods manually.</li>
+      </ol>
+      <figure><a href="../design/desk/sales-dispatch.png"><img loading="lazy" width="1440" height="950" src="../design/desk/sales-dispatch.png" alt="Workshop is one plate short. Two are free and ten are reserved."></a><figcaption>Two lines of 1.5 plates need three. The workshop has only two free, so fulfillment is blocked there.</figcaption></figure>
       <h2>Bill the customer</h2>
       <p>Choose <strong>Create invoice</strong>. Open the linked draft rather than recreating it. Verify totals, finalize and <a href="#invoices">record payment</a> when money arrives. Check the order history for the person, time, notes and linked document.</p>
       <p><strong>Example:</strong> shipping two units at 20 each from five leaves three. With 10% tax on those units and an untaxed delivery fee of 6, the invoice totals 50. A payment of 15 leaves 35 due.</p>
@@ -669,6 +675,9 @@
     <article id="records" data-group="Everyday tools" data-nav="Working with records" data-keys="filters search columns sort select dropdown date picker forms edit save toast validation confirmation drawer attachment">
       <h1>Find, edit and check a record</h1>
       <p>Most pages use the same list, editor and detail controls. Actions depend on the module, your permissions and the record’s status.</p>
+      <h2>Find a record by its reference</h2>
+      <p>Save the record first. Look for a short code beside its name, such as <code>CON-000001</code> for a contact or <code>BK-000001</code> for a booking. Select the copy icon where shown, then paste the code into Desk search. Older records may have no code; use their names. You never need to type a UUID.</p>
+      <p>Each business numbers each kind of record separately. A customer who also supplies you keeps the same contact code. A work order has its own number and can link to the original sales order. Quotes and invoices receive numbers when sent, not when drafted. A reference is not a password, access link or membership card.</p>
       <h2>Narrow a list</h2>
       <p>Search by a name or identifier. Apply available date, status, owner or site filters. If a result disappears, clear filters before creating another record. Choose visible columns where available. Before a bulk action or export, check the selected count and whether the action affects the selection or the filtered list.</p>
       <h2>Save changes</h2>
@@ -722,13 +731,13 @@
       <h2>Prepare the file</h2>
       <ol>
         <li>Open the destination list and choose <strong>Import</strong>. Download the current template. Use one worksheet or a UTF-8 CSV, one header row, up to 250 records and no more than 512 KB.</li>
-        <li>Format SKUs, barcodes and phone numbers as text so leading zeroes survive. Use decimal points for prices and paste results as values instead of formulas. Use the till currency for POS items.</li>
+        <li>Leave missing SKUs blank or omit the SKU column. Format existing SKUs, barcodes and phone numbers as text so leading zeroes survive. Use decimal points for prices and paste results as values instead of formulas. Use the till currency for POS items.</li>
         <li>Keep <code>field:Label</code> headings. Use YYYY-MM-DD as text for dates, exact dropdown choices and Yes or No for booleans.</li>
       </ol>
       <h2>Preview and confirm</h2>
       <p>Select the file and check destination, rows and prices. A single invalid or duplicate row blocks the batch. Correct the indicated source row and select the corrected file again. Check customer names and emails, or SKUs and barcodes, including case-only differences.</p>
       <figure><a href="../design/desk/sheet-excel-preview.png"><img loading="lazy" width="1280" height="880" src="../design/desk/sheet-excel-preview.png" alt="Inspect the preview and identifiers before confirming the whole batch."></a><figcaption>Inspect the preview and identifiers before confirming the whole batch.</figcaption></figure>
-      <p>After confirmation, search for one imported row. Ownership and creation dates are not copied for customers. <a href="#inventory">Receive opening stock</a> separately for products.</p>
+      <p>Preview shows <strong>Automatic on import</strong> without taking a number. After confirmation, choose <strong>Download references</strong> to save the source rows and assigned codes, then search for one imported row. If the result is uncertain, retry in the same window. Choosing a file again starts a new import. Ownership and creation dates are not copied for customers. <a href="#inventory">Receive opening stock</a> separately for products.</p>
       <h2>Export a working copy</h2>
       <p>Set filters and confirm the scope in the export menu. Choose Excel or CSV where available. For customers and products check whether you selected specific rows. Compare identifiers and totals after opening the file. Keep exports restricted: changes to Desk permissions cannot recall a downloaded copy.</p>
     </article>

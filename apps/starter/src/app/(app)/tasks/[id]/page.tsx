@@ -6,6 +6,7 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound, redirect } from "next/navigation"
 import { RecordDetail } from "@/components/record-detail"
+import { RecordReference } from "@/components/record-reference"
 import {
   Checklist,
   CommentBox,
@@ -52,7 +53,8 @@ export default async function TaskPage({ params }: PageProps<"/tasks/[id]">) {
         </Link>
         <div className="flex items-start gap-3">
           {canWrite && <CompleteToggle id={t.id} status={t.status} title={t.title} />}
-          <h1 className="text-2xl font-semibold tracking-tight break-words">{t.title}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight break-words">{t.title}</h1>{" "}
+          <RecordReference code={t.businessRef} />
         </div>
       </div>
 

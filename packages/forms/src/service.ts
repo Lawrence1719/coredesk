@@ -80,6 +80,7 @@ export const getForm = own
 export async function listForms(ctx: Pick<FormsContext, "orgId">) {
   return db
     .select({
+      businessRef: form.businessRef,
       id: form.id,
       title: form.title,
       slug: form.slug,
@@ -251,11 +252,13 @@ export async function listSubmissions(
   const f = await own(ctx, formId)
   const pagination = tableWindow(table, { submitted: formSubmission.createdAt }, [
     user.email,
+    formSubmission.businessRef,
     sql`${formSubmission.data}::text`,
   ])
   const rows = await db
     .select({
       ...pagination.count,
+      businessRef: formSubmission.businessRef,
       id: formSubmission.id,
       data: formSubmission.data,
       createdAt: formSubmission.createdAt,
@@ -279,12 +282,20 @@ export async function submissionsCsv(ctx: Pick<FormsContext, "orgId">, formId: s
     const s = /^[=+\-@\t\r]/.test(v) ? `'${v}` : v
     return `"${s.replace(/"/g, '""')}"`
   }
-  const head = ["submitted_at", "submitted_by", ...fields.map((f) => f.label)].map(cell).join(",")
+  const head = [
+    "submitted_at",
+    "submitted_by",
+    ...fields.map((f) => f.label),
+    "submission_reference",
+  ]
+    .map(cell)
+    .join(",")
   const lines = rows.map((r) =>
     [
       r.createdAt.toISOString(),
       r.submitterEmail ?? "",
       ...fields.map((f) => displayAnswer(r.data[f.id])),
+      r.businessRef ?? "",
     ]
       .map(cell)
       .join(","),

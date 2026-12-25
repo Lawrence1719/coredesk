@@ -128,6 +128,7 @@ export default async function DealsPage({ searchParams }: PageProps<"/deals">) {
                       return (
                         <li
                           key={d.id}
+                          id={"deal-" + d.id}
                           className="grid gap-2 rounded-lg border bg-background p-3 shadow-xs"
                         >
                           <div className="grid gap-0.5">
@@ -135,7 +136,12 @@ export default async function DealsPage({ searchParams }: PageProps<"/deals">) {
                               href={`/customers/${d.customerId}`}
                               className="text-sm font-medium leading-snug hover:underline"
                             >
-                              {d.title}
+                              {d.title}{" "}
+                              {d.businessRef && (
+                                <span className="block font-mono text-xs font-normal text-muted-foreground">
+                                  {d.businessRef}
+                                </span>
+                              )}
                             </Link>
                             <span className="truncate text-xs text-muted-foreground">
                               {d.customerName}

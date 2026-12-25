@@ -39,6 +39,7 @@ const command = z.discriminatedUnion("action", [
 ])
 export type EquipmentCommand = z.infer<typeof command>
 type Machine = {
+  businessRef: string | null
   id: string
   stationId: string
   name: string
@@ -141,7 +142,7 @@ async function readBoard(c: Actor, t: Db) {
  where s.org_id=${c.orgId} and production_can(s.org_id,${c.user.id},'read',s.location_id) order by l.name,s.name`)
   const visible = sql`m.org_id=${c.orgId} and production_can(m.org_id,${c.user.id},'read',m.location_id)`
   const machines =
-    await t.execute<Machine>(sql`select m.id,m.station_id "stationId",m.name,m.setup,s.name station,l.name site from production_machine m
+    await t.execute<Machine>(sql`select m.id,m.business_ref "businessRef",m.station_id "stationId",m.name,m.setup,s.name station,l.name site from production_machine m
  join production_station s on s.id=m.station_id join location l on l.id=m.location_id where ${visible} order by l.name,m.name,m.id`)
   const times = sql`s.machine_id "machineId",(extract(epoch from s.starts)*1000)::float8 "start",(extract(epoch from s.ends)*1000)::float8 "end"`
   const shifts = await t.execute<Window>(
