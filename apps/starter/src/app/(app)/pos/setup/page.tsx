@@ -1,6 +1,5 @@
 import { ExportMenu } from "@templates/ui/export-menu"
 import { EmptyState } from "@templates/ui/states"
-import Link from "next/link"
 import { SpreadsheetImport } from "@/components/spreadsheet-import"
 import { recordFields } from "@/lib/custom-record"
 import "@/lib/retail"
@@ -41,18 +40,17 @@ export default async function PosSetupPage() {
   const locs = locations.map((l) => ({ id: l.id, name: l.name }))
 
   return (
-    <div className="mx-auto grid w-full max-w-3xl gap-6">
+    <div className="@container grid min-w-0 gap-6">
       <PageHeader
         title="Point-of-sale setup"
-        description="Registers, tax, discounts and what the receipt says."
+        description="Manage registers, items, till settings and receipts."
       />
 
-      <Card className="grid gap-4 p-5">
+      <Card className="grid min-w-0 gap-5 p-4 sm:p-6">
         <div>
           <h2 className="font-semibold">Registers</h2>
           <p className="text-sm text-muted-foreground">
-            Select a stock location for tracked products, or choose no stock tracking for goods and
-            services.
+            Choose a stock location for tracked products or select “No stock tracking”.
           </p>
         </div>
         <RegisterForm id={null} locations={locs} />
@@ -65,20 +63,18 @@ export default async function PosSetupPage() {
         )}
       </Card>
 
-      <Card className="grid gap-4 p-5" id="add-item">
-        <div>
-          <h2 className="font-semibold">Items without stock tracking</h2>
-          <p className="text-sm text-muted-foreground">
-            Add a service or a good that doesn't need a stock count. It will be available across
-            registers using {settings.currency}.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Link className="text-sm font-medium underline underline-offset-4" href="/pos/catalog">
-            Manage items
-          </Link>
-          <SpreadsheetImport key={ctx.orgId} orgId={ctx.orgId} kind="catalog" />
-          <ExportMenu href="/pos/catalog/export" />
+      <Card className="grid min-w-0 scroll-mt-20 gap-5 p-4 sm:p-6" id="add-item">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-semibold">Items without stock tracking</h2>
+            <p className="text-sm text-muted-foreground">
+              Add goods or services to all registers using {settings.currency}.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <SpreadsheetImport key={ctx.orgId} orgId={ctx.orgId} kind="catalog" />
+            <ExportMenu href="/pos/catalog/export" />
+          </div>
         </div>
         <CatalogItemForm
           currency={settings.currency}
@@ -87,7 +83,7 @@ export default async function PosSetupPage() {
       </Card>
 
       {goods.length > 0 && (
-        <Card className="grid gap-4 p-5">
+        <Card className="grid min-w-0 gap-5 p-4 sm:p-6">
           <div>
             <h2 className="font-semibold">Start stock tracking</h2>
             <p className="text-sm text-muted-foreground">
@@ -107,13 +103,7 @@ export default async function PosSetupPage() {
           )}
         </Card>
       )}
-      <Card className="grid gap-4 p-5">
-        <div>
-          <h2 className="font-semibold">Till settings</h2>
-          <p className="text-sm text-muted-foreground">
-            The till only shows products priced in this currency.
-          </p>
-        </div>
+      <Card className="min-w-0 p-4 sm:p-6">
         <PosSettingsForm
           staffEnabled={modules.hr}
           initial={{

@@ -21,6 +21,7 @@ import {
   SubmitButton,
 } from "@templates/ui/form"
 import { toast } from "@templates/ui/toast"
+import Link from "next/link"
 import { useState } from "react"
 import {
   createCatalogItemAction,
@@ -279,77 +280,101 @@ export function PosSettingsForm({
         )
       }}
     >
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Choice label="Currency" name="currency" defaultValue={initial.currency}>
-          {CURRENCIES.map((c) => (
-            <option key={c}>{c}</option>
-          ))}
-        </Choice>
-        <Input
-          label="Time zone"
-          name="timeZone"
-          defaultValue={initial.timeZone}
-          hint="Used to group sales by day, e.g. Asia/Manila"
-        />
-        <Input
-          label="Tax rate (%)"
-          name="taxRate"
-          inputMode="decimal"
-          defaultValue={initial.taxRate}
-        />
-        <Input
-          label="Largest discount without a manager (%)"
-          name="maxDiscount"
-          inputMode="decimal"
-          defaultValue={initial.maxDiscount}
-        />
-        <Input
-          label="Receipt number prefix"
-          name="receiptPrefix"
-          defaultValue={initial.receiptPrefix}
-          maxLength={10}
-        />
-      </div>
-      <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          name="pricesIncludeTax"
-          defaultChecked={initial.pricesIncludeTax}
-          className="size-4"
-        />
-        Shelf prices already include tax
-      </label>
-      {(staffEnabled || initial.requireClockIn) && (
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            name="requireClockIn"
-            defaultChecked={initial.requireClockIn}
-            className="size-4"
+      <div className="grid min-w-0 gap-6 @[56rem]:grid-cols-[3fr_2fr]">
+        <section className="grid min-w-0 content-start gap-5">
+          <div>
+            <h2 className="font-semibold">Till settings</h2>
+            <p className="text-sm text-muted-foreground">
+              The till only shows products priced in this currency.
+            </p>
+          </div>
+          <div className="grid gap-4 @[38rem]:grid-cols-2">
+            <Choice label="Currency" name="currency" defaultValue={initial.currency}>
+              {CURRENCIES.map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </Choice>
+            <Input
+              label="Time zone"
+              name="timeZone"
+              defaultValue={initial.timeZone}
+              hint="Used to group sales by day, e.g. Asia/Manila"
+            />
+            <Input
+              label="Tax rate (%)"
+              name="taxRate"
+              inputMode="decimal"
+              defaultValue={initial.taxRate}
+            />
+            <Input
+              label="Max discount without a manager (%)"
+              name="maxDiscount"
+              inputMode="decimal"
+              defaultValue={initial.maxDiscount}
+            />
+          </div>
+          <div className="grid gap-3">
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                name="pricesIncludeTax"
+                defaultChecked={initial.pricesIncludeTax}
+                className="size-4 shrink-0"
+              />
+              Shelf prices already include tax
+            </label>
+            {(staffEnabled || initial.requireClockIn) && (
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  name="requireClockIn"
+                  defaultChecked={initial.requireClockIn}
+                  className="size-4 shrink-0"
+                />
+                {staffEnabled
+                  ? "Only people clocked in under Staff can use the till"
+                  : "Staff is disabled. Clear the clock-in requirement to resume sales."}
+              </label>
+            )}
+          </div>
+        </section>
+        <section className="grid min-w-0 content-start gap-4 border-t pt-6 @[56rem]:border-t-0 @[56rem]:border-l @[56rem]:pt-0 @[56rem]:pl-6">
+          <div className="mb-1">
+            <h2 className="font-semibold">Receipt details</h2>
+            <p className="text-sm text-muted-foreground">
+              Choose what appears on printed receipts.
+            </p>
+          </div>
+          <Input
+            label="Receipt number prefix"
+            name="receiptPrefix"
+            defaultValue={initial.receiptPrefix}
+            maxLength={10}
           />
-          {staffEnabled
-            ? "Only people clocked in under Staff can use the till"
-            : "Staff is disabled. Clear the clock-in requirement to resume sales."}
-        </label>
-      )}
-      <Input
-        label="Receipt header"
-        name="receiptHeader"
-        defaultValue={initial.receiptHeader}
-        maxLength={300}
-        hint="Address, phone or tax ID printed at the top"
-      />
-      <Input
-        label="Receipt footer"
-        name="receiptFooter"
-        defaultValue={initial.receiptFooter}
-        maxLength={300}
-        hint="Returns policy or a thank-you line"
-      />
+          <Input
+            label="Receipt header"
+            name="receiptHeader"
+            defaultValue={initial.receiptHeader}
+            maxLength={300}
+            hint="Address, phone or tax ID printed at the top"
+          />
+          <Input
+            label="Receipt footer"
+            name="receiptFooter"
+            defaultValue={initial.receiptFooter}
+            maxLength={300}
+            hint="Returns policy or a thank-you line"
+          />
+        </section>
+      </div>
       <ErrorText>{formError}</ErrorText>
-      <FormActions>
-        <SubmitButton>Save settings</SubmitButton>
-        {ok && <span className="text-sm text-success">Saved</span>}
+      <FormActions className="justify-end border-t pt-4">
+        {ok && (
+          <span role="status" className="text-sm text-success">
+            Saved
+          </span>
+        )}
+        <SubmitButton className="w-full sm:w-auto">Save settings</SubmitButton>
       </FormActions>
     </ActionForm>
   )
@@ -374,7 +399,7 @@ export function RegisterForm({
       pending={pending}
       errors={errors}
       noValidate
-      className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
+      className="grid min-w-0 gap-4 @[38rem]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] @[38rem]:items-start"
       onSubmit={(e) => {
         e.preventDefault()
         const form = e.currentTarget
@@ -404,9 +429,9 @@ export function RegisterForm({
           </option>
         ))}
       </Choice>
-      <SubmitButton>{id ? "Save" : "Add register"}</SubmitButton>
+      <SubmitButton className="@[38rem]:mt-6.5">{id ? "Save" : "Add register"}</SubmitButton>
       {formError && (
-        <div className="sm:col-span-3">
+        <div className="col-span-full">
           <ErrorText>{formError}</ErrorText>
         </div>
       )}
@@ -432,7 +457,7 @@ export function RegisterRow({
   const { pending, submit, formError } = useModuleAction<PosResult>()
   const archived = register.status === "archived"
   return (
-    <li className="grid gap-3 py-3">
+    <li className="grid min-w-0 gap-3 py-3 [overflow-wrap:anywhere]">
       {editing ? (
         <RegisterForm
           id={register.id}
@@ -487,7 +512,7 @@ export function CatalogItemForm({ currency, custom }: { currency: string; custom
     <ActionForm
       pending={pending}
       errors={errors}
-      className="grid gap-3 sm:grid-cols-2"
+      className="flex min-w-0 flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault()
         const form = event.currentTarget
@@ -515,18 +540,25 @@ export function CatalogItemForm({ currency, custom }: { currency: string; custom
         )
       }}
     >
-      <Input label="Item name" name="name" maxLength={120} />
-      <Input label="SKU" name="sku" maxLength={40} />
-      <Choice name="kind" label="Item type" defaultValue="service">
-        <option value="service">Service</option>
-        <option value="good">Untracked good</option>
-      </Choice>
-      <Input label="Unit" name="unit" defaultValue="each" maxLength={12} />
-      <Input label={`Price (${currency})`} name="price" />
-      <Input label="Barcode (optional)" name="barcode" maxLength={64} />
+      <div className="grid gap-4 sm:grid-cols-2 @[48rem]:grid-cols-3">
+        <Input label="Item name" name="name" maxLength={120} />
+        <Input label="SKU" name="sku" maxLength={40} />
+        <Input label="Barcode (optional)" name="barcode" maxLength={64} />
+        <Choice name="kind" label="Item type" defaultValue="service">
+          <option value="service">Service</option>
+          <option value="good">Untracked good</option>
+        </Choice>
+        <Input label="Unit" name="unit" defaultValue="each" maxLength={12} />
+        <Input label={`Price (${currency})`} name="price" inputMode="decimal" />
+      </div>
       <CustomFields data={custom} />
-      <SubmitButton>Add item</SubmitButton>
-      {formError && <ErrorText>{formError}</ErrorText>}
+      <ErrorText>{formError}</ErrorText>
+      <FormActions className="justify-between">
+        <Link className="text-sm font-medium underline underline-offset-4" href="/pos/catalog">
+          Manage items
+        </Link>
+        <SubmitButton pendingLabel="Adding…">Add item</SubmitButton>
+      </FormActions>
     </ActionForm>
   )
 }
@@ -547,7 +579,7 @@ export function StartTrackingForm({
     <ActionForm
       pending={pending}
       errors={errors}
-      className="grid gap-3 sm:grid-cols-2"
+      className="flex min-w-0 flex-col gap-4"
       onSubmit={async (e) => {
         e.preventDefault()
         const form = e.currentTarget
@@ -580,31 +612,35 @@ export function StartTrackingForm({
         )
       }}
     >
-      <Choice label="Untracked good" name="itemId" required defaultValue="">
-        <option value="">Choose a good</option>
-        {items.map((i) => (
-          <option key={i.id} value={i.id}>
-            {i.name}
-          </option>
-        ))}
-      </Choice>
-      <Choice label="Opening location" name="locationId" required defaultValue="">
-        <option value="">Choose a location</option>
-        {locations.map((i) => (
-          <option key={i.id} value={i.id}>
-            {i.name}
-          </option>
-        ))}
-      </Choice>
-      <Input name="counted" label="Physical count" required inputMode="decimal" />
-      <Input name="cost" label={"Unit cost (" + currency + ")"} required inputMode="decimal" />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Choice label="Untracked good" name="itemId" required defaultValue="">
+          <option value="">Choose a good</option>
+          {items.map((i) => (
+            <option key={i.id} value={i.id}>
+              {i.name}
+            </option>
+          ))}
+        </Choice>
+        <Choice label="Opening location" name="locationId" required defaultValue="">
+          <option value="">Choose a location</option>
+          {locations.map((i) => (
+            <option key={i.id} value={i.id}>
+              {i.name}
+            </option>
+          ))}
+        </Choice>
+        <Input name="counted" label="Physical count" required inputMode="decimal" />
+        <Input name="cost" label={"Unit cost (" + currency + ")"} required inputMode="decimal" />
+      </div>
       <CustomFields data={custom} />
-      <label className="flex items-center gap-2 text-sm sm:col-span-2">
+      <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" required />I verified this count and understand tracking cannot be
         reversed.
       </label>
-      <SubmitButton>Start stock tracking</SubmitButton>
-      {formError && <ErrorText>{formError}</ErrorText>}
+      <ErrorText>{formError}</ErrorText>
+      <FormActions className="justify-end">
+        <SubmitButton className="w-full sm:w-auto">Start stock tracking</SubmitButton>
+      </FormActions>
     </ActionForm>
   )
 }
