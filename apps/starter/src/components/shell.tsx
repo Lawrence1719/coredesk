@@ -29,5 +29,5 @@ export function Shell({
     }),
     [memberId, props.allowed],
   )
-  return <AppShell nav={nav} recordSearch={recordSearch} {...props} />
+  return <AppShell preferenceScope={memberId} nav={nav} recordSearch={recordSearch} {...props} />
 }

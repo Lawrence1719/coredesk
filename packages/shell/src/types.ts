@@ -3,6 +3,7 @@ import type { LucideIcon } from "lucide-react"
 
 export type NavItem = {
   title: string
+  section?: string
   href: string
   icon: LucideIcon
   /** Hidden unless the user's role grants this. The page must still check it. */
@@ -15,7 +16,15 @@ export type NavItem = {
   keywords?: string[]
 }
 
-export type NavGroup = { label?: string; rail?: string; icon?: LucideIcon; items: NavItem[] }
+export type NavGroup = {
+  label?: string
+  rail?: string
+  icon?: LucideIcon
+  /** Fixed utility links flank the scrollable workspace clusters. */
+  placement?: "start" | "end"
+  cluster?: string
+  items: NavItem[]
+}
 
 /** Serializable version sent to client components (icons resolved by name). */
 export type ShellUser = { name: string; email: string; image?: string | null; demo?: boolean }

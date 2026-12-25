@@ -624,3 +624,13 @@ Applied 0057 to staging first, then production. Both hosted databases matched **
 ### Still needs people
 
 Business owners decide whether a proposed match represents the same business before merging it in Contacts.
+
+## Workspace navigation
+
+26 December 2026 · [Manual](../manual/index.html#desk) · [Desktop example](desk/workspace-navigation.png) · [Regression tests](../../tests/integration/workspace-navigation.test.ts)
+
+- **Access and ordering:** Hidden pages do not leave section headings. Stale, unknown or duplicate favorites cannot add workspaces. Desk and Inbox stay at the top and Settings stays at the bottom. The same filtered list supplies the rail, page sidebar and search.
+- **Desktop:** In a local production build with synthetic businesses, opened all 13 workspaces, checked active links, keyboard starring and removal, refresh, folding, last-page return and light/dark layouts. All workspaces fit at 1152 × 720. At 1024 × 480 the middle list scrolled without moving the fixed links.
+- **Phone:** At 375 and 320 pixels wide, checked workspace selection, switching pages, unfavoriting, Escape, the close button, and resizing to desktop. At 320 × 440 the active Audit log link scrolled into view on reopening.
+- **Preferences:** Verified that another business in the same browser starts with no favorites, switching back restores them, and blocked storage leaves the current session usable. No database or permission changes.
+- **Local checks:** 703 tests in 74 files, all 31 typecheck tasks, lint, stack check and production build passed. Checked search, image zoom, links, phone width and print isolation in both manual editions (46 chapters, 34 images).

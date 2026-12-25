@@ -12,6 +12,8 @@ Agreed direction · design details in draft · 2026-12-23 · Baseline: `0f3230c`
 
 **Shared Contacts · 26 December 2026:** [Directory and duplicate review](../manual/index.html#contacts) · [Design](specs/2026-12-26-contacts-design.md) · [Verification](VERIFICATION.md#shared-contacts). Contacts uses the existing customer and supplier permissions, not a new module or another set of business records.
 
+**Workspace navigation · 26 December 2026:** [Using the two sidebars](../manual/index.html#desk) · [Verification](VERIFICATION.md#workspace-navigation). Desktop and mobile share the same permitted page groups. Favorites reorder workspaces in the current browser, independently of saved overview layouts.
+
 ## 1. Product goal
 
 The product brief asks for one reusable system, available hosted or dedicated, with only the business functions each organization chooses. An industry is a useful starting configuration, not a permanent choice or a separate codebase.

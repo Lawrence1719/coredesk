@@ -22,11 +22,18 @@ export function currentPage(groups: NavGroup[], path: string) {
 export function NavLinks({ groups, onNavigate }: { groups: NavGroup[]; onNavigate?: () => void }) {
   const current = currentPage(groups, usePathname())
   return (
-    <nav className="grid gap-5 p-3" aria-label="Main">
+    <nav className="grid gap-4 p-3" aria-label="Main">
       {groups.map((g, i) => (
-        <div key={g.label ?? i} className="grid gap-0.5">
+        <div
+          key={g.label ?? i}
+          role={g.label ? "group" : undefined}
+          aria-label={g.label}
+          className="grid gap-0.5"
+        >
           {g.label && (
-            <p className="px-2 pb-1 text-xs font-medium text-muted-foreground">{g.label}</p>
+            <p className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-[0.07em] text-muted-foreground">
+              {g.label}
+            </p>
           )}
           {g.items.map(({ href, title, icon: Icon }) => {
             const active = current?.href === href
@@ -37,13 +44,13 @@ export function NavLinks({ groups, onNavigate }: { groups: NavGroup[]; onNavigat
                 onClick={onNavigate}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex h-9 items-center gap-2.5 rounded-md px-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground",
+                  "flex min-h-11 items-center gap-2.5 rounded-md px-2 py-1.5 text-sm leading-5 text-foreground/75 transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring lg:min-h-9",
                   active &&
                     "bg-[#e4edff] font-medium text-[#204fae] dark:bg-accent dark:text-foreground",
                 )}
               >
-                <Icon className="size-4" />
-                {title}
+                <Icon aria-hidden className="size-4 shrink-0" />
+                <span className="min-w-0 [overflow-wrap:anywhere]">{title}</span>
               </Link>
             )
           })}

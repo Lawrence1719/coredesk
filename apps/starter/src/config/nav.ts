@@ -102,15 +102,9 @@ const pages: NavGroup[] = [
       },
       {
         ...MODULE_PAGES.invoicing,
+        section: "Receivables",
         icon: ReceiptText,
         keywords: ["billing", "quotes", "estimates", "payments", "receivables"],
-      },
-      {
-        ...MODULE_PAGES.invoicing,
-        title: "Invoice settings",
-        href: "/invoices/settings",
-        icon: Settings,
-        permission: { invoice: ["settings"] },
       },
     ],
   },
@@ -119,11 +113,13 @@ const pages: NavGroup[] = [
     items: [
       {
         ...MODULE_PAGES.bookings,
+        section: "Appointments",
         icon: CalendarDays,
         keywords: ["appointments", "calendar", "schedule", "reservations", "slots"],
       },
       {
         ...MODULE_PAGES.bookings,
+        section: "Appointments",
         title: "Booking setup",
         href: "/bookings/setup",
         icon: Settings,
@@ -131,11 +127,13 @@ const pages: NavGroup[] = [
       },
       {
         ...MODULE_PAGES.memberships,
+        section: "Members",
         icon: IdCard,
         keywords: ["members", "plans", "subscriptions", "check-in", "gym", "renewals", "passes"],
       },
       {
         ...MODULE_PAGES.memberships,
+        section: "Members",
         title: "Check-in desk",
         href: "/memberships/desk",
         icon: ScanLine,
@@ -143,6 +141,7 @@ const pages: NavGroup[] = [
       },
       {
         ...MODULE_PAGES.memberships,
+        section: "Members",
         title: "Membership plans",
         href: "/memberships/plans",
         icon: ListChecks,
@@ -150,11 +149,13 @@ const pages: NavGroup[] = [
       },
       {
         ...MODULE_PAGES.hr,
+        section: "Team",
         icon: UsersRound,
         keywords: ["hr", "employees", "people", "team", "directory", "leave", "timesheets"],
       },
       {
         ...MODULE_PAGES.myTime,
+        section: "Personal",
         icon: Clock,
         keywords: ["clock in", "clock out", "attendance", "vacation", "time off", "leave request"],
       },
@@ -174,6 +175,7 @@ const pages: NavGroup[] = [
       },
       {
         ...MODULE_PAGES.payables,
+        section: "Payables",
         icon: Receipt,
         keywords: [
           "payables",
@@ -187,24 +189,28 @@ const pages: NavGroup[] = [
       },
       {
         ...MODULE_PAGES.payables,
+        section: "Payables",
         title: "Supplier bills",
         href: "/payables/bills",
         icon: ReceiptText,
       },
       {
         ...MODULE_PAGES.payables,
+        section: "Payables",
         title: "Supplier payments",
         href: "/payables/payments",
         icon: Banknote,
       },
       {
         ...MODULE_PAGES.payables,
+        section: "Payables",
         title: "Supplier credits",
         href: "/payables/credits",
         icon: Wallet,
       },
       {
         ...MODULE_PAGES.jobs,
+        section: "Delivery",
         icon: Hammer,
         keywords: [
           "job orders",
@@ -248,8 +254,17 @@ const pages: NavGroup[] = [
       },
       {
         ...MODULE_PAGES.expenses,
+        section: "Payables",
         icon: Wallet,
         keywords: ["spend", "receipts", "costs", "money out", "reimbursement"],
+      },
+      {
+        ...MODULE_PAGES.invoicing,
+        title: "Invoice settings",
+        section: "Setup",
+        href: "/invoices/settings",
+        icon: Settings,
+        permission: { invoice: ["settings"] },
       },
       {
         ...MODULE_PAGES.tasks,
@@ -279,36 +294,42 @@ const pages: NavGroup[] = [
       {
         title: "Profile",
         href: "/settings/profile",
+        section: "Personal",
         icon: UserRound,
         keywords: ["account", "name"],
       },
       {
         title: "Notification settings",
         href: "/settings/notifications",
+        section: "Personal",
         icon: Bell,
         keywords: ["email", "preferences", "alerts"],
       },
       {
         title: "Organization",
         href: "/settings/organization",
+        section: "Business",
         icon: Building2,
         keywords: ["team", "members", "invite"],
       },
       {
         title: "Business setup",
         href: "/settings/setup",
+        section: "Business",
         icon: ListChecks,
         keywords: ["onboarding", "wizard", "guide", "get started", "configure"],
       },
       {
         title: "Site access",
         href: "/settings/access",
+        section: "Business",
         icon: Warehouse,
         keywords: ["branch", "warehouse", "register", "assignments", "permissions"],
       },
       {
         title: "Roles",
         href: "/settings/roles",
+        section: "Business",
         icon: ShieldCheck,
         permission: { ac: ["read"] },
         keywords: ["permissions", "access", "cashier", "manager", "accountant", "who can"],
@@ -316,6 +337,7 @@ const pages: NavGroup[] = [
       {
         title: "Modules",
         href: "/settings/modules",
+        section: "Configuration",
         icon: PanelsTopLeft,
         permission: { organization: ["update"] },
         keywords: ["install", "preset", "enable", "disable", "turn on", "turn off", "business"],
@@ -323,6 +345,7 @@ const pages: NavGroup[] = [
       {
         title: "Features",
         href: "/settings/features",
+        section: "Configuration",
         icon: ToggleRight,
         permission: { organization: ["update"] },
         keywords: ["policies", "business", "currency", "time zone"],
@@ -330,6 +353,7 @@ const pages: NavGroup[] = [
       {
         title: "Integrations",
         href: "/settings/integrations",
+        section: "Configuration",
         icon: Plug,
         permission: { organization: ["update"] },
         keywords: [
@@ -345,6 +369,7 @@ const pages: NavGroup[] = [
       {
         title: "Custom fields",
         href: "/settings/custom-fields",
+        section: "Configuration",
         icon: ListPlus,
         permission: { organization: ["update"] },
         keywords: ["customize", "attributes", "forms", "products", "customers", "catalog"],
@@ -352,18 +377,21 @@ const pages: NavGroup[] = [
       {
         title: "Geography",
         href: "/settings/geography",
+        section: "Configuration",
         icon: Globe,
         keywords: ["country", "countries", "region", "province", "city", "barangay", "address"],
       },
       {
         title: "UI kit",
         href: "/settings/ui-kit",
+        section: "Configuration",
         icon: Shapes,
         keywords: ["components", "dialogs", "toasts", "dropdown", "date picker", "design"],
       },
       {
         title: "Approval rules",
         href: "/settings/approvals",
+        section: "Configuration",
         icon: ListChecks,
         permission: { approval: ["manage"] },
         keywords: ["approvers", "thresholds", "levels", "sign off"],
@@ -371,6 +399,7 @@ const pages: NavGroup[] = [
       {
         title: "Event log",
         href: "/settings/events",
+        section: "Logs",
         icon: Activity,
         permission: { audit: ["read"] },
         keywords: ["events", "automation", "subscribers", "webhooks", "connections"],
@@ -378,6 +407,7 @@ const pages: NavGroup[] = [
       {
         title: "Audit log",
         href: "/settings/audit-log",
+        section: "Logs",
         icon: ScrollText,
         permission: { audit: ["read"] },
         keywords: ["history", "activity", "security", "logs"],
@@ -392,8 +422,19 @@ const items = pages.flatMap((g) => g.items)
 function byFeature(...features: string[]) {
   return items.filter((i) => i.feature && features.includes(i.feature))
 }
-function workspace(label: string, rail: string, icon: NavItem["icon"], items: NavItem[]): NavGroup {
-  return { label, rail, icon, items }
+function workspace(
+  label: string,
+  rail: string,
+  icon: NavItem["icon"],
+  area: "start" | "Trading" | "Operations" | "end",
+  items: NavItem[],
+): NavGroup {
+  const position: Pick<NavGroup, "placement" | "cluster"> =
+    area === "start" || area === "end" ? { placement: area } : { cluster: area }
+  return { label, rail, icon, ...position, items }
+}
+function section(name: string, ...links: NavItem[]) {
+  return links.map((item) => ({ ...item, section: name }))
 }
 function overview(key: Workspace): NavItem {
   return {
@@ -424,6 +465,7 @@ export const nav: NavGroup[] = [
     "Desk",
     "Desk",
     LayoutDashboard,
+    "start",
     items.filter(
       (i) =>
         i.href === "/dashboard" ||
@@ -436,91 +478,120 @@ export const nav: NavGroup[] = [
     "Approvals",
     "Inbox",
     Stamp,
+    "start",
     items.filter((i) => i.href === "/approvals"),
   ),
-  workspace("Point of sale", "POS", Store, [
+  workspace("Point of sale", "POS", Store, "Trading", [
     overview("pos"),
-    ...byFeature("pos").map((i) => ({ ...i, title: "Registers" })),
-    { ...MODULE_PAGES.pos, title: "Sales & receipts", href: "/pos/sales", icon: ReceiptText },
-    { ...MODULE_PAGES.pos, title: "Shifts", href: "/pos/shifts", icon: Clock },
-    {
-      ...MODULE_PAGES.pos,
-      title: "Item catalog",
-      href: "/pos/catalog",
-      icon: PackageSearch,
-      permission: { pos: ["manage"] },
-    },
-    {
-      ...MODULE_PAGES.pos,
-      title: "Register setup",
-      href: "/pos/setup",
-      icon: Settings,
-      permission: { pos: ["manage"] },
-    },
+    ...section(
+      "Checkout",
+      ...byFeature("pos").map((i) => ({ ...i, title: "Registers" })),
+      { ...MODULE_PAGES.pos, title: "Sales & receipts", href: "/pos/sales", icon: ReceiptText },
+      { ...MODULE_PAGES.pos, title: "Shifts", href: "/pos/shifts", icon: Clock },
+    ),
+    ...section(
+      "Setup",
+      {
+        ...MODULE_PAGES.pos,
+        title: "Item catalog",
+        href: "/pos/catalog",
+        icon: PackageSearch,
+        permission: { pos: ["manage"] },
+      },
+      {
+        ...MODULE_PAGES.pos,
+        title: "Register setup",
+        href: "/pos/setup",
+        icon: Settings,
+        permission: { pos: ["manage"] },
+      },
+    ),
   ]),
-  workspace("Inventory", "Inventory", Boxes, [
+  workspace("Inventory", "Inventory", Boxes, "Trading", [
     overview("inventory"),
-    ...byFeature("inventory").map((i) => ({
-      ...i,
-      title: "Products & stock",
-      keywords: [...(i.keywords ?? []), "inventory"],
-    })),
-    {
-      ...MODULE_PAGES.inventory,
-      title: "Locations",
-      href: "/inventory/locations",
-      icon: Warehouse,
-    },
-    {
-      ...MODULE_PAGES.inventory,
-      title: "Stock movements",
-      href: "/inventory/movements",
-      icon: ArrowLeftRight,
-    },
-    {
-      ...MODULE_PAGES.inventory,
-      title: "New product",
-      href: "/inventory/new",
-      icon: Plus,
-      permission: { inventory: ["manage"] },
-    },
+    ...section(
+      "Stock",
+      ...byFeature("inventory").map((i) => ({
+        ...i,
+        title: "Products & stock",
+        keywords: [...(i.keywords ?? []), "inventory"],
+      })),
+      {
+        ...MODULE_PAGES.inventory,
+        title: "Locations",
+        href: "/inventory/locations",
+        icon: Warehouse,
+      },
+      {
+        ...MODULE_PAGES.inventory,
+        title: "Stock movements",
+        href: "/inventory/movements",
+        icon: ArrowLeftRight,
+      },
+      {
+        ...MODULE_PAGES.inventory,
+        title: "New product",
+        href: "/inventory/new",
+        icon: Plus,
+        permission: { inventory: ["manage"] },
+      },
+    ),
   ]),
-  workspace("Contacts", "Contacts", ContactRound, [
+  workspace("Contacts", "Contacts", ContactRound, "Trading", [
     contacts("Overview", "", LayoutDashboard),
-    contacts("All contacts", "/all", ContactRound),
-    contacts("People", "/people", UserRound),
-    contacts("Companies", "/companies", Building2),
-    contacts("Customers", "/customers", Users, ["/customers"]),
-    contacts("Suppliers", "/suppliers", Truck, ["/purchasing"]),
-    contacts("Address book", "/addresses", MapPin),
-    contacts("Directory report", "/directory", FileSpreadsheet),
-    contacts("Possible duplicates", "/duplicates", CopyCheck),
-    contacts("Types & tags", "/types", Tags),
+    ...section(
+      "Directory",
+      contacts("All contacts", "/all", ContactRound),
+      contacts("People", "/people", UserRound),
+      contacts("Companies", "/companies", Building2),
+      contacts("Customers", "/customers", Users, ["/customers"]),
+      contacts("Suppliers", "/suppliers", Truck, ["/purchasing"]),
+      contacts("Address book", "/addresses", MapPin),
+    ),
+    ...section("Reports", contacts("Directory report", "/directory", FileSpreadsheet)),
+    ...section(
+      "Management",
+      contacts("Possible duplicates", "/duplicates", CopyCheck),
+      contacts("Types & tags", "/types", Tags),
+    ),
   ]),
-  workspace("Sales", "Sales", ShoppingCart, [overview("sales"), ...byFeature("crm", "orders")]),
-  workspace("Purchasing", "Buying", Truck, [
+  workspace("Sales", "Sales", ShoppingCart, "Trading", [
+    overview("sales"),
+    ...section("Relationships", ...byFeature("crm")),
+    ...section("Fulfillment", ...byFeature("orders")),
+  ]),
+  workspace("Purchasing", "Buying", Truck, "Trading", [
     overview("purchasing"),
     ...byFeature("purchasing").map((i) => ({ ...i, title: "Purchasing desk" })),
-    { ...MODULE_PAGES.purchasing, title: "Suppliers", href: "/purchasing/suppliers", icon: Users },
-    {
-      ...MODULE_PAGES.purchasing,
-      title: "Requests",
-      href: "/purchasing/requests",
-      icon: ClipboardList,
-    },
-    {
-      ...MODULE_PAGES.purchasing,
-      title: "Purchase orders",
-      href: "/purchasing/orders",
-      icon: Receipt,
-    },
+    ...section(
+      "Procurement",
+      {
+        ...MODULE_PAGES.purchasing,
+        title: "Suppliers",
+        href: "/purchasing/suppliers",
+        icon: Users,
+      },
+      {
+        ...MODULE_PAGES.purchasing,
+        title: "Requests",
+        href: "/purchasing/requests",
+        icon: ClipboardList,
+      },
+      {
+        ...MODULE_PAGES.purchasing,
+        title: "Purchase orders",
+        href: "/purchasing/orders",
+        icon: Receipt,
+      },
+    ),
   ]),
-  workspace("HR & leave", "HR", UsersRound, [
+  workspace("HR & leave", "HR", UsersRound, "Operations", [
     overview("hr"),
     ...byFeature("hr"),
     {
       ...MODULE_PAGES.hr,
       title: "Attendance",
+      section: "Team",
       href: "/hr/time",
       icon: CalendarClock,
       permission: { hr: ["read"] },
@@ -528,6 +599,7 @@ export const nav: NavGroup[] = [
     {
       ...MODULE_PAGES.hr,
       title: "Leave requests",
+      section: "Team",
       href: "/hr/leave",
       icon: CalendarDays,
       permission: { hr: ["approve"] },
@@ -535,6 +607,7 @@ export const nav: NavGroup[] = [
     {
       ...MODULE_PAGES.hr,
       title: "Payroll",
+      section: "Team",
       href: "/hr/payroll",
       icon: Wallet,
       permission: { hr: ["manage"] },
@@ -543,86 +616,103 @@ export const nav: NavGroup[] = [
     {
       ...MODULE_PAGES.hr,
       title: "HR setup",
+      section: "Setup",
       href: "/hr/setup",
       icon: Settings,
       permission: { hr: ["manage"] },
     },
   ]),
-  workspace("Finance", "Finance", Wallet, [
+  workspace("Finance", "Finance", Wallet, "Operations", [
     overview("finance"),
     ...byFeature("invoicing", "payables", "expenses"),
   ]),
-  workspace("Services", "Services", CalendarDays, byFeature("bookings", "memberships", "jobs")),
-  workspace("Production", "Production", Factory, [
+  workspace(
+    "Services",
+    "Services",
+    CalendarDays,
+    "Operations",
+    byFeature("bookings", "memberships", "jobs"),
+  ),
+  workspace("Production", "Production", Factory, "Operations", [
     ...byFeature("production"),
-    {
+    ...section(
+      "Preparation",
+      {
+        ...MODULE_PAGES.production,
+        title: "Planning",
+        href: "/production/planning",
+        icon: PackageSearch,
+      },
+      {
+        ...MODULE_PAGES.production,
+        title: "Schedule",
+        href: "/production/schedule",
+        icon: CalendarDays,
+        keywords: ["capacity", "reservations", "machines"],
+      },
+      { ...MODULE_PAGES.production, title: "Recipes", href: "/production/recipes", icon: BookOpen },
+    ),
+    ...section(
+      "Shop floor",
+      {
+        ...MODULE_PAGES.production,
+        title: "Work orders",
+        href: "/production/work-orders",
+        icon: Hammer,
+      },
+      {
+        ...MODULE_PAGES.production,
+        title: "Job cards",
+        href: "/production/job-cards",
+        icon: ListChecks,
+      },
+      {
+        ...MODULE_PAGES.production,
+        title: "Materials & WIP",
+        href: "/production/materials",
+        icon: Boxes,
+        keywords: ["reservations", "returns", "shortages", "work in progress"],
+      },
+      {
+        ...MODULE_PAGES.production,
+        title: "Quality control",
+        href: "/production/quality",
+        icon: ListChecks,
+        keywords: ["inspection", "rework", "rejects", "receipts"],
+      },
+      {
+        ...MODULE_PAGES.production,
+        title: "Machines & maintenance",
+        href: "/production/machines",
+        icon: Factory,
+        keywords: ["shifts", "service", "breakdown", "downtime"],
+      },
+    ),
+    ...section("Reports", {
       ...MODULE_PAGES.production,
       title: "Performance",
       href: "/production/performance",
       icon: ListChecks,
       keywords: ["cost", "yield", "efficiency", "time review", "variance"],
-    },
-    {
-      ...MODULE_PAGES.production,
-      title: "Schedule",
-      href: "/production/schedule",
-      icon: CalendarDays,
-      keywords: ["capacity", "reservations", "machines"],
-    },
-    {
-      ...MODULE_PAGES.production,
-      title: "Machines & maintenance",
-      href: "/production/machines",
-      icon: Factory,
-      keywords: ["shifts", "service", "breakdown", "downtime"],
-    },
-    {
-      ...MODULE_PAGES.production,
-      title: "Job cards",
-      href: "/production/job-cards",
-      icon: ListChecks,
-    },
-    {
-      ...MODULE_PAGES.production,
-      title: "Materials & WIP",
-      href: "/production/materials",
-      icon: Boxes,
-      keywords: ["reservations", "returns", "shortages", "work in progress"],
-    },
-    {
-      ...MODULE_PAGES.production,
-      title: "Quality control",
-      href: "/production/quality",
-      icon: ListChecks,
-      keywords: ["inspection", "rework", "rejects", "receipts"],
-    },
-    {
+    }),
+    ...section("Setup", {
       ...MODULE_PAGES.production,
       title: "Production setup",
       href: "/production/setup",
       icon: Settings,
       permission: { production: ["read", "manage"] },
       keywords: ["stations", "routes", "release review"],
-    },
-    { ...MODULE_PAGES.production, title: "Recipes", href: "/production/recipes", icon: BookOpen },
-    {
-      ...MODULE_PAGES.production,
-      title: "Work orders",
-      href: "/production/work-orders",
-      icon: Hammer,
-    },
-    {
-      ...MODULE_PAGES.production,
-      title: "Planning",
-      href: "/production/planning",
-      icon: PackageSearch,
-    },
+    }),
   ]),
-  workspace("Work", "Work", FolderKanban, byFeature("tasks", "projects", "files", "forms")),
+  workspace("Work", "Work", FolderKanban, "Operations", [
+    ...section("Coordination", ...byFeature("tasks", "projects")),
+    ...section("Resources", ...byFeature("files", "forms")),
+  ]),
   workspace(
     "Settings",
     "Settings",
     Settings,
+    "end",
     items.filter((i) => i.href.startsWith("/settings/")),
   ),
 ]
