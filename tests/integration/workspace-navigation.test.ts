@@ -70,12 +70,12 @@ it("ignores damaged or outdated browser storage", () => {
   expect(readFavorites('[null,false,{},1,"HR","HR"]')).toEqual(["HR"])
 })
 
-it("remembers each sidebar width independently of page visibility", () => {
-  const defaults = { compactRail: true, compactPages: false, folded: false }
+it("remembers workspace width and page visibility but ignores the old compact page setting", () => {
+  const defaults = { compactRail: true, folded: false }
   expect(readSidebars(null)).toEqual(defaults)
   expect(readSidebars("{")).toEqual(defaults)
   expect(readSidebars('{"compactRail":0,"folded":"yes"}')).toEqual(defaults)
-  expect(readSidebars('{"compactPages":true}')).toEqual({ ...defaults, compactPages: true })
-  const saved = { compactRail: false, compactPages: true, folded: true }
+  expect(readSidebars('{"compactPages":true}')).toEqual(defaults)
+  const saved = { compactRail: false, folded: true }
   expect(readSidebars(JSON.stringify(saved))).toEqual(saved)
 })

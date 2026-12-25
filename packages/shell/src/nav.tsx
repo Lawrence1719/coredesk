@@ -66,57 +66,48 @@ export function SidebarFrame({ mobile, children }: { mobile: boolean; children: 
   )
 }
 
-export function SidebarToggle({
-  compact,
-  rail = false,
-  onClick,
-}: {
-  compact: boolean
-  rail?: boolean
-  onClick: () => void
-}) {
-  const label = (compact ? "Expand " : "Minimize ") + (rail ? "workspaces" : "module pages")
+export function WorkspaceToggle({ compact, onClick }: { compact: boolean; onClick: () => void }) {
+  const label = compact ? "Expand workspaces" : "Minimize workspaces"
   return (
     <Button
       type="button"
       variant="quiet"
       size="icon"
       aria-label={label}
-      data-nav-hint={label}
+      data-nav-hint={compact ? label : undefined}
       aria-expanded={!compact}
-      aria-controls={rail ? "workspace-rail" : "workspace-pages"}
+      aria-controls="workspace-rail"
       className={
-        rail
+        compact
           ? "hover:bg-white/10 focus-visible:outline-white"
-          : "text-muted-foreground hover:text-foreground"
+          : "w-full justify-start gap-3 rounded-lg px-2.5 font-normal text-muted-foreground hover:text-foreground [&_svg]:size-[19px]"
       }
       onClick={onClick}
     >
-      {compact ? <ChevronsRight aria-hidden /> : <ChevronsLeft aria-hidden />}
+      {compact ? (
+        <ChevronsRight aria-hidden />
+      ) : (
+        <>
+          <ChevronsLeft aria-hidden />
+          <span className="truncate">Minimize</span>
+        </>
+      )}
     </Button>
   )
 }
 
-export function NavLinks({
-  groups,
-  compact = false,
-  onNavigate,
-}: {
-  groups: NavGroup[]
-  compact?: boolean
-  onNavigate?: () => void
-}) {
+export function NavLinks({ groups, onNavigate }: { groups: NavGroup[]; onNavigate?: () => void }) {
   const current = currentPage(groups, usePathname())
   return (
-    <nav className={compact ? "grid gap-1.5 p-2" : "grid gap-4 p-3"} aria-label="Main">
+    <nav className="grid gap-4 p-3" aria-label="Main">
       {groups.map((g, i) => (
         <div
           key={g.label ?? i}
           role={g.label ? "group" : undefined}
           aria-label={g.label}
-          className={cn("grid gap-0.5", compact && "not-first:border-t not-first:pt-1.5")}
+          className="grid gap-0.5"
         >
-          {g.label && !compact && (
+          {g.label && (
             <p className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-[0.07em] text-muted-foreground">
               {g.label}
             </p>
@@ -129,21 +120,14 @@ export function NavLinks({
                 href={href}
                 onClick={onNavigate}
                 aria-current={active ? "page" : undefined}
-                data-nav-hint={compact ? title : undefined}
                 className={cn(
                   "flex min-h-11 items-center gap-2.5 rounded-md px-2 py-1.5 text-sm leading-5 text-foreground/75 transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring lg:min-h-9",
-                  compact && "justify-center lg:min-h-10",
                   active &&
                     "bg-[#e4edff] font-medium text-[#204fae] dark:bg-accent dark:text-foreground",
                 )}
               >
-                <Icon
-                  aria-hidden
-                  className={compact ? "size-[18px] shrink-0" : "size-4 shrink-0"}
-                />
-                <span className={compact ? "sr-only" : "min-w-0 [overflow-wrap:anywhere]"}>
-                  {title}
-                </span>
+                <Icon aria-hidden className="size-4 shrink-0" />
+                <span className="min-w-0 [overflow-wrap:anywhere]">{title}</span>
               </Link>
             )
           })}

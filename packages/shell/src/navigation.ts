@@ -31,14 +31,13 @@ export function readFavorites(raw: string | null): string[] {
   }
 }
 
-export const defaultSidebars = { compactRail: true, compactPages: false, folded: false }
+export const defaultSidebars = { compactRail: true, folded: false }
 
 export function readSidebars(raw: string | null) {
   try {
     const data = JSON.parse(raw ?? "null")
     return {
       compactRail: data?.compactRail !== false,
-      compactPages: data?.compactPages === true,
       folded: data?.folded === true,
     }
   } catch {
