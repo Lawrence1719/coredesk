@@ -137,17 +137,55 @@ function useFavorites(key: string) {
   return { names, toggle }
 }
 
-function OrgSwitcher({ orgs, activeOrgId }: { orgs: ShellOrg[]; activeOrgId: string }) {
+function OrgSwitcher({
+  orgs,
+  activeOrgId,
+  inRail = false,
+}: Pick<Props, "orgs" | "activeOrgId"> & { inRail?: boolean }) {
   const router = useRouter()
   const active = orgs.find((o) => o.id === activeOrgId)
+  const name = active?.name ?? "Organizations"
+  const identity = (
+    <>
+      <OrganizationPicture
+        name={name}
+        logo={active?.logo}
+        className={inRail ? "size-8 rounded-lg bg-white text-sm text-[#152441]" : undefined}
+      />
+      <span
+        className={
+          inRail ? "flex max-w-full items-center gap-0.5" : "flex min-w-0 flex-1 items-center gap-2"
+        }
+      >
+        <span className={inRail ? "truncate" : "flex-1 truncate"}>{name}</span>
+        {!active?.locked && (
+          <ChevronsUpDown
+            aria-hidden
+            className={inRail ? "size-3 shrink-0" : "size-4 text-muted-foreground"}
+          />
+        )}
+      </span>
+    </>
+  )
   if (active?.locked)
     return (
-      <div className="px-1.5 py-1">
-        <div className="flex items-center gap-2">
-          <OrganizationPicture name={active.name} logo={active.logo} />
-          <p className="truncate text-sm font-medium">{active.name}</p>
+      <div
+        title={name}
+        className={inRail ? "py-1 text-center text-[11px] leading-tight" : "px-1.5 py-1 text-xs"}
+      >
+        <div
+          className={
+            inRail
+              ? "flex flex-col items-center gap-1 font-medium"
+              : "flex items-center gap-2 text-sm font-medium"
+          }
+        >
+          {identity}
         </div>
-        <p className="text-xs text-muted-foreground">Shared demo · Fictional data only</p>
+        <p className={inRail ? "mt-1 text-balance" : "text-muted-foreground"}>
+          {inRail ? <span className="block font-semibold">Shared demo</span> : "Shared demo · "}
+          Fictional data only
+        </p>
       </div>
     )
   return (
@@ -155,11 +193,15 @@ function OrgSwitcher({ orgs, activeOrgId }: { orgs: ShellOrg[]; activeOrgId: str
       <DropdownTrigger asChild>
         <button
           type="button"
-          className="flex w-full items-center gap-2 rounded-md p-1.5 text-left hover:bg-accent"
+          title={name}
+          aria-label={`Switch organization: ${name}`}
+          className={
+            inRail
+              ? "flex w-full flex-col items-center gap-1 rounded-lg px-0.5 py-1 text-[11px] font-medium leading-tight text-white hover:bg-white/10 focus-visible:outline-white data-[state=open]:bg-white/10"
+              : "flex w-full items-center gap-2 rounded-md p-1.5 text-left text-sm font-medium hover:bg-accent"
+          }
         >
-          {active && <OrganizationPicture name={active.name} logo={active.logo} />}
-          <span className="flex-1 truncate text-sm font-medium">{active?.name}</span>
-          <ChevronsUpDown className="size-4 text-muted-foreground" />
+          {identity}
         </button>
       </DropdownTrigger>
       <DropdownContent align="start" className="w-60">
@@ -182,7 +224,7 @@ function OrgSwitcher({ orgs, activeOrgId }: { orgs: ShellOrg[]; activeOrgId: str
             }}
           >
             <OrganizationPicture name={o.name} logo={o.logo} className="size-6" />
-            <span className="flex-1 truncate">{o.name}</span>
+            <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{o.name}</span>
             {o.id === activeOrgId && <Check />}
           </DropdownItem>
         ))}
@@ -372,14 +414,17 @@ function WorkspaceNav({
         <nav
           ref={rail}
           aria-label="Main workspaces"
-          className="flex w-20 shrink-0 flex-col bg-[#152441] py-1.5 text-[#dae5fa] lg:w-[84px]"
+          className="flex w-20 shrink-0 flex-col overflow-y-auto bg-[#152441] py-1.5 text-[#dae5fa] lg:w-[84px]"
         >
+          <div className="mx-1.5 mb-1 shrink-0 border-b border-white/15 pb-1.5">
+            <OrgSwitcher orgs={orgs} activeOrgId={activeOrgId} inRail />
+          </div>
           {layout.start.length > 0 && (
             <div className="mx-1.5 grid gap-0.5 border-b border-white/15 pb-1">
               {layout.start.map(renderWorkspace)}
             </div>
           )}
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1.5 [scrollbar-width:thin]">
+          <div className="min-h-12 flex-1 overflow-y-auto overscroll-contain px-1.5 [scrollbar-width:thin]">
             {layout.pinned.length > 0 && (
               <div
                 role="group"
@@ -417,39 +462,38 @@ function WorkspaceNav({
         }
       >
         <div className="flex min-h-14 shrink-0 items-center gap-1 border-b px-3">
-          <div className="min-w-0 flex-1">
-            <OrgSwitcher orgs={orgs} activeOrgId={activeOrgId} />
-          </div>
+          {selected ? (
+            <h2 className="min-w-0 flex-1 pl-2 text-lg font-semibold leading-tight tracking-tight">
+              {group.label}
+            </h2>
+          ) : (
+            <div className="min-w-0 flex-1">
+              <OrgSwitcher orgs={orgs} activeOrgId={activeOrgId} />
+            </div>
+          )}
+          {selected && !group.placement && (
+            <Button
+              size="icon"
+              variant="quiet"
+              aria-label={label}
+              title={label}
+              aria-pressed={pinned}
+              onClick={() => favorites.toggle(selected)}
+              className="size-11 lg:size-8"
+            >
+              <Star
+                className={
+                  pinned ? "fill-current text-blue-700 dark:text-blue-300" : "text-muted-foreground"
+                }
+              />
+            </Button>
+          )}
           {mobile && (
             <Button variant="quiet" size="icon" aria-label="Close menu" onClick={onNavigate}>
               <X />
             </Button>
           )}
         </div>
-        {selected && (
-          <div className="flex min-h-12 shrink-0 items-center justify-between gap-1 pl-5 pr-3 pt-3">
-            <h2 className="text-lg font-semibold tracking-tight">{group.label}</h2>
-            {!group.placement && (
-              <Button
-                size="icon"
-                variant="quiet"
-                aria-label={label}
-                title={label}
-                aria-pressed={pinned}
-                onClick={() => favorites.toggle(selected)}
-                className="size-11 lg:size-8"
-              >
-                <Star
-                  className={
-                    pinned
-                      ? "fill-current text-blue-700 dark:text-blue-300"
-                      : "text-muted-foreground"
-                  }
-                />
-              </Button>
-            )}
-          </div>
-        )}
         <div
           ref={pages}
           key={selected}
