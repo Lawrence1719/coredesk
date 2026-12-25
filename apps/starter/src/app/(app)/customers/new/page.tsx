@@ -13,9 +13,9 @@ export default async function NewCustomerPage() {
   const ctx = await requirePermission({ customer: ["write"] }).catch(() => redirect("/customers"))
   const form = await customerForm(ctx)
   return (
-    <div className="mx-auto grid w-full max-w-2xl gap-6">
+    <div className="grid min-w-0 gap-6">
       <PageHeader title="New customer" />
-      <Card>
+      <Card className="min-w-0 p-4 sm:p-6">
         <CustomerForm {...form} />
       </Card>
     </div>

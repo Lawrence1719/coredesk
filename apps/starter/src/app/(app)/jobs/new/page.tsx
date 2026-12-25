@@ -17,12 +17,12 @@ export default async function NewJobPage({ searchParams }: PageProps<"/jobs/new"
       ? sp.customer
       : ""
   return (
-    <div className="mx-auto grid w-full max-w-4xl gap-6">
+    <div className="grid min-w-0 gap-6">
       <PageHeader
         title="New job"
         description={`It will move through: ${f.jobs.stages.join(" → ")}. Change the stages in Settings → Features.`}
       />
-      <Card>
+      <Card className="min-w-0 p-4 sm:p-6">
         <JobForm
           id={null}
           customers={o.customers}

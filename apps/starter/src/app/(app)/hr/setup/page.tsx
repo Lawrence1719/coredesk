@@ -26,12 +26,12 @@ export default async function HrSetupPage() {
     listHolidays(ctx, { from: addDays(t, -30), to: addDays(t, 400) }),
   ])
   return (
-    <div className="mx-auto grid w-full max-w-3xl gap-6">
+    <div className="grid min-w-0 gap-6">
       <PageHeader
         title="HR setup"
         description="Work week, leave rules, departments and holidays."
       />
-      <Card className="grid gap-4 p-5">
+      <Card className="grid min-w-0 gap-5 p-4 sm:p-6">
         <h2 className="font-semibold">Work week</h2>
         <HrSettingsForm
           initial={{
@@ -42,7 +42,7 @@ export default async function HrSetupPage() {
           }}
         />
       </Card>
-      <Card className="grid gap-4 p-5">
+      <Card className="grid min-w-0 gap-5 p-4 sm:p-6">
         <div>
           <h2 className="font-semibold">Kinds of leave</h2>
           <p className="text-sm text-muted-foreground">
@@ -51,14 +51,14 @@ export default async function HrSetupPage() {
         </div>
         <LeaveTypeEditor types={types} />
       </Card>
-      <Card className="grid gap-4 p-5">
+      <Card className="grid min-w-0 gap-5 p-4 sm:p-6">
         <div>
           <h2 className="font-semibold">Holidays</h2>
           <p className="text-sm text-muted-foreground">These days never count as leave.</p>
         </div>
         <HolidayEditor holidays={holidays} />
       </Card>
-      <Card className="grid gap-4 p-5">
+      <Card className="grid min-w-0 gap-5 p-4 sm:p-6">
         <div>
           <h2 className="font-semibold">Departments</h2>
           <p className="text-sm text-muted-foreground">

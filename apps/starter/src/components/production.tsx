@@ -7,7 +7,15 @@ import {
 } from "@templates/production/definitions"
 import { Button } from "@templates/ui/button"
 import { ConfirmButton, confirm, confirmForm, prompt } from "@templates/ui/confirm"
-import { ActionForm, Choice, ErrorText, FormActions, Input, SubmitButton } from "@templates/ui/form"
+import {
+  ActionForm,
+  Choice,
+  ErrorText,
+  FormActions,
+  FormFooter,
+  Input,
+  SubmitButton,
+} from "@templates/ui/form"
 import { Plus, Trash2 } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
@@ -248,10 +256,9 @@ export function RecipeEditor({
       <ErrorText>
         {Object.keys(errors).length ? "Please fix the highlighted fields." : formError}
       </ErrorText>
-      <FormActions>
+      <FormFooter saved={ok}>
         <SubmitButton>Save as a new version</SubmitButton>
-        {ok && <span className="text-sm text-success">Saved</span>}
-      </FormActions>
+      </FormFooter>
     </ActionForm>
   )
 }
@@ -360,11 +367,10 @@ export function WorkOrderForm({
         />
       </div>
       <ErrorText>{formError}</ErrorText>
-      <FormActions>
-        <SubmitButton>{id ? "Save" : "Create work order"}</SubmitButton>
+      <FormFooter saved={ok && !!id}>
         {!id && <EditorCancel href="/production/work-orders" />}
-        {ok && id && <span className="text-sm text-success">Saved</span>}
-      </FormActions>
+        <SubmitButton>{id ? "Save" : "Create work order"}</SubmitButton>
+      </FormFooter>
     </ActionForm>
   )
 }

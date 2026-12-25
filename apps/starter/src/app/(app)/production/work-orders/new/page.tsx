@@ -42,7 +42,7 @@ export default async function NewWorkOrderPage({
           }
         />
       ) : (
-        <Card className="max-w-3xl">
+        <Card className="min-w-0 p-4 sm:p-6">
           <WorkOrderForm
             id={null}
             products={o.makeable}

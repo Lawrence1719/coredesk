@@ -22,6 +22,7 @@ import {
   DateTimeField,
   ErrorText,
   FormActions,
+  FormFooter,
   Input,
   Select,
   SubmitButton,
@@ -107,7 +108,7 @@ export function CustomerForm({
       pending={pending}
       errors={errors}
       noValidate
-      className="grid gap-5 sm:grid-cols-2"
+      className="@container flex min-w-0 flex-col gap-4"
       onSubmit={(e) => {
         e.preventDefault()
         const v = values(e.currentTarget) as Omit<CustomerFormValues, "addressBook"> & {
@@ -123,61 +124,64 @@ export function CustomerForm({
         )
       }}
     >
-      <fieldset className="grid gap-1.5 text-sm sm:col-span-2">
-        <legend className="mb-1.5 font-medium">Type</legend>
-        <div className="flex gap-2">
-          {(["company", "person"] as const).map((k) => (
-            <label
-              key={k}
-              className="flex h-9 cursor-pointer items-center gap-2 rounded-md border px-3 has-checked:border-foreground has-checked:bg-accent"
-            >
-              <input
-                type="radio"
-                name="kind"
-                value={k}
-                defaultChecked={initial.kind === k}
-                className="accent-current"
-              />
-              {k === "company" ? "Company" : "Person"}
-            </label>
+      <div className="grid gap-4 @[30rem]:grid-cols-[auto_minmax(0,1fr)]">
+        <fieldset className="min-w-0 text-sm">
+          <legend className="mb-1.5 font-medium">Type</legend>
+          <div className="flex flex-wrap gap-2">
+            {(["company", "person"] as const).map((k) => (
+              <label
+                key={k}
+                className="flex h-9 cursor-pointer items-center gap-2 rounded-md border px-3 has-checked:border-foreground has-checked:bg-accent"
+              >
+                <input
+                  type="radio"
+                  name="kind"
+                  value={k}
+                  defaultChecked={initial.kind === k}
+                  className="accent-current"
+                />
+                {k === "company" ? "Company" : "Person"}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <Input
+          label="Name"
+          name="name"
+          defaultValue={initial.name}
+          required
+          maxLength={120}
+          autoComplete="off"
+          autoFocus={!!quick}
+        />
+      </div>
+      <div className="grid gap-4 @[30rem]:grid-cols-2 @[44rem]:grid-cols-3">
+        <Input label="Email" name="email" type="email" defaultValue={initial.email} />
+        <Input label="Phone" name="phone" type="tel" defaultValue={initial.phone} />
+        <Input
+          label="Website"
+          name="website"
+          defaultValue={initial.website}
+          placeholder="example.com"
+        />
+        <Choice label="Status" name="status" defaultValue={initial.status}>
+          {CUSTOMER_STATUSES.map((s) => (
+            <option key={s} value={s}>
+              {STATUS_LABELS[s]}
+            </option>
           ))}
-        </div>
-      </fieldset>
-      <Input
-        label="Name"
-        name="name"
-        defaultValue={initial.name}
-        required
-        maxLength={120}
-        className="sm:col-span-2"
-        autoComplete="off"
-        autoFocus={!!quick}
-      />
-      <Input label="Email" name="email" type="email" defaultValue={initial.email} />
-      <Input label="Phone" name="phone" type="tel" defaultValue={initial.phone} />
-      <Input
-        label="Website"
-        name="website"
-        defaultValue={initial.website}
-        placeholder="example.com"
-      />
-      <Choice label="Status" name="status" defaultValue={initial.status}>
-        {CUSTOMER_STATUSES.map((s) => (
-          <option key={s} value={s}>
-            {STATUS_LABELS[s]}
-          </option>
-        ))}
-      </Choice>
-      <Choice label="Owner" name="ownerId" defaultValue={initial.ownerId}>
-        {ownerOptions(members)}
-      </Choice>
-      <Input
-        label="Tags"
-        name="tags"
-        defaultValue={initial.tags}
-        placeholder="vip, wholesale"
-        hint="Separate with commas."
-      />
+        </Choice>
+        <Choice label="Owner" name="ownerId" defaultValue={initial.ownerId}>
+          {ownerOptions(members)}
+        </Choice>
+        <Input
+          label="Tags"
+          name="tags"
+          defaultValue={initial.tags}
+          placeholder="vip, wholesale"
+          hint="Separate with commas."
+        />
+      </div>
       <AddressEditor
         label="Addresses"
         initial={initial.addressBook}
@@ -186,13 +190,12 @@ export function CustomerForm({
         error={errors.addressBook ?? errors.address}
       />
       <CustomFields data={custom} />
-      <FormActions className="sm:col-span-2">
-        <SubmitButton>{id ? "Save changes" : "Add customer"}</SubmitButton>
+      <FormFooter
+        error={Object.keys(errors).length ? "Please fix the highlighted fields." : formError}
+      >
         <EditorCancel href={id ? `/customers/${id}` : "/customers"} />
-        <ErrorText>
-          {Object.keys(errors).length ? "Please fix the highlighted fields." : formError}
-        </ErrorText>
-      </FormActions>
+        <SubmitButton>{id ? "Save changes" : "Add customer"}</SubmitButton>
+      </FormFooter>
     </ActionForm>
   )
 }

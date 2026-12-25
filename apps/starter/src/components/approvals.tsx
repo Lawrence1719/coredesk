@@ -20,6 +20,7 @@ import {
   CancelButton,
   Choice,
   ErrorText,
+  FormFooter,
   Input,
   SubmitButton,
 } from "@templates/ui/form"
@@ -624,10 +625,10 @@ export function RuleForm({
         Active
       </label>
       <ErrorText>{formError}</ErrorText>
-      <div className="flex gap-2">
-        <SubmitButton>{rule ? "Save rule" : "Add rule"}</SubmitButton>
+      <FormFooter>
         {onDone && rule && <CancelButton variant="ghost" onClick={onDone} />}
-      </div>
+        <SubmitButton>{rule ? "Save rule" : "Add rule"}</SubmitButton>
+      </FormFooter>
     </ActionForm>
   )
 }

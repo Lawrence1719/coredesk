@@ -20,7 +20,7 @@ export default async function EditEmployeePage({ params }: PageProps<"/hr/employ
   const e = data.employee
   const opts = await employeeFormOptions(ctx.orgId, id)
   return (
-    <div className="mx-auto grid w-full max-w-3xl gap-6">
+    <div className="grid min-w-0 gap-6">
       <div>
         <Link
           href={`/hr/employees/${id}`}

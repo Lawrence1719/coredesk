@@ -21,6 +21,7 @@ import {
   Choice,
   ErrorText,
   FormActions,
+  FormFooter,
   Input,
   SubmitButton,
   Textarea,
@@ -141,7 +142,7 @@ export function ProductForm({
       pending={pending}
       errors={errors}
       noValidate
-      className="grid gap-5 sm:grid-cols-2"
+      className="@container flex min-w-0 flex-col gap-5"
       onSubmit={(e) => {
         e.preventDefault()
         const input = values<ProductInput>(e.currentTarget)
@@ -161,91 +162,104 @@ export function ProductForm({
         )
       }}
     >
-      <Input
-        label="Name"
-        name="name"
-        defaultValue={initial.name}
-        maxLength={120}
-        autoComplete="off"
-        autoFocus={!!quick}
-      />
-      <Input
-        label="SKU"
-        name="sku"
-        defaultValue={initial.sku}
-        maxLength={40}
-        hint="Your own product code. Unique."
-      />
-      <Choice
-        editable
-        label="Category"
-        name="category"
-        defaultValue={initial.category}
-        maxLength={60}
-      >
-        {categories.map((c) => (
-          <option key={c} value={c}>
-            {c}
-          </option>
-        ))}
-      </Choice>
-      <Input label="Barcode" name="barcode" defaultValue={initial.barcode} maxLength={64} />
-      <Input
-        label="Unit"
-        name="unit"
-        defaultValue={initial.unit}
-        maxLength={12}
-        hint="pcs, kg, box, L…"
-      />
-      <Choice label="Currency" name="currency" defaultValue={initial.currency}>
-        {CURRENCIES.map((c) => (
-          <option key={c}>{c}</option>
-        ))}
-      </Choice>
-      <Input label="Cost per unit" name="cost" inputMode="decimal" defaultValue={initial.cost} />
-      <Input label="Selling price" name="price" inputMode="decimal" defaultValue={initial.price} />
-      <Input
-        label="Reorder point"
-        name="reorderPoint"
-        inputMode="decimal"
-        defaultValue={initial.reorderPoint}
-        hint="Alert when total stock falls to this. 0 for no alert."
-      />
-      <Input
-        label="Reorder quantity"
-        name="reorderQty"
-        inputMode="decimal"
-        defaultValue={initial.reorderQty}
-        hint="How much you usually order."
-      />
-      <Choice
-        label="How it's replenished"
-        name="replenishment"
-        defaultValue={initial.replenishment || "buy"}
-      >
-        {REPLENISHMENT.map((r) => (
-          <option key={r} value={r}>
-            {REPLENISHMENT_LABELS[r]}
-          </option>
-        ))}
-      </Choice>
-      {suppliers && (
+      <section className="grid min-w-0 gap-4 @[30rem]:grid-cols-2 @[48rem]:grid-cols-4">
+        <h2 className="col-span-full font-semibold">Product details</h2>
+        <Input
+          label="Name"
+          name="name"
+          defaultValue={initial.name}
+          maxLength={120}
+          autoComplete="off"
+          autoFocus={!!quick}
+        />
+        <Input
+          label="SKU"
+          name="sku"
+          defaultValue={initial.sku}
+          maxLength={40}
+          hint="Your own product code. Unique."
+        />
         <Choice
-          label="Usually bought from"
-          name="preferredSupplierId"
-          defaultValue={initial.preferredSupplierId}
+          editable
+          label="Category"
+          name="category"
+          defaultValue={initial.category}
+          maxLength={60}
         >
-          <option value="">No preferred supplier</option>
-          {suppliers.map((x) => (
-            <option key={x.id} value={x.id}>
-              {x.name}
+          {categories.map((c) => (
+            <option key={c} value={c}>
+              {c}
             </option>
           ))}
         </Choice>
-      )}
+        <Input label="Barcode" name="barcode" defaultValue={initial.barcode} maxLength={64} />
+      </section>
+      <section className="grid min-w-0 gap-4 border-t pt-5 @[30rem]:grid-cols-2 @[48rem]:grid-cols-4">
+        <h2 className="col-span-full font-semibold">Pricing</h2>
+        <Input
+          label="Unit"
+          name="unit"
+          defaultValue={initial.unit}
+          maxLength={12}
+          hint="pcs, kg, box, L…"
+        />
+        <Choice label="Currency" name="currency" defaultValue={initial.currency}>
+          {CURRENCIES.map((c) => (
+            <option key={c}>{c}</option>
+          ))}
+        </Choice>
+        <Input label="Cost per unit" name="cost" inputMode="decimal" defaultValue={initial.cost} />
+        <Input
+          label="Selling price"
+          name="price"
+          inputMode="decimal"
+          defaultValue={initial.price}
+        />
+      </section>
+      <section className="grid min-w-0 gap-4 border-t pt-5 @[30rem]:grid-cols-2 @[48rem]:grid-cols-4">
+        <h2 className="col-span-full font-semibold">Stock and replenishment</h2>
+        <Input
+          label="Reorder point"
+          name="reorderPoint"
+          inputMode="decimal"
+          defaultValue={initial.reorderPoint}
+          hint="Alert when total stock falls to this. 0 for no alert."
+        />
+        <Input
+          label="Reorder quantity"
+          name="reorderQty"
+          inputMode="decimal"
+          defaultValue={initial.reorderQty}
+          hint="How much you usually order."
+        />
+        <Choice
+          label="How it's replenished"
+          name="replenishment"
+          defaultValue={initial.replenishment || "buy"}
+        >
+          {REPLENISHMENT.map((r) => (
+            <option key={r} value={r}>
+              {REPLENISHMENT_LABELS[r]}
+            </option>
+          ))}
+        </Choice>
+        {suppliers && (
+          <Choice
+            label="Usually bought from"
+            name="preferredSupplierId"
+            defaultValue={initial.preferredSupplierId}
+          >
+            <option value="">No preferred supplier</option>
+            {suppliers.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.name}
+              </option>
+            ))}
+          </Choice>
+        )}
+      </section>
       <Textarea
         label="Description"
-        className="sm:col-span-2"
         name="description"
         rows={3}
         maxLength={2000}
@@ -263,13 +277,12 @@ export function ProductForm({
           pending={pending}
         />
       )}
-      <FormActions className="sm:col-span-2">
-        <SubmitButton>{id ? "Save changes" : "Add product"}</SubmitButton>
+      <FormFooter
+        error={Object.keys(errors).length ? "Please fix the highlighted fields." : formError}
+      >
         <EditorCancel href={id ? `/inventory/${id}` : "/inventory"} />
-        <ErrorText>
-          {Object.keys(errors).length ? "Please fix the highlighted fields." : formError}
-        </ErrorText>
-      </FormActions>
+        <SubmitButton>{id ? "Save changes" : "Add product"}</SubmitButton>
+      </FormFooter>
     </ActionForm>
   )
 }

@@ -21,7 +21,7 @@ import {
   control,
   DateTimeField,
   ErrorText,
-  FormActions,
+  FormFooter,
   Input,
   Labeled,
   SubmitButton,
@@ -234,13 +234,12 @@ export function StaffBookingForm({
         />
         <Input label="Notes" name="notes" maxLength={1000} />
       </div>
-      <FormActions>
+      <FormFooter error={formError}>
+        <EditorCancel href="/bookings" />
         <SubmitButton pendingLabel="Booking…" disabled={!startsAt}>
           Book
         </SubmitButton>
-        <EditorCancel href="/bookings" />
-        <ErrorText>{formError}</ErrorText>
-      </FormActions>
+      </FormFooter>
     </ActionForm>
   )
 }
@@ -351,7 +350,7 @@ export function BookingSettingsForm({
       pending={pending}
       errors={errors}
       noValidate
-      className="grid gap-4 sm:grid-cols-2"
+      className="@container grid min-w-0 gap-4"
       onChange={() => setSaved(false)}
       onSubmit={async (e) => {
         e.preventDefault()
@@ -370,65 +369,66 @@ export function BookingSettingsForm({
         )
       }}
     >
-      <Choice
-        label="Time zone"
-        name="timeZone"
-        defaultValue={String(initial.timeZone)}
-        className="sm:col-span-2"
-      >
-        {timeZones.map((tz) => (
-          <option key={tz}>{tz}</option>
-        ))}
-      </Choice>
-      <Choice label="Slots every" name="slotMinutes" defaultValue={String(initial.slotMinutes)}>
-        {SLOT_STEPS.map((m) => (
-          <option key={m} value={m}>
-            {m} minutes
-          </option>
-        ))}
-      </Choice>
-      <Input
-        label="Book at least (minutes ahead)"
-        name="minNoticeMinutes"
-        type="number"
-        min={0}
-        defaultValue={String(initial.minNoticeMinutes)}
-      />
-      <Input
-        label="Book up to (days ahead)"
-        name="maxDaysAhead"
-        type="number"
-        min={1}
-        defaultValue={String(initial.maxDaysAhead)}
-      />
-      <Input
-        label="Customers can cancel until (minutes before)"
-        name="cancelNoticeMinutes"
-        type="number"
-        min={0}
-        defaultValue={String(initial.cancelNoticeMinutes)}
-      />
-      <label className="flex items-center gap-2 text-sm sm:col-span-2">
-        <input
-          type="checkbox"
-          name="publicEnabled"
-          defaultChecked={initial.publicEnabled === true}
-        />{" "}
-        Take bookings online
-      </label>
-      <label className="flex items-center gap-2 text-sm sm:col-span-2">
-        <input
-          type="checkbox"
-          name="requireApproval"
-          defaultChecked={initial.requireApproval === true}
-        />{" "}
-        Approve online bookings before they're confirmed
-      </label>
-      <FormActions className="sm:col-span-2">
+      <div className="grid gap-4 @[30rem]:grid-cols-2">
+        <Choice label="Time zone" name="timeZone" defaultValue={String(initial.timeZone)}>
+          {timeZones.map((tz) => (
+            <option key={tz}>{tz}</option>
+          ))}
+        </Choice>
+        <Choice label="Slots every" name="slotMinutes" defaultValue={String(initial.slotMinutes)}>
+          {SLOT_STEPS.map((m) => (
+            <option key={m} value={m}>
+              {m} minutes
+            </option>
+          ))}
+        </Choice>
+      </div>
+      <div className="grid gap-4 @[40rem]:grid-cols-3">
+        <Input
+          label="Minimum notice (minutes)"
+          name="minNoticeMinutes"
+          type="number"
+          min={0}
+          defaultValue={String(initial.minNoticeMinutes)}
+        />
+        <Input
+          label="Book up to (days ahead)"
+          name="maxDaysAhead"
+          type="number"
+          min={1}
+          defaultValue={String(initial.maxDaysAhead)}
+        />
+        <Input
+          label="Cancellation notice (minutes)"
+          name="cancelNoticeMinutes"
+          type="number"
+          min={0}
+          defaultValue={String(initial.cancelNoticeMinutes)}
+        />
+      </div>
+      <div className="flex flex-wrap gap-x-6 gap-y-3">
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            className="size-4 shrink-0"
+            name="publicEnabled"
+            defaultChecked={initial.publicEnabled === true}
+          />{" "}
+          Take bookings online
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            className="size-4 shrink-0"
+            name="requireApproval"
+            defaultChecked={initial.requireApproval === true}
+          />{" "}
+          Approve online bookings before they're confirmed
+        </label>
+      </div>
+      <FormFooter saved={saved} error={formError}>
         <SubmitButton>Save settings</SubmitButton>
-        {saved && <span className="text-sm text-success">Saved</span>}
-        <ErrorText>{formError}</ErrorText>
-      </FormActions>
+      </FormFooter>
     </ActionForm>
   )
 }
@@ -547,7 +547,7 @@ export function ServiceEditor({
       pending={pending}
       errors={errors}
       noValidate
-      className="grid w-full gap-3 rounded-lg border p-4 sm:grid-cols-2"
+      className="@container grid w-full min-w-0 gap-4"
       onSubmit={(e) => {
         e.preventDefault()
         const f = new FormData(e.currentTarget)
@@ -561,77 +561,71 @@ export function ServiceEditor({
         )
       }}
     >
-      <Input
-        label="Name"
-        name="name"
-        defaultValue={service?.name}
-        maxLength={120}
-        autoFocus
-        className="sm:col-span-2"
-      />
-      <Input
-        label="Length (minutes)"
-        name="durationMinutes"
-        type="number"
-        min={5}
-        defaultValue={service?.durationMinutes ?? 60}
-      />
-      <Input
-        label="Gap after (minutes)"
-        name="bufferMinutes"
-        type="number"
-        min={0}
-        defaultValue={service?.bufferMinutes ?? 0}
-        hint="Clean-up or travel time."
-      />
-      <Input
-        label="Price"
-        name="price"
-        inputMode="decimal"
-        defaultValue={service ? (service.priceCents / 100).toFixed(2) : ""}
-      />
-      <Choice label="Currency" name="currency" defaultValue={service?.currency ?? "USD"}>
-        {CURRENCIES.map((c) => (
-          <option key={c}>{c}</option>
-        ))}
-      </Choice>
-      <fieldset className="grid gap-1.5 text-sm sm:col-span-2">
-        <legend className="mb-1 font-medium">Who does it</legend>
-        <p className="text-xs text-muted-foreground">Leave all unticked for everyone.</p>
-        <div className="flex flex-wrap gap-x-4 gap-y-1">
-          {resources.map((r) => (
-            <label key={r.id} className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                name="resourceIds"
-                value={r.id}
-                defaultChecked={service?.resourceIds.includes(r.id)}
-              />
-              {r.name}
-            </label>
+      <Input label="Name" name="name" defaultValue={service?.name} maxLength={120} autoFocus />
+      <div className="grid gap-4 @[28rem]:grid-cols-2 @[46rem]:grid-cols-4">
+        <Input
+          label="Length (minutes)"
+          name="durationMinutes"
+          type="number"
+          min={5}
+          defaultValue={service?.durationMinutes ?? 60}
+        />
+        <Input
+          label="Gap after (minutes)"
+          name="bufferMinutes"
+          type="number"
+          min={0}
+          defaultValue={service?.bufferMinutes ?? 0}
+          hint="Clean-up or travel time."
+        />
+        <Input
+          label="Price"
+          name="price"
+          inputMode="decimal"
+          defaultValue={service ? (service.priceCents / 100).toFixed(2) : ""}
+        />
+        <Choice label="Currency" name="currency" defaultValue={service?.currency ?? "USD"}>
+          {CURRENCIES.map((c) => (
+            <option key={c}>{c}</option>
           ))}
-        </div>
-        {errors.resourceIds && <span className="text-xs text-danger">{errors.resourceIds}</span>}
-      </fieldset>
+        </Choice>
+      </div>
+      {resources.length > 0 && (
+        <fieldset className="grid min-w-0 gap-1.5 text-sm [overflow-wrap:anywhere]">
+          <legend className="mb-1 font-medium">Who does it</legend>
+          <p className="text-xs text-muted-foreground">Leave all unticked for everyone.</p>
+          <div className="flex flex-wrap gap-x-4 gap-y-1">
+            {resources.map((r) => (
+              <label key={r.id} className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  name="resourceIds"
+                  value={r.id}
+                  defaultChecked={service?.resourceIds.includes(r.id)}
+                />
+                {r.name}
+              </label>
+            ))}
+          </div>
+          {errors.resourceIds && <span className="text-xs text-danger">{errors.resourceIds}</span>}
+        </fieldset>
+      )}
       <Textarea
         label="Description"
-        className="sm:col-span-2"
         name="description"
         rows={2}
         maxLength={1000}
         defaultValue={service?.description ?? ""}
       />
-      <ErrorText>{formError}</ErrorText>
-      <div className="flex gap-2 sm:col-span-2">
-        <SubmitButton size="sm">Save</SubmitButton>
+      <FormFooter error={formError}>
         <CancelButton
-          size="sm"
           onClick={() => {
             reset()
             setOpen(false)
           }}
         />
-      </div>
+        <SubmitButton>Save service</SubmitButton>
+      </FormFooter>
     </ActionForm>
   )
 }
@@ -668,13 +662,13 @@ export function ResourceEditor({
     )
 
   return (
-    <div className="grid gap-3">
+    <div className="grid w-full min-w-0 gap-3">
       {(open || !resource) && (
         <ActionForm
           pending={save.pending}
           errors={save.errors}
           noValidate
-          className="grid gap-3 rounded-lg border p-4 sm:grid-cols-2"
+          className="grid min-w-0 gap-4 sm:grid-cols-2"
           onSubmit={(e) => {
             e.preventDefault()
             const f = new FormData(e.currentTarget)
@@ -709,11 +703,15 @@ export function ResourceEditor({
               </option>
             ))}
           </Choice>
-          <ErrorText>{save.formError}</ErrorText>
-          <div className="flex gap-2 sm:col-span-2">
-            <SubmitButton size="sm">Save</SubmitButton>
-            <CancelButton size="sm" onClick={() => setOpen(false)} />
-          </div>
+          <FormFooter error={save.formError}>
+            <CancelButton
+              onClick={() => {
+                save.reset()
+                setOpen(false)
+              }}
+            />
+            <SubmitButton>Save</SubmitButton>
+          </FormFooter>
         </ActionForm>
       )}
       {resource && (
@@ -751,64 +749,81 @@ export function ResourceEditor({
               </ConfirmButton>
             </div>
           </div>
-          <div className="grid gap-1.5">
+          <div className="@container grid min-w-0 divide-y">
             {WEEKDAY_LABELS.map((label, wd) => {
               const dayRows = rows.map((r, i) => ({ ...r, i })).filter((r) => r.weekday === wd)
               return (
-                <div key={label} className="flex flex-wrap items-center gap-2 text-sm">
-                  <span className="w-24 text-muted-foreground">{label}</span>
-                  {dayRows.length === 0 && (
-                    <span className="text-xs text-muted-foreground">Closed</span>
-                  )}
-                  {dayRows.map((r) => (
-                    <span key={r.i} className="flex items-center gap-1">
-                      <input
-                        type="time"
-                        aria-label={`${label} start`}
-                        value={r.start}
-                        onChange={(e) =>
-                          setRows((rs) =>
-                            rs.map((x, j) => (j === r.i ? { ...x, start: e.target.value } : x)),
-                          )
-                        }
-                        className={cn(control, "h-8 w-28")}
-                      />
-                      –
-                      <input
-                        type="time"
-                        aria-label={`${label} end`}
-                        value={r.end}
-                        onChange={(e) =>
-                          setRows((rs) =>
-                            rs.map((x, j) => (j === r.i ? { ...x, end: e.target.value } : x)),
-                          )
-                        }
-                        className={cn(control, "h-8 w-28")}
-                      />
-                      <button
-                        type="button"
-                        aria-label={`Remove ${label} hours`}
-                        onClick={() => setRows((rs) => rs.filter((_, j) => j !== r.i))}
-                        className="rounded p-1 text-muted-foreground hover:text-danger"
+                <div
+                  key={label}
+                  className="grid min-w-0 items-center gap-1 py-2 text-sm @[36rem]:grid-cols-[14rem_minmax(0,1fr)] @[36rem]:gap-4"
+                >
+                  <div className="flex items-center gap-2">
+                    <span className="font-medium">{label}</span>
+                    {dayRows.length === 0 && (
+                      <span className="text-xs text-muted-foreground">Closed</span>
+                    )}
+                    <button
+                      type="button"
+                      aria-label={`Add hours for ${label}`}
+                      className="ml-auto inline-flex h-8 items-center gap-1 rounded-md px-2 text-xs font-medium hover:bg-accent"
+                      onClick={() =>
+                        setRows((rs) => [...rs, { weekday: wd, start: "09:00", end: "17:00" }])
+                      }
+                    >
+                      <Plus className="size-3.5" aria-hidden /> Add hours
+                    </button>
+                  </div>
+                  <div className="grid min-w-0 gap-2 empty:hidden">
+                    {dayRows.map((r) => (
+                      <span
+                        key={r.i}
+                        className="grid min-w-0 max-w-sm grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto] items-center gap-1"
                       >
-                        <X className="size-3.5" />
-                      </button>
-                    </span>
-                  ))}
-                  <button
-                    type="button"
-                    className="text-xs text-muted-foreground underline hover:text-foreground"
-                    onClick={() =>
-                      setRows((rs) => [...rs, { weekday: wd, start: "09:00", end: "17:00" }])
-                    }
-                  >
-                    add hours
-                  </button>
+                        <input
+                          type="time"
+                          aria-label={`${label} start`}
+                          value={r.start}
+                          onChange={(e) =>
+                            setRows((rs) =>
+                              rs.map((x, j) => (j === r.i ? { ...x, start: e.target.value } : x)),
+                            )
+                          }
+                          className={cn(control, "h-9 px-1 @[20rem]:px-2")}
+                        />
+                        –
+                        <input
+                          type="time"
+                          aria-label={`${label} end`}
+                          value={r.end}
+                          onChange={(e) =>
+                            setRows((rs) =>
+                              rs.map((x, j) => (j === r.i ? { ...x, end: e.target.value } : x)),
+                            )
+                          }
+                          className={cn(control, "h-9 px-1 @[20rem]:px-2")}
+                        />
+                        <button
+                          type="button"
+                          aria-label={`Remove ${label} hours`}
+                          onClick={() => setRows((rs) => rs.filter((_, j) => j !== r.i))}
+                          className="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-danger"
+                        >
+                          <X className="size-3.5" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
                 </div>
               )
             })}
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center justify-end gap-3">
+            <ErrorText>{hoursSave.formError ?? Object.values(hoursSave.errors)[0]}</ErrorText>
+            {savedHours && hoursSave.ok && (
+              <span role="status" className="text-xs text-success">
+                Saved
+              </span>
+            )}
             <ConfirmButton
               confirmation={{
                 title: `Change booking hours for ${resource.name}?`,
@@ -827,10 +842,6 @@ export function ResourceEditor({
             >
               Save hours
             </ConfirmButton>
-            {savedHours && hoursSave.ok && <span className="text-xs text-success">Saved</span>}
-            {Object.values(hoursSave.errors)[0] && (
-              <span className="text-xs text-danger">{Object.values(hoursSave.errors)[0]}</span>
-            )}
           </div>
         </>
       )}
@@ -881,12 +892,9 @@ export function TimeOffForm({ resources }: { resources: Option[] }) {
       <Input label="Reason" name="reason" maxLength={200} placeholder="Holiday, training…" />
       <DateTimeField label="From" name="startsAt" />
       <DateTimeField label="Until" name="endsAt" />
-      <ErrorText>{formError}</ErrorText>
-      <div className="sm:col-span-2">
-        <SubmitButton size="sm" variant="ghost">
-          Add time off
-        </SubmitButton>
-      </div>
+      <FormFooter error={formError}>
+        <SubmitButton>Add time off</SubmitButton>
+      </FormFooter>
     </ActionForm>
   )
 }

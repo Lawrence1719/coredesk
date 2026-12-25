@@ -4,7 +4,7 @@ import { CURRENCIES, type JobStatus, STATUS_LABELS } from "@templates/jobs/defin
 import { Button } from "@templates/ui/button"
 import { cn } from "@templates/ui/cn"
 import { ConfirmButton, confirm, confirmForm, prompt } from "@templates/ui/confirm"
-import { ActionForm, Choice, ErrorText, FormActions, Input, SubmitButton } from "@templates/ui/form"
+import { ActionForm, Choice, ErrorText, FormFooter, Input, SubmitButton } from "@templates/ui/form"
 import { useState } from "react"
 import {
   addOtherCostAction,
@@ -254,11 +254,10 @@ export function JobForm({
       <ErrorText>
         {Object.keys(errors).length ? "Please fix the highlighted fields." : formError}
       </ErrorText>
-      <FormActions>
-        <SubmitButton>{id ? "Save" : "Create job"}</SubmitButton>
+      <FormFooter saved={ok && !!id}>
         {!id && <EditorCancel href="/jobs" />}
-        {ok && id && <span className="text-sm text-success">Saved</span>}
-      </FormActions>
+        <SubmitButton>{id ? "Save" : "Create job"}</SubmitButton>
+      </FormFooter>
     </ActionForm>
   )
 }

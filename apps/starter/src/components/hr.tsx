@@ -17,7 +17,7 @@ import {
   ActionForm,
   Choice,
   ErrorText,
-  FormActions,
+  FormFooter,
   Input,
   Select,
   SubmitButton,
@@ -222,17 +222,17 @@ export function LeaveForm({ types, employeeId }: { types: Option[]; employeeId?:
       <ErrorText>{errors.halfDay}</ErrorText>
       <Input label="Reason (optional)" name="reason" maxLength={500} />
       <ErrorText>{formError}</ErrorText>
-      <FormActions>
-        <SubmitButton>{employeeId ? "Record approved leave" : "Ask for leave"}</SubmitButton>
-        {ok && (
-          <span className="text-sm text-success">
-            {employeeId ? "Recorded" : "Sent for approval"}
-          </span>
-        )}
-      </FormActions>
       <p className="text-xs text-muted-foreground">
         Only work days count; weekends and holidays are skipped.
       </p>
+      <FormFooter>
+        {ok && (
+          <span role="status" className="text-sm text-success">
+            {employeeId ? "Recorded" : "Sent for approval"}
+          </span>
+        )}
+        <SubmitButton>{employeeId ? "Record approved leave" : "Ask for leave"}</SubmitButton>
+      </FormFooter>
     </ActionForm>
   )
 }
@@ -558,7 +558,7 @@ export function EmployeeForm({
       pending={pending}
       errors={errors}
       noValidate
-      className="grid gap-6"
+      className="@container grid min-w-0 gap-6"
       onSubmit={async (e) => {
         e.preventDefault()
         const f = new FormData(e.currentTarget)
@@ -594,8 +594,8 @@ export function EmployeeForm({
         )
       }}
     >
-      <section className="grid gap-4 sm:grid-cols-2">
-        <h2 className="font-semibold sm:col-span-2">Work details</h2>
+      <section className="grid min-w-0 gap-4 sm:grid-cols-2 @[48rem]:grid-cols-3">
+        <h2 className="col-span-full font-semibold">Work details</h2>
         <Input label="Name" name="name" defaultValue={initial.name} maxLength={120} />
         <Input label="Job title" name="jobTitle" defaultValue={initial.jobTitle} maxLength={120} />
         <Input label="Work email" name="workEmail" type="email" defaultValue={initial.workEmail} />
@@ -653,8 +653,8 @@ export function EmployeeForm({
         )}
       </section>
 
-      <section className="grid gap-4 rounded-xl border border-dashed p-4 sm:grid-cols-2">
-        <div className="sm:col-span-2">
+      <section className="grid min-w-0 gap-4 rounded-xl border p-4 sm:grid-cols-2 sm:p-6 @[48rem]:grid-cols-3">
+        <div className="col-span-full">
           <h2 className="font-semibold">Private</h2>
           <p className="text-sm text-muted-foreground">Only people who manage HR can see these.</p>
         </div>
@@ -690,6 +690,7 @@ export function EmployeeForm({
           maxLength={120}
         />
         <Input
+          className="@[48rem]:col-span-2"
           label="Emergency phone"
           name="emergencyContactPhone"
           defaultValue={initial.emergencyContactPhone}
@@ -700,23 +701,14 @@ export function EmployeeForm({
           name="privateNotes"
           defaultValue={initial.privateNotes}
           maxLength={2000}
-          className="sm:col-span-2"
+          className="col-span-full"
         />
       </section>
 
       <ErrorText>{formError}</ErrorText>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <FormActions>
-          <SubmitButton disabled={pending || del.pending}>
-            {id ? "Save changes" : "Add employee"}
-          </SubmitButton>
-          <EditorCancel
-            disabled={pending || del.pending}
-            href={id ? `/hr/employees/${id}` : "/hr"}
-          />
-        </FormActions>
+      <FormFooter>
         {id && (
-          <span className="grid gap-1 text-right">
+          <span className="mr-auto grid gap-1">
             <Button
               type="button"
               variant="danger"
@@ -741,7 +733,12 @@ export function EmployeeForm({
             <ErrorText>{del.formError}</ErrorText>
           </span>
         )}
-      </div>
+
+        <EditorCancel disabled={pending || del.pending} href={id ? `/hr/employees/${id}` : "/hr"} />
+        <SubmitButton disabled={pending || del.pending}>
+          {id ? "Save changes" : "Add employee"}
+        </SubmitButton>
+      </FormFooter>
     </ActionForm>
   )
 }
@@ -792,11 +789,14 @@ export function HrSettingsForm({
         )
       }}
     >
-      <fieldset className="grid gap-1.5 text-sm">
+      <fieldset className="grid min-w-0 gap-1.5 text-sm">
         <legend className="mb-1.5 font-medium">Work days</legend>
-        <div className="flex flex-wrap gap-2">
+        <div className="grid grid-cols-3 gap-2 min-[390px]:grid-cols-4 sm:grid-cols-7">
           {WEEKDAYS.map((d) => (
-            <label key={d} className="flex items-center gap-1.5 rounded-md border px-2.5 py-1.5">
+            <label
+              key={d}
+              className="flex min-h-9 cursor-pointer items-center justify-center gap-1.5 rounded-md border px-1 has-checked:bg-accent"
+            >
               <input
                 type="checkbox"
                 name="workDays"
@@ -831,10 +831,9 @@ export function HrSettingsForm({
         />
       </div>
       <ErrorText>{formError}</ErrorText>
-      <FormActions>
+      <FormFooter saved={ok}>
         <SubmitButton>Save settings</SubmitButton>
-        {ok && <span className="text-sm text-success">Saved</span>}
-      </FormActions>
+      </FormFooter>
     </ActionForm>
   )
 }
@@ -850,12 +849,12 @@ export function DepartmentEditor({
   const { pending, submit, errors, formError } = useModuleAction<HrResult>()
   const del = useModuleAction<HrResult>()
   return (
-    <div className="grid gap-3">
+    <div className="grid min-w-0 gap-4">
       <ActionForm
         pending={pending}
         errors={errors}
         noValidate
-        className="flex flex-wrap items-end gap-2"
+        className="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-start"
         onSubmit={(e) => {
           e.preventDefault()
           const form = e.currentTarget
@@ -866,13 +865,16 @@ export function DepartmentEditor({
         }}
       >
         <Input label="New department" name="name" maxLength={80} className="min-w-0 flex-1" />
-        <SubmitButton variant="ghost">Add</SubmitButton>
+        <SubmitButton className="sm:mt-6.5">Add department</SubmitButton>
       </ActionForm>
       <ErrorText>{formError ?? del.formError}</ErrorText>
-      <ul className="divide-y text-sm">
+      <ul className="divide-y text-sm [overflow-wrap:anywhere] empty:hidden">
         {departments.map((d) => (
-          <li key={d.id} className="flex items-center justify-between py-2">
-            <span className="min-w-0 flex-1">
+          <li
+            key={d.id}
+            className="grid grid-cols-[1fr_auto] items-center gap-2 py-2 sm:grid-cols-[1fr_11rem_auto]"
+          >
+            <span className="col-span-full min-w-0 sm:col-span-1">
               {d.name}{" "}
               <span className="text-muted-foreground">
                 · {d.people} {d.people === 1 ? "person" : "people"}
@@ -881,7 +883,7 @@ export function DepartmentEditor({
             <Select
               aria-label={`Head of ${d.name}`}
               title="Approves this department's requests when a rule asks for the department head"
-              className="mr-2 h-8 max-w-44"
+              className="h-8 w-full"
               value={d.headEmployeeId ?? ""}
               disabled={del.pending}
               onChange={async (e) => {
@@ -939,12 +941,12 @@ export function LeaveTypeEditor({
   const { pending, submit, errors, formError } = useModuleAction<HrResult>()
   const toggle = useModuleAction<HrResult>()
   return (
-    <div className="grid gap-3">
+    <div className="grid min-w-0 gap-4">
       <ActionForm
         pending={pending}
         errors={errors}
         noValidate
-        className="grid gap-3 sm:grid-cols-[1fr_8rem_auto_auto] sm:items-end"
+        className="grid gap-4 sm:grid-cols-[1fr_minmax(9rem,0.6fr)_auto_auto] sm:items-start"
         onSubmit={(e) => {
           e.preventDefault()
           const form = e.currentTarget
@@ -967,15 +969,15 @@ export function LeaveTypeEditor({
           inputMode="decimal"
           placeholder="Blank = no limit"
         />
-        <label className="flex h-9 items-center gap-2 text-sm">
+        <label className="flex h-9 items-center gap-2 text-sm sm:mt-6.5">
           <input type="checkbox" name="paid" defaultChecked className="size-4" /> Paid
         </label>
-        <SubmitButton variant="ghost">Add</SubmitButton>
+        <SubmitButton className="sm:mt-6.5">Add leave type</SubmitButton>
       </ActionForm>
       <ErrorText>{formError ?? toggle.formError}</ErrorText>
-      <ul className="divide-y text-sm">
+      <ul className="divide-y text-sm [overflow-wrap:anywhere] empty:hidden">
         {types.map((t) => (
-          <li key={t.id} className="flex items-center justify-between py-2">
+          <li key={t.id} className="flex items-center justify-between gap-2 py-2">
             <span className={cn(t.status === "archived" && "text-muted-foreground line-through")}>
               {t.name}{" "}
               <span className="text-muted-foreground">
@@ -1017,12 +1019,12 @@ export function HolidayEditor({
   const del = useModuleAction<HrResult>()
   const fmt = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" })
   return (
-    <div className="grid gap-3">
+    <div className="grid min-w-0 gap-4">
       <ActionForm
         pending={pending}
         errors={errors}
         noValidate
-        className="grid gap-3 sm:grid-cols-[10rem_1fr_auto] sm:items-end"
+        className="grid gap-4 sm:grid-cols-[1fr_2fr_auto] sm:items-start"
         onSubmit={(e) => {
           e.preventDefault()
           const form = e.currentTarget
@@ -1035,12 +1037,12 @@ export function HolidayEditor({
       >
         <Input label="Date" name="day" type="date" />
         <Input label="Holiday" name="name" maxLength={80} />
-        <SubmitButton variant="ghost">Add</SubmitButton>
+        <SubmitButton className="sm:mt-6.5">Add holiday</SubmitButton>
       </ActionForm>
       <ErrorText>{formError}</ErrorText>
-      <ul className="divide-y text-sm">
+      <ul className="divide-y text-sm [overflow-wrap:anywhere] empty:hidden">
         {holidays.map((h) => (
-          <li key={h.id} className="flex items-center justify-between py-2">
+          <li key={h.id} className="flex items-center justify-between gap-2 py-2">
             <span>
               <span className="tabular-nums">{fmt.format(new Date(`${h.day}T00:00:00Z`))}</span> ·{" "}
               {h.name}

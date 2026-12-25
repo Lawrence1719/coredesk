@@ -19,6 +19,7 @@ import {
   Choice,
   ErrorText,
   FormActions,
+  FormFooter,
   Input,
   SubmitButton,
   Textarea,
@@ -139,20 +140,13 @@ export function SupplierForm({ id, initial }: { id: string | null; initial: Supp
         )
       }}
     >
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2">
         <Input label="Name" name="name" defaultValue={initial.name} maxLength={120} />
         <Input label="Email" name="email" type="email" defaultValue={initial.email} />
         <Input label="Phone" name="phone" defaultValue={initial.phone} maxLength={40} />
         <Input label="Tax ID" name="taxId" defaultValue={initial.taxId} maxLength={60} />
-        <AddressEditor
-          label="Addresses"
-          initial={initial.addressBook}
-          legacy={initial.address}
-          multiple
-          error={errors.addressBook ?? errors.address}
-        />
       </div>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-3">
         <Input
           label="Pays after (days)"
           name="paymentTermsDays"
@@ -175,13 +169,19 @@ export function SupplierForm({ id, initial }: { id: string | null; initial: Supp
           ))}
         </Choice>
       </div>
+      <AddressEditor
+        label="Addresses"
+        initial={initial.addressBook}
+        legacy={initial.address}
+        multiple
+        error={errors.addressBook ?? errors.address}
+      />
       <Input label="Notes" name="notes" defaultValue={initial.notes} maxLength={2000} />
       <ErrorText>{formError}</ErrorText>
-      <FormActions>
-        <SubmitButton>{id ? "Save" : "Add supplier"}</SubmitButton>
+      <FormFooter saved={ok && !!id}>
         {!id && <EditorCancel href="/purchasing/suppliers" />}
-        {ok && id && <span className="text-sm text-success">Saved</span>}
-      </FormActions>
+        <SubmitButton>{id ? "Save" : "Add supplier"}</SubmitButton>
+      </FormFooter>
     </ActionForm>
   )
 }
@@ -706,7 +706,7 @@ export function RequestEditor({
       <ErrorText>
         {Object.keys(errors).length ? "Please fix the highlighted fields." : formError}
       </ErrorText>
-      <div className="grid grid-cols-2 items-center gap-2 @min-[25rem]:flex @min-[25rem]:flex-wrap">
+      <div className="grid grid-cols-2 items-center justify-end gap-2 border-t pt-4 @min-[25rem]:flex @min-[25rem]:flex-wrap">
         {id ? (
           <SubmitButton>Save</SubmitButton>
         ) : (
@@ -1100,11 +1100,10 @@ export function PurchaseOrderEditor({
       <ErrorText>
         {Object.keys(errors).length ? "Please fix the highlighted fields." : formError}
       </ErrorText>
-      <FormActions>
-        <SubmitButton>{id ? "Save" : "Create order"}</SubmitButton>
+      <FormFooter saved={ok && !!id}>
         {!id && <EditorCancel href="/purchasing/orders" />}
-        {ok && id && <span className="text-sm text-success">Saved</span>}
-      </FormActions>
+        <SubmitButton>{id ? "Save" : "Create order"}</SubmitButton>
+      </FormFooter>
     </ActionForm>
   )
 }

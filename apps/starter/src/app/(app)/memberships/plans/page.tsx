@@ -17,25 +17,24 @@ export default async function PlansPage() {
     getMembershipSettings(ctx),
   ])
   return (
-    <div className="mx-auto grid w-full max-w-3xl gap-6">
+    <div className="grid min-w-0 gap-6">
       <PageHeader
-        title="Plans"
+        title="Membership plans"
         description="What people can sign up for, and how check-ins and reminders work."
       />
-      <Card className="grid gap-4 p-5">
-        <h2 className="font-semibold">Plans</h2>
+      <Card className="grid min-w-0 gap-5 p-4 sm:p-6">
         {plans.length > 0 && (
-          <ul className="divide-y border-b">
+          <ul aria-label="Existing plans" className="divide-y border-b [overflow-wrap:anywhere]">
             {plans.map((p) => (
               <PlanRowItem key={p.id} plan={p} />
             ))}
           </ul>
         )}
-        <h3 className="text-sm font-medium">Add a plan</h3>
+        <h2 className="font-semibold">Add a plan</h2>
         <PlanForm />
       </Card>
-      <Card className="grid gap-4 p-5">
-        <h2 className="font-semibold">Settings</h2>
+      <Card className="grid min-w-0 gap-5 p-4 sm:p-6">
+        <h2 className="font-semibold">Check-ins and reminders</h2>
         <MembershipSettingsForm
           initial={{
             timeZone: settings.timeZone,

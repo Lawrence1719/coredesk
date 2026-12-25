@@ -34,7 +34,7 @@ export default async function NewBookingPage() {
   const canSetUp =
     (services.length === 0 || resources.length === 0) && (await can({ booking: ["manage"] }))
   return (
-    <div className="mx-auto grid w-full max-w-3xl gap-6">
+    <div className="grid min-w-0 gap-6">
       <PageHeader title="New booking" />
       {services.length === 0 || resources.length === 0 ? (
         <EmptyState
@@ -52,7 +52,7 @@ export default async function NewBookingPage() {
           }
         />
       ) : (
-        <Card>
+        <Card className="min-w-0 p-4 sm:p-6">
           <StaffBookingForm
             services={services}
             resources={resources}

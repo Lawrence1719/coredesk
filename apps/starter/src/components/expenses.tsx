@@ -8,7 +8,7 @@ import {
   STATUS_LABELS,
 } from "@templates/expenses/definitions"
 import { ConfirmButton, confirmForm } from "@templates/ui/confirm"
-import { ActionForm, Choice, ErrorText, Input, SubmitButton } from "@templates/ui/form"
+import { ActionForm, Choice, ErrorText, FormFooter, Input, SubmitButton } from "@templates/ui/form"
 import { useRouter } from "next/navigation"
 import { useState, useTransition } from "react"
 import {
@@ -44,7 +44,7 @@ export function ExpenseForm({
       pending={pending}
       errors={errors}
       noValidate
-      className="grid gap-3"
+      className="@container grid min-w-0 gap-4"
       onSubmit={async (e) => {
         e.preventDefault()
         const form = e.currentTarget
@@ -97,7 +97,7 @@ export function ExpenseForm({
           ))}
         </Choice>
       </div>
-      <div className="grid gap-2 min-[390px]:grid-cols-2">
+      <div className="grid gap-3 @[19rem]:grid-cols-2">
         <Input label="Date" name="spentOn" type="date" defaultValue={spentOn ?? todayLocal()} />
         <Choice label="Paid by" name="paidVia" defaultValue="card">
           {EXPENSE_PAID_VIA.map((p) => (
@@ -130,7 +130,9 @@ export function ExpenseForm({
           {result.status === "approved" ? "Recorded as money out." : "Sent for approval."}
         </p>
       )}
-      <SubmitButton>Record expense</SubmitButton>
+      <FormFooter>
+        <SubmitButton>Record expense</SubmitButton>
+      </FormFooter>
     </ActionForm>
   )
 }

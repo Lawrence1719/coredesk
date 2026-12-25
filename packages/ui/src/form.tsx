@@ -4,7 +4,7 @@ import { type ReactNode, useId } from "react"
 import { cn } from "./cn"
 import { DatePicker } from "./date-picker"
 import { DateTimePicker } from "./date-time-picker"
-import { useFieldError } from "./form-actions"
+import { FormActions, useFieldError } from "./form-actions"
 import { Select, type SelectProps } from "./select"
 
 export { ActionForm, CancelButton, FormActions, SubmitButton } from "./form-actions"
@@ -176,6 +176,31 @@ export function Textarea({
         />
       )}
     </Labeled>
+  )
+}
+
+/** Keep feedback and final actions out of the field grid, even in a narrow dialog. */
+export function FormFooter({
+  children,
+  error,
+  saved,
+}: {
+  children: ReactNode
+  error?: string | null
+  saved?: boolean
+}) {
+  return (
+    <div className="@container col-span-full grid min-w-0 gap-3 border-t pt-4">
+      <ErrorText>{error}</ErrorText>
+      <FormActions className="justify-end gap-2 @max-[26rem]:[&>button:only-of-type]:w-full @max-[15rem]:[&>button]:w-full">
+        {saved && (
+          <span role="status" className="text-sm text-success">
+            Saved
+          </span>
+        )}
+        {children}
+      </FormActions>
+    </div>
   )
 }
 

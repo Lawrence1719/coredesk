@@ -18,9 +18,9 @@ export default async function EditProductPage({ params }: PageProps<"/inventory/
     throw e
   })
   return (
-    <div className="mx-auto grid w-full max-w-2xl gap-6">
+    <div className="grid min-w-0 gap-6">
       <PageHeader title={`Edit ${props.initial.name}`} />
-      <Card>
+      <Card className="min-w-0 p-4 sm:p-6">
         <ProductForm {...props} />
       </Card>
     </div>

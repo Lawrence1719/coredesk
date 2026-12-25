@@ -20,7 +20,7 @@ import {
   Choice,
   control,
   ErrorText,
-  FormActions,
+  FormFooter,
   Input,
   SubmitButton,
 } from "@templates/ui/form"
@@ -339,12 +339,12 @@ export function StartMembershipForm({
         invoice when it ends
       </label>
       <ErrorText>{formError}</ErrorText>
-      <FormActions>
-        <SubmitButton>
+      <FormFooter>
+        <EditorCancel href="/memberships" />
+        <SubmitButton className="h-auto min-h-9 max-w-full py-2 [overflow-wrap:anywhere]">
           {`Start membership${plan ? ` · ${formatMoney(plan.priceCents, plan.currency)}` : ""}`}
         </SubmitButton>
-        <EditorCancel href="/memberships" />
-      </FormActions>
+      </FormFooter>
     </ActionForm>
   )
 }
@@ -606,7 +606,7 @@ export function PlanForm({ plan, onDone }: { plan?: PlanRow; onDone?: () => void
       pending={pending}
       errors={errors}
       noValidate
-      className="grid gap-3 sm:grid-cols-2"
+      className="@container grid min-w-0 gap-4"
       onSubmit={(e) => {
         e.preventDefault()
         const form = e.currentTarget
@@ -630,69 +630,69 @@ export function PlanForm({ plan, onDone }: { plan?: PlanRow; onDone?: () => void
         )
       }}
     >
-      <Input label="Plan name" name="name" defaultValue={plan?.name} maxLength={80} />
-      <div className="grid grid-cols-[1fr_6rem] gap-2">
-        <Input
-          label="Price"
-          name="price"
-          inputMode="decimal"
-          defaultValue={plan ? (plan.priceCents / 100).toFixed(2) : ""}
-        />
-        <Choice label="Currency" name="currency" defaultValue={plan?.currency ?? "USD"}>
-          {CURRENCIES.map((c) => (
-            <option key={c}>{c}</option>
-          ))}
-        </Choice>
+      <div className="grid min-w-0 gap-4 @[30rem]:grid-cols-2">
+        <Input label="Plan name" name="name" defaultValue={plan?.name} maxLength={80} />
+        <div className="grid grid-cols-[1fr_6rem] gap-2">
+          <Input
+            label="Price"
+            name="price"
+            inputMode="decimal"
+            defaultValue={plan ? (plan.priceCents / 100).toFixed(2) : ""}
+          />
+          <Choice label="Currency" name="currency" defaultValue={plan?.currency ?? "USD"}>
+            {CURRENCIES.map((c) => (
+              <option key={c}>{c}</option>
+            ))}
+          </Choice>
+        </div>
       </div>
-      <div className="grid grid-cols-[5rem_1fr] gap-2">
+      <div className="grid min-w-0 gap-4 @[34rem]:grid-cols-3">
+        <div className="grid grid-cols-[5rem_1fr] gap-2">
+          <Input
+            label="Every"
+            name="periodCount"
+            inputMode="numeric"
+            defaultValue={String(plan?.periodCount ?? 1)}
+          />
+          <Choice label="Period" name="periodUnit" defaultValue={plan?.periodUnit ?? "month"}>
+            {PERIOD_UNITS.map((u) => (
+              <option key={u} value={u}>
+                {u}(s)
+              </option>
+            ))}
+          </Choice>
+        </div>
         <Input
-          label="Every"
-          name="periodCount"
+          label="Visits per period"
+          name="visitLimit"
           inputMode="numeric"
-          defaultValue={String(plan?.periodCount ?? 1)}
+          placeholder="Blank = unlimited"
+          defaultValue={plan?.visitLimit ? String(plan.visitLimit) : ""}
         />
-        <Choice label="Period" name="periodUnit" defaultValue={plan?.periodUnit ?? "month"}>
-          {PERIOD_UNITS.map((u) => (
-            <option key={u} value={u}>
-              {u}(s)
-            </option>
-          ))}
-        </Choice>
+        <Input
+          label="Till discount (%)"
+          name="tillDiscount"
+          inputMode="decimal"
+          placeholder="Blank = none"
+          hint="Members get this off at the point of sale"
+          defaultValue={plan?.tillDiscountBp ? String(plan.tillDiscountBp / 100) : ""}
+        />
       </div>
-      <Input
-        label="Visits per period"
-        name="visitLimit"
-        inputMode="numeric"
-        placeholder="Blank = unlimited"
-        defaultValue={plan?.visitLimit ? String(plan.visitLimit) : ""}
-      />
-      <Input
-        label="Till discount (%)"
-        name="tillDiscount"
-        inputMode="decimal"
-        placeholder="Blank = none"
-        hint="Members get this off at the point of sale"
-        defaultValue={plan?.tillDiscountBp ? String(plan.tillDiscountBp / 100) : ""}
-      />
       <Input
         label="Description"
         name="description"
         maxLength={500}
         defaultValue={plan?.description ?? ""}
-        className="sm:col-span-2"
       />
-      <FormActions className="sm:col-span-2">
-        <SubmitButton variant={plan ? "primary" : "ghost"}>
-          {plan ? "Save plan" : "Add plan"}
-        </SubmitButton>
+      {plan && (
+        <p className="col-span-full text-xs text-muted-foreground">
+          Price changes apply from each member's next renewal.
+        </p>
+      )}
+      <FormFooter error={formError}>
         {plan && onDone && <CancelButton onClick={onDone} />}
-        {plan && (
-          <span className="text-xs text-muted-foreground">
-            Price changes apply from each member's next renewal.
-          </span>
-        )}
-        <ErrorText>{formError}</ErrorText>
-      </FormActions>
+        <SubmitButton>{plan ? "Save plan" : "Add plan"}</SubmitButton>
+      </FormFooter>
     </ActionForm>
   )
 }
@@ -752,7 +752,7 @@ export function MembershipSettingsForm({
       pending={pending}
       errors={errors}
       noValidate
-      className="grid gap-4 sm:grid-cols-3"
+      className="grid min-w-0 gap-4 sm:grid-cols-3"
       onSubmit={async (e) => {
         e.preventDefault()
         const f = new FormData(e.currentTarget)
@@ -774,24 +774,23 @@ export function MembershipSettingsForm({
     >
       <Input label="Time zone" name="timeZone" defaultValue={initial.timeZone} />
       <Input
-        label="Ignore repeat scans for (minutes)"
+        label="Scan delay (minutes)"
+        hint="Ignore repeat scans for this long."
         name="cooldown"
         inputMode="numeric"
         defaultValue={String(initial.checkInCooldownMinutes)}
         error={errors.checkInCooldownMinutes}
       />
       <Input
-        label="Renewal reminder (days before)"
+        label="Renewal reminder"
         name="reminderDays"
         inputMode="numeric"
         defaultValue={String(initial.reminderDays)}
-        hint="0 turns reminders off"
+        hint="Days before renewal. Use 0 to turn it off."
       />
-      <FormActions className="sm:col-span-3">
+      <FormFooter saved={result?.ok} error={formError}>
         <SubmitButton>Save settings</SubmitButton>
-        {result?.ok && <span className="text-sm text-success">Saved</span>}
-        <ErrorText>{formError}</ErrorText>
-      </FormActions>
+      </FormFooter>
     </ActionForm>
   )
 }

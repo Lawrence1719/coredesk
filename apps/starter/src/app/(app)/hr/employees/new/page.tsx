@@ -17,7 +17,7 @@ export default async function NewEmployeePage() {
     getHrSettings(ctx),
   ])
   return (
-    <div className="mx-auto grid w-full max-w-3xl gap-6">
+    <div className="grid min-w-0 gap-6">
       <PageHeader
         title="Add employee"
         description="Link their app account so they can clock in and ask for leave."

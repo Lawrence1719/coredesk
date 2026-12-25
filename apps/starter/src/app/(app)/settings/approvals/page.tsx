@@ -20,7 +20,7 @@ export default async function ApprovalRulesPage() {
     getFeatures(orgId),
   ])
   return (
-    <div className="mx-auto grid w-full max-w-3xl gap-6">
+    <div className="grid min-w-0 gap-6">
       <PageHeader
         title="Approval rules"
         description="When something needs a sign-off, and who gives it. The most specific matching rule wins: department, then category, then the highest amount."
@@ -34,12 +34,12 @@ export default async function ApprovalRulesPage() {
           .
         </Card>
       )}
-      <Card className="grid gap-4 p-5">
+      <Card className="grid min-w-0 gap-5 p-4 sm:p-6">
         <h2 className="font-semibold">Rules</h2>
         <RuleList rules={rules} options={options} />
       </Card>
       {options.docTypes.length > 0 && (
-        <Card className="grid gap-4 p-5">
+        <Card className="grid min-w-0 gap-5 p-4 sm:p-6">
           <div>
             <h2 className="font-semibold">New rule</h2>
             <p className="text-sm text-muted-foreground">

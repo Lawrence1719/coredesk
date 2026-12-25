@@ -22,7 +22,7 @@ import {
   Choice,
   control,
   ErrorText,
-  FormActions,
+  FormFooter,
   Input,
   Select,
   SubmitButton,
@@ -356,19 +356,14 @@ export function InvoiceEditor({
         ))}
       </div>
 
-      <FormActions>
-        <SubmitButton disabled={pending || deleting}>
-          {id || quick ? "Save draft" : `Create ${kind}`}
-        </SubmitButton>
-        {!id && <EditorCancel href={kind === "quote" ? "/invoices?kind=quote" : "/invoices"} />}
-        <ErrorText>
-          {Object.keys(errors).length ? "Please fix the highlighted fields." : formError}
-        </ErrorText>
+      <FormFooter
+        error={Object.keys(errors).length ? "Please fix the highlighted fields." : formError}
+      >
         {id && canDelete && (
           <Button
             type="button"
             variant="danger"
-            className="ml-auto"
+            className="mr-auto"
             disabled={pending || deleting}
             onClick={async () => {
               if (
@@ -387,7 +382,11 @@ export function InvoiceEditor({
             <Trash2 /> Delete draft
           </Button>
         )}
-      </FormActions>
+        {!id && <EditorCancel href={kind === "quote" ? "/invoices?kind=quote" : "/invoices"} />}
+        <SubmitButton disabled={pending || deleting}>
+          {id || quick ? "Save draft" : `Create ${kind}`}
+        </SubmitButton>
+      </FormFooter>
     </ActionForm>
   )
 }
@@ -613,7 +612,9 @@ export function PaymentForm({
         <Input label="Reference" name="reference" maxLength={100} placeholder="Optional" />
       </div>
       <ErrorText>{formError}</ErrorText>
-      <SubmitButton pendingLabel="Recording…">Record payment</SubmitButton>
+      <FormFooter>
+        <SubmitButton pendingLabel="Recording…">Record payment</SubmitButton>
+      </FormFooter>
     </ActionForm>
   )
 }
@@ -658,7 +659,6 @@ export function SettingsForm({ initial }: { initial: Record<keyof SettingsInput,
       label={labelText}
       error={errors[name]}
       hint={hint}
-      className="sm:col-span-2"
       name={name}
       rows={3}
       maxLength={1000}
@@ -670,7 +670,7 @@ export function SettingsForm({ initial }: { initial: Record<keyof SettingsInput,
       pending={pending}
       errors={errors}
       noValidate
-      className="grid gap-5 sm:grid-cols-2"
+      className="@container grid min-w-0 gap-5"
       onChange={() => setSaved(false)}
       onSubmit={async (e) => {
         e.preventDefault()
@@ -689,66 +689,82 @@ export function SettingsForm({ initial }: { initial: Record<keyof SettingsInput,
         )
       }}
     >
-      <Input label="Invoice prefix" name="invoicePrefix" defaultValue={initial.invoicePrefix} />
-      <Input
-        label="Next invoice number"
-        name="nextInvoiceNumber"
-        type="number"
-        min={1}
-        defaultValue={initial.nextInvoiceNumber}
-        hint="Can only go up, so numbers are never reused."
-      />
-      <Input label="Quote prefix" name="quotePrefix" defaultValue={initial.quotePrefix} />
-      <Input
-        label="Next quote number"
-        name="nextQuoteNumber"
-        type="number"
-        min={1}
-        defaultValue={initial.nextQuoteNumber}
-      />
-      <Input
-        label="Payment due after (days)"
-        name="defaultDueDays"
-        type="number"
-        min={0}
-        defaultValue={initial.defaultDueDays}
-      />
-      <Input
-        label="Default tax rate (%)"
-        name="defaultTaxRate"
-        inputMode="decimal"
-        defaultValue={initial.defaultTaxRate}
-      />
-      <Choice
-        label="Default currency"
-        name="defaultCurrency"
-        defaultValue={initial.defaultCurrency}
-      >
-        {CURRENCIES.map((c) => (
-          <option key={c}>{c}</option>
-        ))}
-      </Choice>
-      <Input
-        label="Business name on documents"
-        name="businessName"
-        defaultValue={initial.businessName}
-      />
-      {area(
-        "businessDetails",
-        "Your address and tax number",
-        "Shown under your name on every document.",
-      )}
-      {area(
-        "paymentInstructions",
-        "How to pay",
-        "Bank details, payment link or other instructions. Shown on invoices.",
-      )}
-      {area("footer", "Footer")}
-      <FormActions className="sm:col-span-2">
+      <div className="grid min-w-0 gap-6 @[50rem]:grid-cols-2">
+        <div className="grid min-w-0 content-start gap-6">
+          <section className="grid gap-4 @[25rem]:grid-cols-2">
+            <h2 className="col-span-full font-semibold">Document numbering</h2>
+            <Input
+              label="Invoice prefix"
+              name="invoicePrefix"
+              defaultValue={initial.invoicePrefix}
+            />
+            <Input
+              label="Next invoice number"
+              name="nextInvoiceNumber"
+              type="number"
+              min={1}
+              defaultValue={initial.nextInvoiceNumber}
+              hint="Can only go up, so numbers are never reused."
+            />
+            <Input label="Quote prefix" name="quotePrefix" defaultValue={initial.quotePrefix} />
+            <Input
+              label="Next quote number"
+              name="nextQuoteNumber"
+              type="number"
+              min={1}
+              defaultValue={initial.nextQuoteNumber}
+            />
+          </section>
+          <section className="grid gap-4 border-t pt-5 @[25rem]:grid-cols-2">
+            <h2 className="col-span-full font-semibold">Payment defaults</h2>
+            <Input
+              label="Payment due after (days)"
+              name="defaultDueDays"
+              type="number"
+              min={0}
+              defaultValue={initial.defaultDueDays}
+            />
+            <Input
+              label="Default tax rate (%)"
+              name="defaultTaxRate"
+              inputMode="decimal"
+              defaultValue={initial.defaultTaxRate}
+            />
+            <Choice
+              className="col-span-full"
+              label="Default currency"
+              name="defaultCurrency"
+              defaultValue={initial.defaultCurrency}
+            >
+              {CURRENCIES.map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </Choice>
+          </section>
+        </div>
+        <section className="grid min-w-0 content-start gap-4 border-t pt-5 @[50rem]:border-t-0 @[50rem]:border-l @[50rem]:pt-0 @[50rem]:pl-6">
+          <h2 className="font-semibold">Document details</h2>
+          <Input
+            label="Business name on documents"
+            name="businessName"
+            defaultValue={initial.businessName}
+          />
+          {area(
+            "businessDetails",
+            "Your address and tax number",
+            "Shown under your name on every document.",
+          )}
+          {area(
+            "paymentInstructions",
+            "How to pay",
+            "Bank details, payment link or other instructions. Shown on invoices.",
+          )}
+          {area("footer", "Footer")}
+        </section>
+      </div>
+      <FormFooter saved={saved} error={formError}>
         <SubmitButton>Save settings</SubmitButton>
-        {saved && <span className="text-sm text-success">Saved</span>}
-        <ErrorText>{formError}</ErrorText>
-      </FormActions>
+      </FormFooter>
     </ActionForm>
   )
 }

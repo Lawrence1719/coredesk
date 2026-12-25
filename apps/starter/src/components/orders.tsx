@@ -15,8 +15,8 @@ import {
   ActionForm,
   Choice,
   control,
-  ErrorText,
   FormActions,
+  FormFooter,
   Input,
   Labeled,
   Select,
@@ -351,14 +351,12 @@ export function OrderEditor({
         placeholder="Delivery instructions, special requests…"
       />
 
-      <FormActions>
-        <SubmitButton>{id ? "Save changes" : "Create order"}</SubmitButton>
+      <FormFooter
+        error={Object.keys(saveErrors).length ? "Please fix the highlighted fields." : formError}
+      >
         {!id && <EditorCancel href="/orders" />}
-        {Object.keys(saveErrors).length > 0 && (
-          <span className="text-sm text-danger">Please fix the highlighted fields.</span>
-        )}
-        <ErrorText>{formError}</ErrorText>
-      </FormActions>
+        <SubmitButton>{id ? "Save changes" : "Create order"}</SubmitButton>
+      </FormFooter>
     </ActionForm>
   )
 }

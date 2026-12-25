@@ -12,12 +12,12 @@ export default async function InvoiceSettingsPage() {
   const ctx = await requirePermission({ invoice: ["settings"] }).catch(() => redirect("/invoices"))
   const s = await getSettings(ctx)
   return (
-    <div className="mx-auto grid w-full max-w-2xl gap-6">
+    <div className="grid min-w-0 gap-6">
       <PageHeader
         title="Invoice settings"
         description="Numbering, defaults and what appears on every document."
       />
-      <Card>
+      <Card className="min-w-0 p-4 sm:p-6">
         <SettingsForm
           initial={{
             invoicePrefix: s.invoicePrefix,

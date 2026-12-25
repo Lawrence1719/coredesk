@@ -13,9 +13,9 @@ export default async function NewProductPage() {
   const ctx = await requirePermission({ inventory: ["manage"] }).catch(() => redirect("/inventory"))
   const form = await productForm(ctx)
   return (
-    <div className="mx-auto grid w-full max-w-2xl gap-6">
+    <div className="grid min-w-0 gap-6">
       <PageHeader title="New product" />
-      <Card>
+      <Card className="min-w-0 p-4 sm:p-6">
         <ProductForm {...form} />
       </Card>
     </div>

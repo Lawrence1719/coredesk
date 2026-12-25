@@ -11,7 +11,15 @@ import {
 } from "@templates/payables/definitions"
 import { Button } from "@templates/ui/button"
 import { ConfirmButton, confirm, confirmForm, prompt } from "@templates/ui/confirm"
-import { ActionForm, Choice, ErrorText, FormActions, Input, SubmitButton } from "@templates/ui/form"
+import {
+  ActionForm,
+  Choice,
+  ErrorText,
+  FormActions,
+  FormFooter,
+  Input,
+  SubmitButton,
+} from "@templates/ui/form"
 import { toast } from "@templates/ui/toast"
 import { Plus, Trash2 } from "lucide-react"
 import { useState } from "react"
@@ -309,7 +317,7 @@ export function BillEditor({
       <ErrorText>
         {Object.keys(errors).length ? "Please fix the highlighted fields." : formError}
       </ErrorText>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-4 max-sm:[&>button]:w-full">
         {id ? (
           <SubmitButton>Save</SubmitButton>
         ) : (
@@ -482,27 +490,30 @@ export function PayForm({
         )
       }}
     >
-      <div className="grid gap-2 sm:grid-cols-4">
-        <Input
-          label={`Amount (${currency})`}
-          name="amount"
-          inputMode="decimal"
-          defaultValue={cents(dueCents)}
-        />
-        <Input label="Paid on" name="paidOn" type="date" defaultValue={paidOn} />
-        <Choice label="How" name="method" defaultValue="bank_transfer">
-          {PAYMENT_METHODS.map((m) => (
-            <option key={m} value={m}>
-              {METHOD_LABELS[m]}
-            </option>
-          ))}
-        </Choice>
-        <Input label="Reference" name="reference" maxLength={80} />
-      </div>
+      <div className="@container min-w-0">
+        {" "}
+        <div className="grid gap-4 @[23rem]:grid-cols-2 @[48rem]:grid-cols-4">
+          <Input
+            label={`Amount (${currency})`}
+            name="amount"
+            inputMode="decimal"
+            defaultValue={cents(dueCents)}
+          />
+          <Input label="Paid on" name="paidOn" type="date" defaultValue={paidOn} />
+          <Choice label="How" name="method" defaultValue="bank_transfer">
+            {PAYMENT_METHODS.map((m) => (
+              <option key={m} value={m}>
+                {METHOD_LABELS[m]}
+              </option>
+            ))}
+          </Choice>
+          <Input label="Reference" name="reference" maxLength={80} />
+        </div>
+      </div>{" "}
       <ErrorText>{formError}</ErrorText>
-      <FormActions>
+      <FormFooter>
         <SubmitButton pendingLabel="Recording…">Record payment</SubmitButton>
-      </FormActions>
+      </FormFooter>
     </ActionForm>
   )
 }

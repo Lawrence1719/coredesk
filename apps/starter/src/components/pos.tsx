@@ -17,6 +17,7 @@ import {
   Choice,
   ErrorText,
   FormActions,
+  FormFooter,
   Input,
   SubmitButton,
 } from "@templates/ui/form"
@@ -368,14 +369,9 @@ export function PosSettingsForm({
         </section>
       </div>
       <ErrorText>{formError}</ErrorText>
-      <FormActions className="justify-end border-t pt-4">
-        {ok && (
-          <span role="status" className="text-sm text-success">
-            Saved
-          </span>
-        )}
-        <SubmitButton className="w-full sm:w-auto">Save settings</SubmitButton>
-      </FormActions>
+      <FormFooter saved={ok}>
+        <SubmitButton>Save settings</SubmitButton>
+      </FormFooter>
     </ActionForm>
   )
 }
