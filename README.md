@@ -202,10 +202,13 @@ The dashboard shows net cash flow from permitted, enabled sources for eligible u
 what they've done across the business: money paid, membership, bookings, till
 purchases and orders.
 
-**Scheduled work:** call `GET /api/cron/daily` hourly with
+**Scheduled work:** [Vercel Cron](apps/starter/vercel.json) calls the production
+deployment once a day (00:00 UTC hour). Set a unique server-only `CRON_SECRET`
+of at least 16 characters before deploying. On other hosts schedule one
+`GET /api/cron/daily` with
 `Authorization: Bearer $CRON_SECRET` to run membership renewals and reminders,
 raise chase tasks for overdue invoices, and retry any event subscribers that
-failed.
+failed. Do not also schedule the membership-only endpoint.
 
 ## License
 

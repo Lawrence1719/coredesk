@@ -8,7 +8,7 @@ Keep the portfolio and the running ERP separate. The portfolio only needs a link
 | QA            | Local production build or a protected preview                        | Isolated disposable PostgreSQL with fictional data                 |
 | Personal demo | Separate [Vercel Hobby](https://vercel.com/docs/plans/hobby) project | Dedicated [Neon Free](https://neon.com/pricing) PostgreSQL project |
 
-The hosted row is a plan, not a provisioned service. Use personal accounts only. Check both dashboards for the free tier before creating resources. Stay within included quotas; pause the demo rather than enabling paid features. [Hobby terms](https://vercel.com/legal/terms) limit use to personal or non-commercial projects. This is not a plan for running a customer's live business.
+The hosted row describes the personal demo deployment, not a shared customer service. Use personal accounts only. Check both dashboards for the free tier before creating resources. Stay within included quotas; pause the demo rather than enabling paid features. [Hobby terms](https://vercel.com/legal/terms) limit use to personal or non-commercial projects. This is not a plan for running a customer's live business.
 
 ## Prepare the hosted demo
 
@@ -33,7 +33,7 @@ The hosted row is a plan, not a provisioned service. Use personal accounts only.
 
 - Create a fictional organization, choose Inventory + POS, receive stock, make a sale and verify its stock movement. Sign out and back in. Check a restricted role cannot open an unauthorized page or approve its own request.
 - Do not rely on local-disk uploads in serverless hosting. Configure and test durable S3-compatible storage before demonstrating attachments. Without an email provider, email content goes to server logs; avoid sensitive data and restrict log access.
-- The hourly job schedule in the development example does not fit [Hobby cron limits](https://vercel.com/docs/schedules/cron-jobs/usage-and-pricing). Leave scheduled work off for a manual demo or test a daily schedule with a separate `CRON_SECRET`. Do not promise hourly reminders.
+- [The production schedule](../apps/starter/vercel.json) runs once daily in the 00:00 UTC hour. Set a separate random `CRON_SECRET` for production and for the protected staging preview. Verify an unauthenticated request to `/api/cron/daily` returns 401 and an authenticated request returns 200 with no failures. The authenticated request executes real work, not a dry run. Preview deployments need manual checks; do not add another membership schedule.
 - Keep the preview private until sign-up access, demo resets, rate limits and usage monitoring are reviewed. Only then add a demo link to the portfolio. If the demo fails, remove the link and pause the demo; never point it at development data. See [deployment and recovery](manual/index.html#launch) before a real launch.
 
 ## Optional shared visitor sign-in
