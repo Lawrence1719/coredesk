@@ -3,6 +3,7 @@ import { roleLabel } from "@templates/auth/catalog"
 import { can, requireOrg } from "@templates/auth/guards"
 import { grantableRoles } from "@templates/auth/roles"
 import { Card, PageHeader } from "@templates/ui/card"
+import { ArrowUpRight } from "lucide-react"
 import type { Metadata } from "next"
 import { headers } from "next/headers"
 import Link from "next/link"
@@ -28,72 +29,102 @@ export default async function OrganizationSettingsPage() {
   const pending = org.invitations.filter((i) => i.status === "pending")
 
   return (
-    <div className="grid gap-6">
-      <PageHeader title="Organization" description="Name, picture, members and invitations." />
+    <div className="@container grid min-w-0 gap-6">
+      <PageHeader
+        title="Organization"
+        description="Manage your organization’s profile and team access."
+      />
 
-      <Card className="max-w-xl">
-        <OrganizationForm
-          key={org.id}
-          id={org.id}
-          name={org.name}
-          logo={org.logo}
-          disabled={!canEdit}
-        />
-      </Card>
+      <div className="grid min-w-0 items-start gap-6 @[51rem]:grid-cols-[22rem_minmax(0,1fr)]">
+        <Card className="grid min-w-0 gap-4 p-5 @[24rem]:p-6">
+          <h2 className="font-semibold">Profile</h2>
+          <OrganizationForm
+            key={org.id}
+            id={org.id}
+            name={org.name}
+            logo={org.logo}
+            disabled={!canEdit}
+          />
+        </Card>
 
-      <Card>
-        <h2 className="font-semibold">Members ({org.members.length})</h2>
-        <ul className="mt-4 divide-y">
-          {org.members.map((m) => (
-            <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
-              <div>
-                <p className="text-sm font-medium">
-                  {m.user.name} {m.userId === user.id && "(you)"}
-                </p>
-                <p className="text-sm text-muted-foreground">{m.user.email}</p>
+        <Card className="@container min-w-0 divide-y p-0">
+          {canInvite && (
+            <section className="grid min-w-0 gap-4 p-5 @[24rem]:p-6">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-semibold">Invite people</h2>
+                <Link
+                  href="/settings/roles"
+                  className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+                >
+                  View roles <ArrowUpRight aria-hidden className="size-4" />
+                </Link>
               </div>
-              <MemberActions
-                memberId={m.id}
-                name={m.user.name}
-                role={m.role}
-                roleLabel={m.role
-                  .split(",")
-                  .map((r) => roleLabel(r.trim()))
-                  .join(", ")}
-                roles={roleOptions}
-                canManage={canManage && m.userId !== user.id}
-              />
-            </li>
-          ))}
-        </ul>
-      </Card>
+              <InviteForm roles={roleOptions} />
+            </section>
+          )}
 
-      {canInvite && (
-        <Card className="grid gap-4">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="font-semibold">Invite people</h2>
-            <Link
-              href="/settings/roles"
-              className="text-sm text-muted-foreground hover:text-foreground"
-            >
-              What can each role do?
-            </Link>
-          </div>
-          <InviteForm roles={roleOptions} />
-          {pending.length > 0 && (
-            <ul className="divide-y">
-              {pending.map((i) => (
-                <li key={i.id} className="flex items-center justify-between py-2 text-sm">
-                  <span>
-                    {i.email} · {roleLabel(i.role ?? "member")}
-                  </span>
-                  <CancelInvite id={i.id} email={i.email} />
+          {canInvite && pending.length > 0 && (
+            <section className="p-5 @[24rem]:p-6">
+              <h2 className="font-semibold">Pending invitations ({pending.length})</h2>
+              <ul className="mt-4 divide-y">
+                {pending.map((i) => (
+                  <li
+                    key={i.id}
+                    className="flex items-center justify-between gap-3 py-3 text-sm first:pt-0 last:pb-0"
+                  >
+                    <div className="min-w-0 [overflow-wrap:anywhere]">
+                      <p>{i.email}</p>
+                      <p className="text-muted-foreground">{roleLabel(i.role ?? "member")}</p>
+                    </div>
+                    <CancelInvite id={i.id} email={i.email} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          <section className="p-5 @[24rem]:p-6">
+            <h2 className="font-semibold">Members ({org.members.length})</h2>
+            <ul className="mt-4 divide-y">
+              {org.members.map((m) => (
+                <li
+                  key={m.id}
+                  className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                >
+                  <div className="flex min-w-0 flex-[1_1_11rem] items-center gap-3">
+                    <span
+                      aria-hidden
+                      className="grid size-9 shrink-0 place-items-center rounded-full bg-accent text-xs font-semibold"
+                    >
+                      {Array.from(m.user.name.trim() || m.user.email)[0]?.toUpperCase()}
+                    </span>
+                    <div className="min-w-0 text-sm [overflow-wrap:anywhere]">
+                      <p className="font-medium">
+                        {m.user.name}{" "}
+                        {m.userId === user.id && (
+                          <span className="font-normal text-muted-foreground">(you)</span>
+                        )}
+                      </p>
+                      <p className="text-muted-foreground">{m.user.email}</p>
+                    </div>
+                  </div>
+                  <MemberActions
+                    memberId={m.id}
+                    name={m.user.name}
+                    role={m.role}
+                    roleLabel={m.role
+                      .split(",")
+                      .map((r) => roleLabel(r.trim()))
+                      .join(", ")}
+                    roles={roleOptions}
+                    canManage={canManage && m.userId !== user.id}
+                  />
                 </li>
               ))}
             </ul>
-          )}
+          </section>
         </Card>
-      )}
+      </div>
     </div>
   )
 }

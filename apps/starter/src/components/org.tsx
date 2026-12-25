@@ -4,7 +4,7 @@ import { organization } from "@templates/auth/client"
 import { Button } from "@templates/ui/button"
 import { ConfirmButton, confirm, confirmForm } from "@templates/ui/confirm"
 import { friendlyError } from "@templates/ui/errors"
-import { ActionForm, ErrorText, Field, Select, SubmitButton } from "@templates/ui/form"
+import { ActionForm, Choice, ErrorText, Field, Select, SubmitButton } from "@templates/ui/form"
 import { toast } from "@templates/ui/toast"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
@@ -47,29 +47,33 @@ export function InviteForm({ roles }: { roles: RoleOption[] }) {
   }
 
   return (
-    <ActionForm
-      pending={pending}
-      onSubmit={onSubmit}
-      className="grid gap-3 sm:grid-cols-[1fr_auto_auto] sm:items-end"
-    >
-      <Field label="Invite by email" name="email" type="email" required />
-      <Select
-        name="role"
-        aria-label="Role"
-        defaultValue={roles.some((r) => r.name === "member") ? "member" : roles[0]?.name}
-      >
-        {roles.map((r) => (
-          <option key={r.name} value={r.name}>
-            {r.label}
-          </option>
-        ))}
-      </Select>
-      <SubmitButton pendingLabel="Sending…">Invite</SubmitButton>
+    <ActionForm pending={pending} onSubmit={onSubmit} className="@container grid min-w-0 gap-3">
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-end gap-3 @[27rem]:grid-cols-[minmax(0,1fr)_minmax(7rem,30%)_auto]">
+        <Field
+          className="col-span-full @[27rem]:col-span-1"
+          label="Email address"
+          name="email"
+          type="email"
+          required
+        />
+        <Choice
+          name="role"
+          label="Role"
+          defaultValue={roles.some((r) => r.name === "member") ? "member" : roles[0]?.name}
+        >
+          {roles.map((r) => (
+            <option key={r.name} value={r.name}>
+              {r.label}
+            </option>
+          ))}
+        </Choice>
+        <SubmitButton pendingLabel="Sending…">Invite</SubmitButton>
+      </div>
       {msg && (
         <p
           role={msg.ok ? "status" : "alert"}
           tabIndex={-1}
-          className={`text-sm sm:col-span-3 ${msg.ok ? "text-success" : "text-danger"}`}
+          className={`text-sm [overflow-wrap:anywhere] ${msg.ok ? "text-success" : "text-danger"}`}
         >
           {msg.text}
         </p>
@@ -97,13 +101,13 @@ export function MemberActions({
   const [error, setError] = useState<string | null>(null)
   // Roles above the manager's own access (or the owner) can't be changed from here.
   if (!canManage || !roles.some((r) => r.name === role))
-    return <span className="text-sm">{roleLabel}</span>
+    return <span className="text-sm [overflow-wrap:anywhere]">{roleLabel}</span>
   return (
-    <div className="flex items-center gap-2">
+    <div className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 @[26rem]:w-auto">
       <Select
         aria-label="Change role"
         value={role}
-        className="h-8 rounded-md border bg-transparent px-2 text-sm"
+        className="w-full px-2 @[26rem]:max-w-44"
         onChange={async (e) => {
           const next = e.target.value
           if (
@@ -132,7 +136,7 @@ export function MemberActions({
       </Select>
       <Button
         variant="danger"
-        className="h-8 px-2"
+        className="px-2"
         onClick={async () => {
           if (
             !(await confirm({
@@ -149,7 +153,11 @@ export function MemberActions({
       >
         Remove
       </Button>
-      <ErrorText>{error}</ErrorText>
+      {error && (
+        <div className="col-span-full [overflow-wrap:anywhere]">
+          <ErrorText>{error}</ErrorText>
+        </div>
+      )}
     </div>
   )
 }
@@ -166,7 +174,7 @@ export function CancelInvite({ id, email }: { id: string; email: string }) {
         tone: "danger",
       }}
       variant="danger"
-      className="h-8 px-2"
+      className="px-2"
       onConfirm={async () => {
         await organization.cancelInvitation({ invitationId: id })
         router.refresh()

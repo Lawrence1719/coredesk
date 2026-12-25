@@ -100,11 +100,11 @@ export function OrganizationForm({ id, name, logo, disabled }: ShellOrg & { disa
         )
       }}
     >
-      <div className="grid grid-cols-[auto_1fr] items-center gap-4">
+      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-end gap-3">
         <OrganizationPicture
           name={newName || name}
           logo={picture}
-          className="size-16 rounded-xl text-xl"
+          className="size-14 rounded-xl text-xl @[18rem]:size-15"
         />
         <Field
           label="Organization name"
@@ -121,9 +121,9 @@ export function OrganizationForm({ id, name, logo, disabled }: ShellOrg & { disa
         <fieldset disabled={state.pending} className="min-w-0">
           <legend className="text-sm font-medium">Organization picture</legend>
           <p className="mt-1 text-xs text-muted-foreground">
-            Choose a photo or use the initial. Everyone in this business sees it.
+            Choose a photo or the organization’s initial. Everyone on your team will see it.
           </p>
-          <div className="mt-3 grid grid-cols-5 gap-3 @md:grid-cols-10">
+          <div className="mt-4 grid max-w-80 grid-cols-5 gap-2.5 @[18rem]:gap-3 @[32rem]:max-w-[38rem] @[32rem]:grid-cols-10">
             {pictureOptions.map((option) => (
               <label key={option.name} title={option.name} className="relative cursor-pointer">
                 <input
@@ -152,16 +152,18 @@ export function OrganizationForm({ id, name, logo, disabled }: ShellOrg & { disa
           </div>
         </fieldset>
       )}
-      <ErrorText>{state.error}</ErrorText>
       {!disabled && (
-        <FormActions>
-          <SubmitButton disabled={!dirty || !newName}>Save</SubmitButton>
-          {state.saved && !dirty && (
-            <span role="status" className="text-sm text-success">
-              Saved
-            </span>
-          )}
-        </FormActions>
+        <div className="grid gap-3 border-t pt-4">
+          <ErrorText>{state.error}</ErrorText>
+          <FormActions className="justify-end">
+            {state.saved && !dirty && (
+              <span role="status" className="text-sm text-success">
+                Saved
+              </span>
+            )}
+            <SubmitButton disabled={!dirty || !newName}>Save changes</SubmitButton>
+          </FormActions>
+        </div>
       )}
     </ActionForm>
   )
