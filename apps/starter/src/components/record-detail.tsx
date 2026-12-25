@@ -81,7 +81,15 @@ export async function RecordDetail({
   ])
   const auditType = type === "supplier" ? "customer" : type === "recipe" ? "product" : type
   const [files, upload, deleteAny, history] = await Promise.all([
-    withFiles ? listFiles({ orgId }, { attachedTo: target, limit: 100 }) : [],
+    withFiles
+      ? listFiles(
+          { orgId },
+          {
+            attachedTo: type === "product" ? { type: ["product", "product_image"], id } : target,
+            limit: 100,
+          },
+        )
+      : [],
     withFiles && can({ file: ["upload"] }),
     withFiles && can({ file: ["delete"] }),
     withHistory ? recordHistory(orgId, { type: auditType, id }) : [],

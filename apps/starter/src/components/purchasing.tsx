@@ -1,5 +1,5 @@
 "use client"
-
+import type { Address } from "@templates/db/address"
 import {
   CURRENCIES,
   formatMoney,
@@ -21,6 +21,7 @@ import {
   FormActions,
   Input,
   SubmitButton,
+  Textarea,
 } from "@templates/ui/form"
 import { EmptyState } from "@templates/ui/states"
 import { toast } from "@templates/ui/toast"
@@ -54,6 +55,7 @@ import {
   updateSupplierAction,
 } from "@/app/actions/purchasing"
 import { BusinessStatus } from "@/components/business-status"
+import { AddressEditor } from "./address-fields"
 import { EditorCancel } from "./editor-cancel"
 import { useModuleAction } from "./use-module-action"
 
@@ -130,6 +132,7 @@ export type SupplierValues = {
   email: string
   phone: string
   address: string
+  addressBook?: Address[] | null
   paymentTermsDays: number
   leadTimeDays: number
   currency: string
@@ -155,6 +158,7 @@ export function SupplierForm({ id, initial }: { id: string | null; initial: Supp
           email: s("email"),
           phone: s("phone"),
           address: s("address"),
+          addressBook: s("addressBook"),
           paymentTermsDays: s("paymentTermsDays"),
           leadTimeDays: s("leadTimeDays"),
           currency: s("currency") as Currency,
@@ -174,12 +178,12 @@ export function SupplierForm({ id, initial }: { id: string | null; initial: Supp
         <Input label="Email" name="email" type="email" defaultValue={initial.email} />
         <Input label="Phone" name="phone" defaultValue={initial.phone} maxLength={40} />
         <Input label="Tax ID" name="taxId" defaultValue={initial.taxId} maxLength={60} />
-        <Input
-          label="Address"
-          name="address"
-          defaultValue={initial.address}
-          maxLength={500}
-          className="sm:col-span-2"
+        <AddressEditor
+          label="Addresses"
+          initial={initial.addressBook}
+          legacy={initial.address}
+          multiple
+          error={errors.addressBook ?? errors.address}
         />
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
@@ -433,17 +437,20 @@ function LineEditor({
     0,
   )
   return (
-    <div className="grid gap-2">
+    <div className="grid min-w-0 gap-4 border-y py-5">
       {lines.map((l, i) => {
         const p = byId.get(l.productId)
         return (
           <div
             key={l.key}
+            role="group"
+            aria-label={`Item ${i + 1}`}
             className={cn(
-              "grid items-end gap-2 rounded-lg border p-2",
+              "grid min-w-0 grid-cols-[minmax(0,1fr)_2.25rem] items-start gap-3 not-first:border-t not-first:pt-4",
+              "@min-[30rem]:grid-cols-[1fr_1fr_2.25rem]",
               suppliers
-                ? "lg:grid-cols-[1.4fr_1fr_6rem_7rem_1fr_auto]"
-                : "lg:grid-cols-[1.4fr_1fr_6rem_7rem_auto]",
+                ? "@min-[52rem]:grid-cols-[1.2fr_1.2fr_6rem_7.5rem_1fr_2.25rem]"
+                : "@min-[52rem]:grid-cols-[1fr_1fr_6rem_8rem_2.25rem]",
             )}
           >
             <Choice
@@ -462,7 +469,7 @@ function LineEditor({
                 })
               }}
             >
-              <option value="">Not stocked (describe it)</option>
+              <option value="">Non-stock item</option>
               {products.map((x) => (
                 <option key={x.id} value={x.id}>
                   {x.name} ({x.sku})
@@ -471,29 +478,41 @@ function LineEditor({
             </Choice>
             <Input
               label="Description"
+              className="@max-[30rem]:col-span-full"
               value={l.description}
-              placeholder={p?.name ?? "What is it?"}
+              placeholder={p?.name ?? "Describe the item"}
               maxLength={300}
               onChange={(e) => update(l.key, { description: e.target.value })}
               error={errors[`lines.${i}.description`]}
             />
-            <Input
-              label={`Qty${p ? ` (${p.unit})` : ""}`}
-              value={l.quantity}
-              inputMode="decimal"
-              onChange={(e) => update(l.key, { quantity: e.target.value })}
-              error={errors[`lines.${i}.quantity`]}
-            />
-            <Input
-              label={costLabel}
-              value={l.cost}
-              inputMode="decimal"
-              onChange={(e) => update(l.key, { cost: e.target.value })}
-              error={errors[`lines.${i}.estUnitCost`] ?? errors[`lines.${i}.unitCost`]}
-            />
+            <div
+              className={cn(
+                "grid min-w-0 grid-cols-2 items-start gap-3 @min-[52rem]:contents",
+                suppliers ? "@max-[30rem]:col-span-full" : "col-span-full",
+              )}
+            >
+              <Input
+                className="[&>label]:truncate [&>input]:tabular-nums"
+                label={`Qty${p ? ` (${p.unit})` : ""}`}
+                value={l.quantity}
+                inputMode="decimal"
+                onChange={(e) => update(l.key, { quantity: e.target.value })}
+                error={errors[`lines.${i}.quantity`]}
+              />
+              <Input
+                label={costLabel}
+                className="[&>input]:tabular-nums"
+                placeholder="0.00"
+                value={l.cost}
+                inputMode="decimal"
+                onChange={(e) => update(l.key, { cost: e.target.value })}
+                error={errors[`lines.${i}.estUnitCost`] ?? errors[`lines.${i}.unitCost`]}
+              />
+            </div>
             {suppliers && (
               <Choice
                 label="Supplier"
+                className="col-span-full @min-[30rem]:col-span-2 @min-[52rem]:col-span-1"
                 value={l.supplierId}
                 error={errors[`lines.${i}.supplierId`]}
                 onChange={(e) =>
@@ -513,6 +532,7 @@ function LineEditor({
             )}
             <Button
               type="button"
+              className="col-start-[-2] row-start-1 mt-6.5 text-muted-foreground enabled:hover:text-danger"
               variant="quiet"
               size="icon"
               aria-label={`Remove item ${i + 1}`}
@@ -646,29 +666,38 @@ export function RequestEditor({
       pending={pending}
       errors={errors}
       noValidate
-      className="grid gap-5"
+      className="@container grid min-w-0 gap-5"
       onSubmit={(e) => {
         e.preventDefault()
         const submitter = (e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null
         send(e.currentTarget, submitter?.value === "submit")
       }}
     >
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div
+        className={cn(
+          "grid min-w-0 items-start gap-4 @min-[18rem]:grid-cols-[minmax(0,1fr)_7rem]",
+          departments.length
+            ? "@min-[28rem]:grid-cols-2 @min-[45rem]:grid-cols-[1.5fr_1fr_11.5rem_7.5rem]"
+            : "@min-[35rem]:grid-cols-[1fr_11.5rem_8rem]",
+        )}
+      >
         <Input
-          label="What for"
+          label="Request title"
           name="title"
+          placeholder="e.g. Office supplies"
           defaultValue={initial.title}
           maxLength={200}
-          className="sm:col-span-2"
+          className={
+            departments.length ? "@max-[28rem]:col-span-full" : "@max-[35rem]:col-span-full"
+          }
         />
-        <Input label="Needed by" name="neededBy" type="date" defaultValue={initial.neededBy} />
-        <Choice label="Currency" value={currency} onChange={(e) => setCurrency(e.target.value)}>
-          {CURRENCIES.map((c) => (
-            <option key={c}>{c}</option>
-          ))}
-        </Choice>
         {departments.length > 0 && (
-          <Choice label="Department" name="departmentId" defaultValue={initial.departmentId}>
+          <Choice
+            label="Department"
+            name="departmentId"
+            defaultValue={initial.departmentId}
+            className="@max-[28rem]:col-span-full"
+          >
             <option value="">None</option>
             {departments.map((d) => (
               <option key={d.id} value={d.id}>
@@ -677,12 +706,25 @@ export function RequestEditor({
             ))}
           </Choice>
         )}
-        <Input
-          label="Why"
+        <Input label="Needed by" name="neededBy" type="date" defaultValue={initial.neededBy} />
+        <Choice
+          label="Currency"
+          value={currency}
+          error={errors.currency}
+          onChange={(e) => setCurrency(e.target.value)}
+        >
+          {CURRENCIES.map((c) => (
+            <option key={c}>{c}</option>
+          ))}
+        </Choice>
+        <Textarea
+          label="Reason (optional)"
           name="reason"
+          placeholder="Why is this purchase needed?"
+          rows={2}
           defaultValue={initial.reason}
           maxLength={2000}
-          className="sm:col-span-3"
+          className="col-span-full"
         />
       </div>
       <LineEditor
@@ -698,15 +740,25 @@ export function RequestEditor({
       <ErrorText>
         {Object.keys(errors).length ? "Please fix the highlighted fields." : formError}
       </ErrorText>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="grid grid-cols-2 items-center gap-2 @min-[25rem]:flex @min-[25rem]:flex-wrap">
         {id ? (
           <SubmitButton>Save</SubmitButton>
         ) : (
           <>
-            <SubmitButton pendingLabel="Sending…" name="action" value="submit">
+            <SubmitButton
+              className="col-span-full"
+              pendingLabel="Sending…"
+              name="action"
+              value="submit"
+            >
               Send for approval
             </SubmitButton>
-            <SubmitButton name="action" value="draft" variant="ghost">
+            <SubmitButton
+              className="px-2 @min-[25rem]:px-4"
+              name="action"
+              value="draft"
+              variant="ghost"
+            >
               Save as draft
             </SubmitButton>
             <EditorCancel href="/purchasing/requests" />
@@ -1004,7 +1056,7 @@ export function PurchaseOrderEditor({
       pending={pending}
       errors={errors}
       noValidate
-      className="grid gap-5"
+      className="@container grid min-w-0 gap-5"
       onSubmit={(e) => {
         e.preventDefault()
         const f = new FormData(e.currentTarget)
@@ -1026,13 +1078,13 @@ export function PurchaseOrderEditor({
         submit(() => (id ? updateOrderAction(id, input) : createOrderAction(input)))
       }}
     >
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid min-w-0 items-start gap-4 @min-[26rem]:grid-cols-2 @min-[48rem]:grid-cols-4">
         <Choice
           label="Supplier"
           value={supplierId}
           disabled={supplierLocked}
           error={errors.supplierId}
-          className="sm:col-span-2"
+          className="@min-[26rem]:col-span-2"
           onChange={(e) => {
             setSupplierId(e.target.value)
             const s = suppliers.find((x) => x.id === e.target.value)
@@ -1066,7 +1118,7 @@ export function PurchaseOrderEditor({
           name="notes"
           defaultValue={initial.notes}
           maxLength={2000}
-          className="sm:col-span-2"
+          className="@min-[26rem]:col-span-2"
         />
       </div>
       <LineEditor

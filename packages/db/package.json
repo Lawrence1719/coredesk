@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./pilot-schema": "./pilot-schema.mjs",
+    "./address": "./src/address.ts",
     "./scope": "./src/scope.ts",
     "./schema": "./src/schema/index.ts"
   },

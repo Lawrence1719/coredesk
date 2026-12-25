@@ -144,6 +144,7 @@ export async function createSupplier(ctx: PurchasingContext, input: SupplierInpu
         email: v.email,
         phone: v.phone,
         address: v.address,
+        addressBook: v.addressBook,
         status: "active",
         isCustomer: false,
         isSupplier: true,
@@ -169,12 +170,18 @@ export async function createSupplier(ctx: PurchasingContext, input: SupplierInpu
 }
 
 export async function updateSupplier(ctx: PurchasingContext, id: string, input: SupplierInput) {
-  await ownSupplier(db, ctx.orgId, id, "id")
+  const before = await ownSupplier(db, ctx.orgId, id, "id")
   const v = parse(supplierInputSchema, input)
   await db.transaction(async (tx) => {
     await tx
       .update(customer)
-      .set({ name: v.name, email: v.email, phone: v.phone, address: v.address })
+      .set({
+        name: v.name,
+        email: v.email,
+        phone: v.phone,
+        address: v.address,
+        addressBook: v.addressBook ?? (v.address === before.address ? undefined : []),
+      })
       .where(and(eq(customer.id, id), eq(customer.orgId, ctx.orgId)))
     const profile = {
       paymentTermsDays: v.paymentTermsDays,

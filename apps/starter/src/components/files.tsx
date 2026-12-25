@@ -10,6 +10,22 @@ import { CheckCircle2, Loader2, Trash2, Upload, XCircle } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useRef, useState, useTransition } from "react"
 
+/** Shared multipart path for immediate and deferred record uploads. */
+export async function uploadRecordFile(file: File, attachTo?: { type: string; id: string }) {
+  const body = new FormData()
+  body.set("file", file)
+  if (attachTo) {
+    body.set("attachType", attachTo.type)
+    body.set("attachId", attachTo.id)
+  }
+  const res = await fetch("/api/files", { method: "POST", body }).catch(() => null)
+  if (res?.ok) return null
+  const msg =
+    (await res?.json().catch(() => null))?.error ??
+    (res?.status === 413 ? "File too large for this server." : "Upload failed.")
+  return friendlyError(msg)
+}
+
 type Item = { key: string; name: string; status: "uploading" | "done" | "error"; message?: string }
 
 /** Drag-and-drop or click to upload. Files go up one at a time; the server re-checks everything. */
@@ -42,18 +58,8 @@ export function FileDropzone({
         update(key, { status: "error", message: `Larger than ${formatBytes(maxBytes)}` })
         continue
       }
-      const body = new FormData()
-      body.set("file", f)
-      if (attachTo) {
-        body.set("attachType", attachTo.type)
-        body.set("attachId", attachTo.id)
-      }
-      const res = await fetch("/api/files", { method: "POST", body }).catch(() => null)
-      if (res?.ok) update(key, { status: "done" })
-      else {
-        const msg = (await res?.json().catch(() => null))?.error ?? "Upload failed"
-        update(key, { status: "error", message: friendlyError(msg) })
-      }
+      const message = await uploadRecordFile(f, attachTo)
+      update(key, message ? { status: "error", message } : { status: "done" })
     }
     router.refresh()
   }

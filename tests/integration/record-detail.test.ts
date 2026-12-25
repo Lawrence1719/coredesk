@@ -11,6 +11,7 @@ import { db } from "@templates/db"
 import { employee, expense, member } from "@templates/db/schema"
 import { setFeatures } from "@templates/features"
 import { LocalStorage, listFiles, setStorage } from "@templates/files"
+import { createProduct } from "@templates/inventory"
 import { checkout, openShift, saveRegister } from "@templates/pos"
 import { and, eq } from "drizzle-orm"
 import { expect, it, vi } from "vitest"
@@ -18,6 +19,7 @@ import { DELETE, GET } from "@/app/api/files/[id]/route"
 import { POST } from "@/app/api/files/route"
 import { deskAccess } from "@/lib/desk-access"
 import { searchRecords } from "@/lib/global-search"
+import { productImages, productMedia } from "@/lib/product-media"
 import { canAccessAttachment, visibleFiles } from "@/lib/record-access"
 import { changeAccess } from "@/lib/retail-access"
 import { JOBS } from "@/lib/retail-rights"
@@ -77,6 +79,71 @@ it("checks the linked record for uploads, list, search, download and delete even
     expect(await canAccessAttachment(other.orgId, target)).toBe(false)
     user.client.asCurrentRequest()
     expect((await DELETE(request, opts)).status).toBe(204)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+it("keeps product images distinct from ordinary attachments and enforces record, role and module access", async () => {
+  const user = await newOrgOwner("Goods")
+  const staff = await addMember(user, "member")
+  const other = await newOrgOwner("Other shop")
+  const { orgId } = user
+  const ctx = { orgId, user }
+  const modules = planPreset("full").modules
+  await setFeatures(ctx, { modules })
+  await setFeatures({ orgId: other.orgId, user: other }, { modules })
+  const { id } = await createProduct(ctx, {
+    name: "Coffee",
+    sku: "COFFEE",
+    price: "5",
+    currency: "USD",
+    unit: "bag",
+  })
+  const dir = await mkdtemp(path.join(tmpdir(), "product-files-"))
+  setStorage(new LocalStorage(dir))
+  function addImage(type = "product_image") {
+    const body = new FormData()
+    const bytes = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+      "base64",
+    )
+    body.set("file", new Blob([bytes]), "sample.png")
+    body.set("attachType", type)
+    body.set("attachId", id)
+    return POST(new Request("http://localhost/api/files", { method: "POST", body }))
+  }
+  try {
+    user.client.asCurrentRequest()
+    expect((await upload("product_image", id)).status).toBe(415)
+    const cover = await addImage()
+    expect(cover.status).toBe(201)
+    const image = await cover.json()
+    expect((await upload("product", id)).status).toBe(201)
+    expect((await addImage("product")).status).toBe(201)
+    expect((await productImages(orgId, [id])).get(id)).toBe(image.id)
+    expect(await productMedia(orgId, id)).toMatchObject({ imageId: image.id })
+    const all = await listFiles(ctx, { attachedTo: { type: ["product", "product_image"], id } })
+    expect(all).toHaveLength(3)
+    const inline = () =>
+      GET(new Request("http://localhost/api/files/" + image.id + "?inline=1"), {
+        params: Promise.resolve({ id: image.id }),
+      })
+    expect((await inline()).headers.get("content-type")).toBe("image/png")
+    staff.client.asCurrentRequest()
+    expect((await addImage()).status).toBe(403)
+    expect((await inline()).status).toBe(200)
+    other.client.asCurrentRequest()
+    expect((await inline()).status).toBe(404)
+    expect((await addImage()).status).toBe(404)
+    expect((await productImages(orgId, [id])).size).toBe(0)
+    user.client.asCurrentRequest()
+    const replacement = await (await addImage()).json()
+    expect((await productImages(orgId, [id])).get(id)).toBe(replacement.id)
+    await setFeatures(ctx, { modules: { files: false } })
+    expect(await productMedia(orgId, id)).toBeUndefined()
+    expect((await productImages(orgId, [id])).size).toBe(0)
+    expect((await inline()).status).toBe(403)
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

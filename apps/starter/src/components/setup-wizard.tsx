@@ -12,6 +12,7 @@ import { useRouter } from "next/navigation"
 import { useRef, useState, useTransition } from "react"
 import { saveSetupAction } from "@/app/actions/business-setup"
 import type { SetupData, SetupStep } from "@/lib/business-setup"
+import { AddressEditor } from "./address-fields"
 import { CustomFields } from "./custom-fields"
 
 const primary =
@@ -59,7 +60,7 @@ function SetupFields({ data, step, errors }: { data: SetupData; step: SetupStep;
             required
             error={errors.name}
           />
-          <Input name="address" label="Address (optional)" maxLength={500} error={errors.address} />
+          <AddressEditor error={errors.addressBook ?? errors.address} />
         </>
       )
     case "register":

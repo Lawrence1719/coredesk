@@ -401,6 +401,7 @@ function employeeValues(v: z.output<typeof employeeInputSchema>) {
     payCurrency: v.payCurrency,
     birthDate: v.birthDate,
     homeAddress: v.homeAddress,
+    addressBook: v.addressBook,
     emergencyContactName: v.emergencyContactName,
     emergencyContactPhone: v.emergencyContactPhone,
     privateNotes: v.privateNotes,
@@ -433,6 +434,7 @@ export async function updateEmployee(ctx: HrContext, id: string, input: Employee
   const v = parse(employeeInputSchema, input)
   await checkEmployeeRefs(ctx, id, v)
   const values = employeeValues(v)
+  if (!v.addressBook && values.homeAddress !== before.homeAddress) values.addressBook = []
   if (values.status === "left") {
     values.endDate ??= today((await getHrSettings(ctx)).timeZone)
     const [open] = await db

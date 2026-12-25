@@ -9,6 +9,7 @@
 
 import { isValidTimeZone } from "@templates/core"
 import { MODULES, type ModuleKey, planModules } from "@templates/core/modules"
+import { addressBookSchema, preferredAddress } from "@templates/db/address"
 import { z } from "zod"
 
 export { MODULE_LABELS, MODULES, type ModuleKey } from "@templates/core/modules"
@@ -34,6 +35,7 @@ export const featuresSchema = z.object({
   }),
   documents: z.object({
     name: z.string().trim().max(120),
+    addressBook: addressBookSchema.max(1).optional(),
     details: z.string().trim().max(500),
     footer: z.string().trim().max(300),
     accent: z.string().regex(/^#[0-9a-fA-F]{6}$/),
@@ -132,6 +134,10 @@ export const featuresSchema = z.object({
 
 export type Features = z.infer<typeof featuresSchema>
 
+export function documentDetails(brand: Features["documents"], fallback?: string | null) {
+  return [preferredAddress(brand.addressBook), brand.details || fallback].filter(Boolean).join("\n")
+}
+
 // Existing documents store only overrides. Freeze their original baseline so
 // registering a future optional module does not silently activate it for everyone.
 const legacySelection = [
@@ -157,7 +163,7 @@ const legacySelection = [
 export const FEATURE_DEFAULTS: Features = {
   setup: { reviewed: [] },
   business: { currency: "USD", timeZone: "UTC" },
-  documents: { name: "", details: "", footer: "", accent: "#234c82", logo: "" },
+  documents: { name: "", addressBook: [], details: "", footer: "", accent: "#234c82", logo: "" },
   modules: planModules(legacySelection).modules,
   approvals: { enabled: true, allowSelfApproval: false },
   purchasing: {

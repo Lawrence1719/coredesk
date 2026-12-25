@@ -10,6 +10,7 @@ import {
   isValidTimeZone,
   today,
 } from "@templates/core"
+import { addressInput, preferredAddress } from "@templates/db/address"
 import { z } from "zod"
 
 export { addDays, CURRENCIES, daysBetween, formatMoney, isDay, isValidTimeZone, today }
@@ -245,6 +246,7 @@ export const employeeInputSchema = z
       .transform((v) => v || null),
     birthDate: day(),
     homeAddress: text(500),
+    addressBook: addressInput(),
     emergencyContactName: text(120),
     emergencyContactPhone: text(40),
     privateNotes: text(2000),
@@ -262,6 +264,10 @@ export const employeeInputSchema = z
     message: "Choose how and in what currency they're paid",
     when: ({ value }) => (value as { payRate?: unknown }).payRate !== undefined,
   })
+  .transform((v) => ({
+    ...v,
+    homeAddress: v.addressBook ? preferredAddress(v.addressBook) : v.homeAddress,
+  }))
 export type EmployeeInput = z.input<typeof employeeInputSchema>
 
 /** The fields only `hr: manage` sees and edits. */
@@ -271,6 +277,7 @@ export const PRIVATE_FIELDS = [
   "payCurrency",
   "birthDate",
   "homeAddress",
+  "addressBook",
   "emergencyContactName",
   "emergencyContactPhone",
   "privateNotes",

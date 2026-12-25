@@ -4,7 +4,7 @@ import { Button } from "@templates/ui/button"
 import { useCalendarDay } from "@templates/ui/calendar-context"
 import { Card } from "@templates/ui/card"
 import { ConfirmButton, confirm, prompt } from "@templates/ui/confirm"
-import { DatePicker } from "@templates/ui/date-picker"
+import { DatePicker, DateRangePicker } from "@templates/ui/date-picker"
 import { DateTimePicker } from "@templates/ui/date-time-picker"
 import { friendlyError } from "@templates/ui/errors"
 import {
@@ -372,6 +372,12 @@ export function UiKit() {
           </label>
         </div>
         <p className="text-sm text-muted-foreground">Value: {day || "empty"}</p>
+        <div className="grid gap-1.5 text-sm">
+          <label className="font-medium" htmlFor="demo-range">
+            Date range
+          </label>
+          <DateRangePicker id="demo-range" className="w-full sm:w-64" />
+        </div>
         <div className="grid gap-1.5 text-sm">
           <label className="font-medium" htmlFor="demo-date-time">
             Date and time

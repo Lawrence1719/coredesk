@@ -10,6 +10,7 @@ import {
   STAGE_LABELS,
   STATUS_LABELS,
 } from "@templates/crm/definitions"
+import type { Address } from "@templates/db/address"
 import { Button } from "@templates/ui/button"
 import { cn } from "@templates/ui/cn"
 import { confirm, confirmForm } from "@templates/ui/confirm"
@@ -47,6 +48,7 @@ import {
   updateDealAction,
 } from "@/app/actions/crm"
 import type { FieldData } from "@/lib/custom-fields"
+import { AddressEditor } from "./address-fields"
 import { CustomFields, collectFields } from "./custom-fields"
 import { EditorCancel } from "./editor-cancel"
 import { useCreationHost } from "./quick-create-context"
@@ -80,6 +82,7 @@ export type CustomerFormValues = {
   phone: string
   website: string
   address: string
+  addressBook?: Address[] | null
   status: "lead" | "active" | "inactive"
   ownerId: string
   tags: string
@@ -107,7 +110,9 @@ export function CustomerForm({
       className="grid gap-5 sm:grid-cols-2"
       onSubmit={(e) => {
         e.preventDefault()
-        const v = values(e.currentTarget) as CustomerFormValues
+        const v = values(e.currentTarget) as Omit<CustomerFormValues, "addressBook"> & {
+          addressBook: string
+        }
         const fields = collectFields(custom, new FormData(e.currentTarget))
         submit(
           () =>
@@ -145,7 +150,8 @@ export function CustomerForm({
         required
         maxLength={120}
         className="sm:col-span-2"
-        autoFocus={!id || !!quick}
+        autoComplete="off"
+        autoFocus={!!quick}
       />
       <Input label="Email" name="email" type="email" defaultValue={initial.email} />
       <Input label="Phone" name="phone" type="tel" defaultValue={initial.phone} />
@@ -172,13 +178,12 @@ export function CustomerForm({
         placeholder="vip, wholesale"
         hint="Separate with commas."
       />
-      <Textarea
-        label="Address"
-        className="sm:col-span-2"
-        name="address"
-        rows={3}
-        maxLength={500}
-        defaultValue={initial.address}
+      <AddressEditor
+        label="Addresses"
+        initial={initial.addressBook}
+        legacy={initial.address}
+        multiple
+        error={errors.addressBook ?? errors.address}
       />
       <CustomFields data={custom} />
       <FormActions className="sm:col-span-2">

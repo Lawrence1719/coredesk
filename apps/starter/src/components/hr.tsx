@@ -1,5 +1,5 @@
 "use client"
-
+import type { Address } from "@templates/db/address"
 import {
   CURRENCIES,
   EMPLOYMENT_LABELS,
@@ -47,6 +47,7 @@ import {
   saveTimeEntryAction,
   setLeaveTypeStatusAction,
 } from "@/app/actions/hr"
+import { AddressEditor } from "./address-fields"
 import { EditorCancel } from "./editor-cancel"
 import { useModuleAction } from "./use-module-action"
 
@@ -530,6 +531,7 @@ export type EmployeeFormValues = {
   payCurrency: string
   birthDate: string
   homeAddress: string
+  addressBook?: Address[] | null
   emergencyContactName: string
   emergencyContactPhone: string
   privateNotes: string
@@ -560,9 +562,10 @@ export function EmployeeForm({
       onSubmit={async (e) => {
         e.preventDefault()
         const f = new FormData(e.currentTarget)
-        const v = Object.fromEntries(
-          [...f.entries()].map(([k, x]) => [k, String(x)]),
-        ) as EmployeeFormValues
+        const v = Object.fromEntries([...f.entries()].map(([k, x]) => [k, String(x)])) as Omit<
+          EmployeeFormValues,
+          "addressBook"
+        > & { addressBook: string }
         if (
           id &&
           (v.status !== initial.status ||
@@ -673,11 +676,12 @@ export function EmployeeForm({
           </Choice>
         </div>
         <Input label="Birthday" name="birthDate" type="date" defaultValue={initial.birthDate} />
-        <Input
+        <AddressEditor
           label="Home address"
           name="homeAddress"
-          defaultValue={initial.homeAddress}
-          maxLength={500}
+          initial={initial.addressBook}
+          legacy={initial.homeAddress}
+          error={errors.addressBook ?? errors.homeAddress}
         />
         <Input
           label="Emergency contact"

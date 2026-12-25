@@ -50,6 +50,7 @@ export default async function EditEmployeePage({ params }: PageProps<"/hr/employ
           payCurrency: e.payCurrency ?? "",
           birthDate: e.birthDate ?? "",
           homeAddress: e.homeAddress ?? "",
+          addressBook: e.addressBook,
           emergencyContactName: e.emergencyContactName ?? "",
           emergencyContactPhone: e.emergencyContactPhone ?? "",
           privateNotes: e.privateNotes ?? "",

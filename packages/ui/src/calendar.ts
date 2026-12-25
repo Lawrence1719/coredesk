@@ -19,6 +19,11 @@ export function addMonths(d: Date, n: number) {
   return target
 }
 
+// ISO civil dates sort chronologically, including when picking across years.
+export function orderedRange(first: string, second: string) {
+  return first <= second ? { from: first, to: second } : { from: second, to: first }
+}
+
 export function localDay(now = new Date()) {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
 }

@@ -5,7 +5,7 @@ import { createHash, randomUUID } from "node:crypto"
 import { audit } from "@templates/audit"
 import { db } from "@templates/db"
 import { type FileRecord, file, user } from "@templates/db/schema"
-import { and, desc, eq, type SQL } from "drizzle-orm"
+import { and, desc, eq, inArray, type SQL } from "drizzle-orm"
 import { z } from "zod"
 
 import { detectType } from "./detect"
@@ -20,6 +20,8 @@ export type FilesContext = {
   user: { id: string; name: string; email: string }
   /** True for roles allowed to delete anyone's files. Uploaders can always delete their own. */
   canDeleteAny: boolean
+  /** Additional host rules for a verified file type, after target authorization. */
+  validateUpload?: (target: { type: string; id: string }, mime: string) => Promise<void>
   /** Supplied by hosts with per-record access restrictions. */
   canAccessAttachment?: (target: { type: string; id: string }) => Promise<boolean>
 }
@@ -54,6 +56,8 @@ export async function uploadFile(
 
   if (attach && ctx.canAccessAttachment && !(await ctx.canAccessAttachment(attach.data)))
     throw new FileError("Not found", 404)
+
+  if (attach) await ctx.validateUpload?.(attach.data, type.mime)
 
   const name = sanitizeName(input.name, type.ext)
   const storageKey = `${ctx.orgId}/${randomUUID()}`
@@ -168,8 +172,13 @@ export async function deleteFile(ctx: FilesContext, id: string) {
 /** Files in the org, newest first, optionally only those attached to one record. */
 export async function listFiles(
   ctx: Pick<FilesContext, "orgId">,
-  opts: { attachedTo?: { type: string; id: string }; limit?: number; visible?: SQL } = {},
+  opts: {
+    attachedTo?: { type: string | string[]; id: string }
+    limit?: number
+    visible?: SQL
+  } = {},
 ) {
+  const types = opts.attachedTo?.type
   return db
     .select({
       id: file.id,
@@ -188,7 +197,9 @@ export async function listFiles(
       and(
         eq(file.orgId, ctx.orgId),
         opts.visible,
-        opts.attachedTo ? eq(file.attachedToType, opts.attachedTo.type) : undefined,
+        types !== undefined
+          ? inArray(file.attachedToType, Array.isArray(types) ? types : [types])
+          : undefined,
         opts.attachedTo ? eq(file.attachedToId, opts.attachedTo.id) : undefined,
       ),
     )

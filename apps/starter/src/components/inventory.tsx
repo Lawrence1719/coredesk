@@ -1,5 +1,5 @@
 "use client"
-
+import type { Address } from "@templates/db/address"
 import {
   CURRENCIES,
   formatQuantity,
@@ -44,8 +44,16 @@ import {
   transferAction,
 } from "@/app/actions/inventory"
 import type { FieldData } from "@/lib/custom-fields"
+import { AddressEditor } from "./address-fields"
 import { CustomFields, collectFields } from "./custom-fields"
 import { EditorCancel } from "./editor-cancel"
+import {
+  checkProductFiles,
+  ProductFiles,
+  type ProductMedia,
+  type ProductUpload,
+  uploadProductFiles,
+} from "./product-files"
 import { useCreationHost } from "./quick-create-context"
 import { useModuleAction } from "./use-module-action"
 
@@ -63,18 +71,71 @@ export function ProductForm({
   custom,
   initial,
   categories,
+  media,
   suppliers,
 }: {
   id: string | null
   custom: FieldData
   initial: ProductFormValues
   categories: string[]
+  media?: ProductMedia
   /** Contacts marked as suppliers; omit when purchasing is off. */
   suppliers?: { id: string; name: string }[]
 }) {
   const router = useRouter()
-  const { pending, submit, errors, formError } = useModuleAction<InventoryResult>()
+  const { pending, submit, errors, formError, reset } = useModuleAction<InventoryResult>()
   const quick = useCreationHost(pending)
+  const [files, setFiles] = useState<ProductUpload[]>([])
+  const [savedId, setSavedId] = useState<string>()
+  const finish = (productId: string) => {
+    if (quick) quick.created(productId)
+    else router.push(`/inventory/${productId}`)
+  }
+  async function attach(productId: string): Promise<InventoryResult> {
+    const failed = await uploadProductFiles(productId, files)
+    if (!failed.length) return { ok: true, id: productId }
+    setFiles(failed)
+    setSavedId(productId)
+    return { ok: false, error: "Product saved. These files didn’t upload." }
+  }
+
+  // Retry only failed files against the saved record. Never resubmit the product.
+  if (savedId) {
+    return (
+      <ActionForm
+        pending={pending}
+        className="grid gap-4"
+        onSubmit={(e) => {
+          e.preventDefault()
+          submit(
+            () => attach(savedId),
+            () => finish(savedId),
+          )
+        }}
+      >
+        <ErrorText>{formError}</ErrorText>
+        <ul className="grid gap-2 text-sm [overflow-wrap:anywhere]">
+          {files.map(({ file, error }, i) => (
+            <li key={i}>
+              <strong>{file.name}</strong> — {error}
+            </li>
+          ))}
+        </ul>
+        <FormActions>
+          <SubmitButton pendingLabel="Uploading…">Retry uploads</SubmitButton>
+          <CancelButton
+            onClick={() => {
+              finish(savedId)
+              router.refresh()
+            }}
+          >
+            Finish without these files
+          </CancelButton>
+        </FormActions>
+      </ActionForm>
+    )
+  }
+
   return (
     <ActionForm
       pending={pending}
@@ -86,8 +147,17 @@ export function ProductForm({
         const input = values<ProductInput>(e.currentTarget)
         const fields = collectFields(custom, new FormData(e.currentTarget))
         submit(
-          () => saveProductAction(id, input, custom.orgId, fields),
-          (r) => (quick && r.id ? quick.created(r.id) : router.push(`/inventory/${r.id}`)),
+          async () => {
+            if (media && files.length) {
+              const error = await checkProductFiles(files, media.maxBytes)
+              if (error) return { ok: false, error }
+            }
+            const result = await saveProductAction(id, input, custom.orgId, fields)
+            return result.ok && result.id && files.length ? attach(result.id) : result
+          },
+          (r) => {
+            if (r.id) finish(r.id)
+          },
         )
       }}
     >
@@ -96,7 +166,8 @@ export function ProductForm({
         name="name"
         defaultValue={initial.name}
         maxLength={120}
-        autoFocus={!id || !!quick}
+        autoComplete="off"
+        autoFocus={!!quick}
       />
       <Input
         label="SKU"
@@ -181,6 +252,17 @@ export function ProductForm({
         defaultValue={initial.description}
       />
       <CustomFields data={custom} />
+      {media && (
+        <ProductFiles
+          media={media}
+          files={files}
+          onChange={(next) => {
+            if (formError) reset()
+            setFiles(next)
+          }}
+          pending={pending}
+        />
+      )}
       <FormActions className="sm:col-span-2">
         <SubmitButton>{id ? "Save changes" : "Add product"}</SubmitButton>
         <EditorCancel href={id ? `/inventory/${id}` : "/inventory"} />
@@ -521,7 +603,13 @@ export function StockActions({
 export function LocationEditor({
   location,
 }: {
-  location?: { id: string; name: string; address: string | null; status: string }
+  location?: {
+    id: string
+    name: string
+    address: string | null
+    addressBook?: Address[] | null
+    status: string
+  }
 }) {
   const [open, setOpen] = useState(false)
   const { pending, submit, errors, formError, reset } = useModuleAction<InventoryResult>()
@@ -575,7 +663,7 @@ export function LocationEditor({
       <ModalContent
         title={location ? "Edit location" : "New location"}
         icon={<Warehouse aria-hidden />}
-        className="max-w-md"
+        className="max-w-xl"
         busy={pending}
       >
         <ActionForm
@@ -591,6 +679,7 @@ export function LocationEditor({
                 saveLocationAction(location?.id ?? null, {
                   name: String(f.get("name") ?? ""),
                   address: String(f.get("address") ?? ""),
+                  addressBook: String(f.get("addressBook") ?? "[]"),
                 }),
               () => setOpen(false),
             )
@@ -605,11 +694,10 @@ export function LocationEditor({
             required
             maxLength={80}
           />
-          <Input
-            label="Address (optional)"
-            name="address"
-            defaultValue={location?.address ?? ""}
-            maxLength={500}
+          <AddressEditor
+            initial={location?.addressBook}
+            legacy={location?.address}
+            error={errors.addressBook ?? errors.address}
           />
           <ErrorText>{formError}</ErrorText>
           <FormActions className="justify-end">

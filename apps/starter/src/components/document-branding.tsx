@@ -3,6 +3,7 @@ import type { Features } from "@templates/features/definitions"
 import { Button } from "@templates/ui/button"
 import { ErrorText, Input, Textarea } from "@templates/ui/form"
 import { useState } from "react"
+import { AddressEditor } from "./address-fields"
 
 // Re-encode locally: only a small, flattened logo goes into the shared settings.
 // Public document readers never request an external URL or a private Files object.
@@ -112,9 +113,16 @@ export function DocumentBranding({
         )}
         <input type="hidden" name="documents.logo" value={logo} />
       </div>
+      <AddressEditor
+        label="Company address"
+        name="documents.address"
+        bookName="documents.addressBook"
+        initial={initial.addressBook}
+      />
       <Textarea
         name="documents.details"
-        label="Address and contact details"
+        label="Contact and tax details"
+        hint="If your old address is here, remove it after adding the company address above."
         rows={3}
         defaultValue={initial.details}
         maxLength={500}

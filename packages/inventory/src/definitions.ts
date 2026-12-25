@@ -10,6 +10,7 @@ import {
   parseMoney,
   parseStockQuantity as parseQuantity,
 } from "@templates/core"
+import { addressInput, withAddress } from "@templates/db/address"
 import { z } from "zod"
 
 export { CURRENCIES, formatMoney, formatQuantity, parseQuantity }
@@ -123,10 +124,13 @@ export const productInputSchema = catalogInputSchema.extend({
 })
 export type ProductInput = z.input<typeof productInputSchema>
 
-export const locationInputSchema = z.object({
-  name: required(80, "Give the location a name"),
-  address: text(500),
-})
+export const locationInputSchema = z
+  .object({
+    name: required(80, "Give the location a name"),
+    address: text(500),
+    addressBook: addressInput(),
+  })
+  .transform(withAddress)
 export type LocationInput = z.input<typeof locationInputSchema>
 
 const reference = text(100)

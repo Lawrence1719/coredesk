@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto"
 import { audit } from "@templates/audit"
 import { integrationEnabled } from "@templates/core/modules"
 import { db, tableOrder } from "@templates/db"
+import { preferredAddress } from "@templates/db/address"
 import {
   customer,
   type Invoice,
@@ -18,7 +19,7 @@ import {
   user,
 } from "@templates/db/schema"
 import { emit } from "@templates/events"
-import { getFeatures, moduleEnabled } from "@templates/features"
+import { documentDetails, getFeatures, moduleEnabled } from "@templates/features"
 import { recordMoney } from "@templates/ledger"
 import { appUrl, membersWithRole, notify, renderEmail, sendEmail } from "@templates/notifications"
 import { announceTask, closeSourceTasks, raiseTask } from "@templates/tasks"
@@ -306,9 +307,10 @@ export async function getInvoice(ctx: Pick<InvoicingContext, "orgId">, id: strin
         name: customer.name,
         email: customer.email,
         address: customer.address,
+        addressBook: customer.addressBook,
       })
       .from(customer)
-      .where(eq(customer.id, inv.customerId))
+      .where(and(eq(customer.id, inv.customerId), eq(customer.orgId, inv.orgId)))
       .then((r) => r[0] ?? null),
     db
       .select()
@@ -349,7 +351,17 @@ export async function getInvoice(ctx: Pick<InvoicingContext, "orgId">, id: strin
   ])
   return {
     invoice: inv,
-    customer: cust,
+    customer: cust
+      ? {
+          id: cust.id,
+          name: cust.name,
+          email: cust.email,
+          address:
+            inv.status === "draft"
+              ? (preferredAddress(cust.addressBook, "billing") ?? cust.address)
+              : inv.billingAddress,
+        }
+      : null,
     lines,
     payments,
     settings,
@@ -546,6 +558,12 @@ export async function sendInvoice(
       draft.updatedAt.toISOString() !== opts.expectedUpdatedAt
     )
       throw conflict("The draft changed. Refresh and review it before sending.")
+    const [party] = await tx
+      .select({ address: customer.address, addressBook: customer.addressBook })
+      .from(customer)
+      .where(and(eq(customer.orgId, ctx.orgId), eq(customer.id, draft.customerId)))
+    if (!party) throw notFound()
+    const { documents } = await getFeatures(ctx.orgId, tx)
     const isQuote = draft.kind === "quote"
     await getSettings(ctx, tx)
     // Row-locks the settings so two sends can't take the same number.
@@ -564,6 +582,8 @@ export async function sendInvoice(
       .update(invoice)
       .set({
         status: "sent",
+        billingAddress: preferredAddress(party.addressBook, "billing") ?? party.address,
+        issuerDetails: documentDetails(documents, seq.businessDetails),
         number: formatNumber(isQuote ? seq.quotePrefix : seq.invoicePrefix, n),
         // An invoice without a due date is due on receipt.
         dueOn: draft.dueOn ?? (isQuote ? null : draft.issueDate),
@@ -601,7 +621,7 @@ async function emailCustomer(ctx: InvoicingContext, inv: Invoice, why: "new" | "
     db
       .select({ name: customer.name, email: customer.email })
       .from(customer)
-      .where(eq(customer.id, inv.customerId)),
+      .where(and(eq(customer.id, inv.customerId), eq(customer.orgId, inv.orgId))),
     db.select({ name: organization.name }).from(organization).where(eq(organization.id, ctx.orgId)),
     getSettings(ctx),
   ])
@@ -923,13 +943,19 @@ export async function getPublicInvoice(token: string) {
       .where(eq(invoiceLine.invoiceId, inv.id))
       .orderBy(asc(invoiceLine.position)),
     db
-      .select({ name: customer.name, email: customer.email, address: customer.address })
+      .select({ name: customer.name, email: customer.email })
       .from(customer)
-      .where(eq(customer.id, inv.customerId)),
+      .where(and(eq(customer.id, inv.customerId), eq(customer.orgId, inv.orgId))),
     db.select({ name: organization.name }).from(organization).where(eq(organization.id, inv.orgId)),
     getSettings({ orgId: inv.orgId }),
   ])
-  return { invoice: inv, lines, customer: cust ?? null, orgName: org?.name ?? "", settings }
+  return {
+    invoice: inv,
+    lines,
+    customer: cust ? { ...cust, address: inv.billingAddress } : null,
+    orgName: org?.name ?? "",
+    settings,
+  }
 }
 
 /** Unpaid invoices past their due date, oldest first: for a reminder job or a dashboard. */

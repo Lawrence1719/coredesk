@@ -22,6 +22,8 @@ import { QuickCreate } from "@/components/quick-create"
 import { RecordTable } from "@/components/record-table"
 import { SpreadsheetImport } from "@/components/spreadsheet-import"
 
+import { productImages } from "@/lib/product-media"
+
 export const metadata: Metadata = { title: "Inventory" }
 
 export default async function InventoryPage({ searchParams }: PageProps<"/inventory">) {
@@ -43,6 +45,10 @@ export default async function InventoryPage({ searchParams }: PageProps<"/invent
       can({ inventory: ["manage"] }),
       filter.stock === "low" ? reorderList({ orgId, user }) : Promise.resolve([]),
     ])
+  const images = await productImages(
+    orgId,
+    rows.map((p) => p.id),
+  )
   const qs = (patch: Record<string, string | number | undefined>, base = "/inventory") => {
     const p = new URLSearchParams()
     for (const [k, v] of Object.entries({ ...filter, ...patch }))
@@ -197,6 +203,7 @@ export default async function InventoryPage({ searchParams }: PageProps<"/invent
           { key: "stock", label: "Stock", secondary: true },
         ]}
         rows={rows.map((p) => {
+          const imageId = images.get(p.id)
           return {
             id: p.id,
             label: p.name,
@@ -208,12 +215,22 @@ export default async function InventoryPage({ searchParams }: PageProps<"/invent
             ],
             cells: {
               name: (
-                <>
-                  <Link href={`/inventory/${p.id}`} className="font-medium hover:underline">
-                    {p.name}
-                  </Link>
-                  <p className="font-mono text-xs text-muted-foreground">{p.sku}</p>
-                </>
+                <div className="flex items-center gap-3">
+                  {imageId && (
+                    <img
+                      loading="lazy"
+                      className="size-10 shrink-0 rounded-md border object-contain"
+                      src={`/api/files/${imageId}?inline=1`}
+                      alt=""
+                    />
+                  )}
+                  <div className="min-w-0">
+                    <Link href={`/inventory/${p.id}`} className="font-medium hover:underline">
+                      {p.name}
+                    </Link>
+                    <p className="font-mono text-xs text-muted-foreground">{p.sku}</p>
+                  </div>
+                </div>
               ),
               category: <div className="text-muted-foreground">{p.category ?? "—"}</div>,
               quantity: (

@@ -1,5 +1,6 @@
 "use client"
 
+import { addressInput } from "@templates/db/address"
 import type { Features } from "@templates/features/definitions"
 import { confirmForm } from "@templates/ui/confirm"
 import { ActionForm, Choice, ErrorText, FormActions, Input, SubmitButton } from "@templates/ui/form"
@@ -58,6 +59,14 @@ export function FeaturesForm({
         if (logoPending) return
         const f = new FormData(e.currentTarget)
         const on = (k: string) => f.get(k) === "on"
+        const companyAddress = addressInput().safeParse(f.get("documents.addressBook") ?? "[]")
+        if (!companyAddress.success) {
+          setState({
+            ok: false,
+            error: companyAddress.error.issues[0]?.message ?? "Check the company address.",
+          })
+          return
+        }
         const patch = {
           business: {
             currency: String(f.get("currency") ?? ""),
@@ -66,6 +75,7 @@ export function FeaturesForm({
           documents: {
             name: String(f.get("documents.name") ?? ""),
             details: String(f.get("documents.details") ?? ""),
+            addressBook: companyAddress.data,
             footer: String(f.get("documents.footer") ?? ""),
             logo: String(f.get("documents.logo") ?? ""),
             accent: String(f.get("documents.accent") ?? ""),

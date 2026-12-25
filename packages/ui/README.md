@@ -1,6 +1,6 @@
 # UI
 
-Shared primitives and design tokens used by every module: `Button`, `Field`, `Select`, `DatePicker`, `DateTimePicker`, `ErrorText`, `Card`, `PageHeader`, `Dropdown*`, `Sheet*`, confirm and prompt dialogs, toasts, `friendlyError()` and `cn()`.
+Shared primitives and design tokens used by every module: `Button`, `Field`, `Select`, `DatePicker`, `DateRangePicker`, `DateTimePicker`, `ErrorText`, `Card`, `PageHeader`, `Dropdown*`, `Sheet*`, confirm and prompt dialogs, toasts, `friendlyError()` and `cn()`.
 
 Built on Tailwind v4 and Radix primitives. Colors, radius and fonts are CSS variables in [`src/styles.css`](src/styles.css), with a `.dark` override. Rebrand by editing those.
 
@@ -209,6 +209,16 @@ Use [DatePicker](./src/date-picker.tsx) for every calendar, including filters an
 - Place [CalendarProvider](./src/calendar-context.tsx) around a business workspace to use the business time zone for **Today**. Without a provider the calendar uses the browser day. An explicit `today` overrides either, as on the public booking page.
 - Limits are inclusive. Opening and navigating the calendar keeps focus inside them. Pass `clearable={false}` for dates that must stay selected. The owning module still validates submitted data.
 
+### Date range
+
+Use `DateRangePicker` from the same import for paired From/To filters. Pick two days in either order, or pick the same day twice. After the first pick, **From only** and **To only** commit an open-ended filter. Escape or clicking outside discards an unfinished selection. **Clear** empties both dates.
+
+```tsx
+;<DateRangePicker aria-label="Date range" defaultValue={{ from: "2026-11-01", to: "2026-11-30" }} />
+```
+
+The visible field posts two values named `from` and `to`; override them with `fromName` and `toName`. Controlled usage takes `value` and `onChange` with the same `{ from, to }` shape. Each endpoint is a civil date or an empty string. The same keyboard controls, limits, business day and form reset behavior apply.
+
 ### Date and time
 
 Use [DateTimePicker](./src/date-time-picker.tsx) for local timestamps, or `DateTimeField` for a labeled starter field. It pairs the same calendar with a time input and posts one `YYYY-MM-DDTHH:mm` value without converting to UTC. Clearing the date clears the time. A partial entry fails validation rather than silently defaulting to now. Time-only fields do not need a calendar.
@@ -217,7 +227,7 @@ Use [DateTimePicker](./src/date-time-picker.tsx) for local timestamps, or `DateT
 ;<DateTimePicker id="starts-at" name="startsAt" label="From" />
 ```
 
-Try all three examples in **Settings → UI kit**. [Calendar checks](../../tests/integration/calendar.test.ts) · [Shared-control guard](../../tests/integration/dropdowns.test.ts)
+Try these examples in **Settings → UI kit**. [Calendar checks](../../tests/integration/calendar.test.ts) · [Shared-control guard](../../tests/integration/dropdowns.test.ts)
 
 ## Loading, empty and error states
 

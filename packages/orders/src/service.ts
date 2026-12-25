@@ -1,6 +1,7 @@
 import "server-only"
 
 import { db, tableOrder } from "@templates/db"
+import { preferredAddress } from "@templates/db/address"
 import {
   customer,
   deal,
@@ -115,7 +116,7 @@ function event(
 async function checkReferences(ctx: OrdersContext, v: z.output<typeof orderInputSchema>) {
   const errors: Record<string, string> = {}
   const [c] = await db
-    .select({ id: customer.id })
+    .select({ address: customer.address, addressBook: customer.addressBook })
     .from(customer)
     .where(and(eq(customer.id, v.customerId), eq(customer.orgId, ctx.orgId)))
   if (!c) errors.customerId = "Choose a customer from the list"
@@ -147,6 +148,7 @@ async function checkReferences(ctx: OrdersContext, v: z.output<typeof orderInput
     })
   }
   if (Object.keys(errors).length) throw invalid(errors)
+  return preferredAddress(c?.addressBook, "shipping") ?? c?.address ?? null
 }
 
 function totalsFor(v: z.output<typeof orderInputSchema>) {
@@ -177,7 +179,7 @@ async function nextNumber(tx: Tx, orgId: string) {
 
 export async function createOrder(ctx: OrdersContext, input: OrderInput) {
   const v = parse(orderInputSchema, input)
-  await checkReferences(ctx, v)
+  const defaultShipping = await checkReferences(ctx, v)
   const totals = totalsFor(v)
   return db.transaction(async (tx) => {
     const number = await nextNumber(tx, ctx.orgId)
@@ -191,7 +193,7 @@ export async function createOrder(ctx: OrdersContext, input: OrderInput) {
         requestedOn: v.requestedOn,
         locationId: v.locationId,
         currency: v.currency,
-        shippingAddress: v.shippingAddress,
+        shippingAddress: input.shippingAddress === undefined ? defaultShipping : v.shippingAddress,
         notes: v.notes,
         subtotalCents: totals.subtotalCents,
         taxCents: totals.taxCents,
@@ -729,7 +731,12 @@ export async function orderSummary(ctx: Pick<OrdersContext, "orgId">, todayStr =
 export async function orderOptions(ctx: ScopedOrg) {
   const [customers, products, locations] = await Promise.all([
     db
-      .select({ id: customer.id, name: customer.name, address: customer.address })
+      .select({
+        id: customer.id,
+        name: customer.name,
+        address: customer.address,
+        addressBook: customer.addressBook,
+      })
       .from(customer)
       .where(and(eq(customer.orgId, ctx.orgId), sql`${customer.status} <> 'inactive'`))
       .orderBy(asc(customer.name))
@@ -759,7 +766,15 @@ export async function orderOptions(ctx: ScopedOrg) {
       )
       .orderBy(asc(location.name)),
   ])
-  return { customers, products, locations }
+  return {
+    customers: customers.map(({ addressBook, ...c }) => ({
+      ...c,
+      address: preferredAddress(addressBook, "shipping") ?? c.address,
+      destination: addressBook?.find((a) => a.shipping),
+    })),
+    products,
+    locations,
+  }
 }
 
 export const statusLabel = (s: OrderStatus) => STATUS_LABELS[s]

@@ -23,6 +23,8 @@ import { RecordDetail } from "@/components/record-detail"
 import { timeAgo } from "@/components/time-ago"
 import { recordFields } from "@/lib/custom-record"
 
+import { productImages } from "@/lib/product-media"
+
 export const metadata: Metadata = { title: "Product" }
 
 const when = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" })
@@ -35,30 +37,49 @@ export default async function ProductPage({ params }: PageProps<"/inventory/[id]
     throw e
   })
   const { product: p, levels, movements, onHandMilli } = data
-  const [canMove, canCount, canManage] = await Promise.all([
+  const [canMove, canCount, canManage, images] = await Promise.all([
     can({ inventory: ["move"] }),
     can({ inventory: ["adjust"] }),
     can({ inventory: ["manage"] }),
+    productImages(ctx.orgId, [p.id]),
   ])
+  const imageId = images.get(p.id)
   const archived = p.status === "archived"
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="grid gap-1">
-          <Link href="/inventory" className="text-sm text-muted-foreground hover:text-foreground">
-            ← Inventory
-          </Link>
-          <h1 className="flex flex-wrap items-center gap-3 text-2xl font-semibold tracking-tight">
-            {p.name}
-            <StockBadge onHand={onHandMilli} reorderPoint={p.reorderPointMilli} />
-            {archived && <BusinessStatus status="archived">Archived</BusinessStatus>}
-          </h1>
-          <p className="font-mono text-sm text-muted-foreground">
-            {p.sku}
-            {p.barcode && ` · ${p.barcode}`}
-            {p.category && <span className="font-sans"> · {p.category}</span>}
-          </p>
+        <div className="flex min-w-0 items-center gap-4">
+          {imageId && (
+            <a
+              href={`/api/files/${imageId}?inline=1`}
+              target="_blank"
+              rel="noopener"
+              className="shrink-0"
+              aria-label="View full product image"
+            >
+              <img
+                className="size-20 rounded-lg border object-contain"
+                src={`/api/files/${imageId}?inline=1`}
+                alt={p.name}
+              />
+            </a>
+          )}
+          <div className="grid min-w-0 gap-1 [overflow-wrap:anywhere]">
+            <Link href="/inventory" className="text-sm text-muted-foreground hover:text-foreground">
+              ← Inventory
+            </Link>
+            <h1 className="flex flex-wrap items-center gap-3 text-2xl font-semibold tracking-tight">
+              {p.name}
+              <StockBadge onHand={onHandMilli} reorderPoint={p.reorderPointMilli} />
+              {archived && <BusinessStatus status="archived">Archived</BusinessStatus>}
+            </h1>
+            <p className="font-mono text-sm text-muted-foreground">
+              {p.sku}
+              {p.barcode && ` · ${p.barcode}`}
+              {p.category && <span className="font-sans"> · {p.category}</span>}
+            </p>
+          </div>
         </div>
         {canManage && (
           <div className="flex flex-wrap gap-2">

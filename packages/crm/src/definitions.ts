@@ -3,6 +3,7 @@
  * forms use the same schemas the server enforces.
  */
 import { CURRENCIES, formatMoney, parseMoney } from "@templates/core"
+import { addressInput, withAddress } from "@templates/db/address"
 import { z } from "zod"
 
 export { CURRENCIES, formatMoney, parseMoney }
@@ -138,17 +139,20 @@ const checkbox = z
 
 // ---------- Inputs ----------
 
-export const customerInputSchema = z.object({
-  kind: z.enum(CUSTOMER_KINDS, "Choose company or person"),
-  name: required(120, "Enter a name"),
-  email,
-  phone,
-  website,
-  address: optional(500),
-  status: z.enum(CUSTOMER_STATUSES, "Choose a status"),
-  ownerId: userId,
-  tags: tagsSchema,
-})
+export const customerInputSchema = z
+  .object({
+    kind: z.enum(CUSTOMER_KINDS, "Choose company or person"),
+    name: required(120, "Enter a name"),
+    email,
+    phone,
+    website,
+    address: optional(500),
+    addressBook: addressInput(true),
+    status: z.enum(CUSTOMER_STATUSES, "Choose a status"),
+    ownerId: userId,
+    tags: tagsSchema,
+  })
+  .transform(withAddress)
 export type CustomerInput = z.input<typeof customerInputSchema>
 
 export const contactInputSchema = z.object({

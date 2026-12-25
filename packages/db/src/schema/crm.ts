@@ -5,12 +5,14 @@ import {
   date,
   foreignKey,
   index,
+  jsonb,
   pgTable,
   text,
   timestamp,
   unique,
   uuid,
 } from "drizzle-orm/pg-core"
+import type { Address } from "../address"
 
 import { organization, user } from "./auth"
 
@@ -41,6 +43,7 @@ export const customer = pgTable(
     phone: text("phone"),
     website: text("website"),
     address: text("address"),
+    addressBook: jsonb("address_book").$type<Address[]>(),
     /** lead → active → inactive */
     status: text("status", { enum: ["lead", "active", "inactive"] })
       .notNull()

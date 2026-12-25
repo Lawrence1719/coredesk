@@ -46,6 +46,7 @@ export function pilotSchema(pilot) {
     shared.push(
       ...parts("0010_inventory"),
       ...parts("0011_inventory_ledger"),
+      ...parts("0044_structured_addresses").filter((s) => s.startsWith('ALTER TABLE "location"')),
       ...parts("0027_purchasing").filter((s) => s.startsWith('ALTER TABLE "product" ADD COLUMN')),
       ...guards.filter((s) => s.includes("CREATE TRIGGER inventory_")),
     )

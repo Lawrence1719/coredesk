@@ -55,3 +55,16 @@ Service functions throw `CrmError` with a status and, for invalid input, `fieldE
 ## Setup
 
 `pnpm --filter @templates/db db:migrate` — creates `customer`, `customer_contact`, `deal` and `crm_activity`. Requires the Auth, Audit log and Notifications modules; Files is optional.
+
+### Shared addresses
+
+Customers and suppliers use the same address book. The text address remains the primary display/export value (first Business entry, otherwise the first entry). Old imports still work; no attempt is made to split existing text. The shared [validator and formatter](../db/src/address.ts) derive the display value and enforce one default per purpose. Locations and employees use the single-address variant; employee fields are private. New orders copy the shipping default unless an address was explicitly supplied. Invoices and quotes freeze billing and issuer details when sent. [Migration 0044](../db/drizzle/0044_structured_addresses.sql) freezes existing finalized documents using the details visible at migration time, not unknown historical data. Apply the migration before starting the updated app.
+
+**Geography** is a read-only directory with ISO alpha-2 country codes and English names. Philippine place names come from the [Philippine Statistics Authority, PSGC](https://psa.gov.ph/classification/psgc), 30 June 2026, via [Tenasia/ph-psgc](https://github.com/Tenasia/ph-psgc/tree/2026-Q2). No map points are included. The browser fetches the selected region from the app, not a third-party service. Lists assist entry, not postal verification; manual input is supported. To refresh, download the release and run from the repository root:
+
+```sh
+node scripts/import-geography.mjs /path/to/ph-psgc/psgc
+pnpm exec biome format --write apps/starter/src/lib/ph-regions.ts apps/starter/public/geography
+```
+
+Compare the reported counts with the publication and update the source date and tag. Saved addresses retain their original labels.

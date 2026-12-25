@@ -309,6 +309,13 @@
       "when": 1798112624054,
       "tag": "0043_payroll_runs",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1798172481242,
+      "tag": "0044_structured_addresses",
+      "breakpoints": true
     }
   ]
 }

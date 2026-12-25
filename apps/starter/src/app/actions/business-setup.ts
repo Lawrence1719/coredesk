@@ -50,7 +50,11 @@ export async function saveSetupAction(input: unknown): Promise<Result> {
     let result: Result
     switch (selected.id) {
       case "location":
-        result = await saveLocationAction(null, { name, address: values.address })
+        result = await saveLocationAction(null, {
+          name,
+          address: values.address,
+          addressBook: values.addressBook,
+        })
         break
       case "product": {
         const currency = z.enum(CURRENCIES).safeParse(plan.currency)

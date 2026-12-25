@@ -1,4 +1,4 @@
-# Templates · One ERP, usable one module at a time
+# CoreDesk · One ERP, usable one module at a time
 
 Agreed direction · design details in draft · 2026-12-23 · Baseline: `0f3230c` · No implementation authorized by this document
 

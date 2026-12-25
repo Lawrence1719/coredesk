@@ -6,6 +6,7 @@ import {
   foreignKey,
   index,
   integer,
+  jsonb,
   pgTable,
   text,
   timestamp,
@@ -13,6 +14,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core"
+import type { Address } from "../address"
 
 import { organization, user } from "./auth"
 
@@ -92,6 +94,7 @@ export const employee = pgTable(
     payCurrency: text("pay_currency"),
     birthDate: date("birth_date"),
     homeAddress: text("home_address"),
+    addressBook: jsonb("address_book").$type<Address[]>(),
     emergencyContactName: text("emergency_contact_name"),
     emergencyContactPhone: text("emergency_contact_phone"),
     privateNotes: text("private_notes"),

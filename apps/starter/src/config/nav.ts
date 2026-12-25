@@ -15,6 +15,7 @@ import {
   Factory,
   FolderKanban,
   FolderOpen,
+  Globe,
   Hammer,
   Handshake,
   IdCard,
@@ -277,6 +278,12 @@ const pages: NavGroup[] = [
         icon: ListPlus,
         permission: { organization: ["update"] },
         keywords: ["customize", "attributes", "forms", "products", "customers", "catalog"],
+      },
+      {
+        title: "Geography",
+        href: "/settings/geography",
+        icon: Globe,
+        keywords: ["country", "countries", "region", "province", "city", "barangay", "address"],
       },
       {
         title: "UI kit",

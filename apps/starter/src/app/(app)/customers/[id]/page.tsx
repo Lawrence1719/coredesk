@@ -1,5 +1,6 @@
 import { can, requirePermission } from "@templates/auth/guards"
 import { ACTIVITY_LABELS, CrmError, crmMembers, formatMoney, getCustomer } from "@templates/crm"
+import { formatAddress } from "@templates/db/address"
 import { SOURCE_LABELS } from "@templates/ledger"
 import { Card } from "@templates/ui/card"
 import { cn } from "@templates/ui/cn"
@@ -270,7 +271,24 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
                     <dt>
                       <MapPin aria-label="Address" />
                     </dt>
-                    <dd className="whitespace-pre-line">{c.address}</dd>
+                    <dd className="grid gap-3 whitespace-pre-line wrap-anywhere">
+                      {c.addressBook?.length
+                        ? c.addressBook.map((a, i) => (
+                            <div key={i}>
+                              <div className="text-xs text-muted-foreground">
+                                {[
+                                  a.kind,
+                                  a.billing && "Default billing",
+                                  a.shipping && "Default shipping",
+                                ]
+                                  .filter(Boolean)
+                                  .join(" · ")}
+                              </div>
+                              {formatAddress(a)}
+                            </div>
+                          ))
+                        : c.address}
+                    </dd>
                   </div>
                 )}
                 <div>

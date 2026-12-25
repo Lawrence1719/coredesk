@@ -428,6 +428,7 @@ export async function listLocations(ctx: ScopedOrg, opts: { includeArchived?: bo
       id: location.id,
       name: location.name,
       address: location.address,
+      addressBook: location.addressBook,
       status: location.status,
       products: sql<number>`count(${stockLevel.productId}) filter (where ${stockLevel.quantityMilli} > 0)::int`,
       units: sql<number>`coalesce(sum(${stockLevel.quantityMilli}), 0)::bigint`.mapWith(Number),
@@ -464,8 +465,9 @@ export async function createLocation(ctx: InventoryContext, input: LocationInput
 }
 
 export async function updateLocation(ctx: InventoryContext, id: string, input: LocationInput) {
-  await ownLocation(ctx, id)
+  const before = await ownLocation(ctx, id)
   const v = parse(locationInputSchema, input)
+  if (!v.addressBook && v.address !== before.address) v.addressBook = []
   try {
     const [row] = await db
       .update(location)

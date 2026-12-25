@@ -9,7 +9,7 @@ import {
 } from "@templates/inventory"
 import { PageHeader } from "@templates/ui/card"
 import { cn } from "@templates/ui/cn"
-import { DatePicker } from "@templates/ui/date-picker"
+import { DateRangePicker } from "@templates/ui/date-picker"
 import { ExportMenu } from "@templates/ui/export-menu"
 import { Select } from "@templates/ui/form"
 import type { Metadata } from "next"
@@ -90,19 +90,11 @@ export default async function MovementsPage({ searchParams }: PageProps<"/invent
             </option>
           ))}
         </Select>
-        <DatePicker
-          name="from"
-          aria-label="From"
-          placeholder="From"
-          defaultValue={filter.from ?? ""}
-          className="w-40"
-        />
-        <DatePicker
-          name="to"
-          aria-label="To"
-          placeholder="To"
-          defaultValue={filter.to ?? ""}
-          className="w-40"
+        <DateRangePicker
+          key={`${filter.from}:${filter.to}`}
+          aria-label="Date range"
+          defaultValue={{ from: filter.from ?? "", to: filter.to ?? "" }}
+          className="w-full sm:w-64"
         />
         <button type="submit" className="h-9 rounded-md border px-4 text-sm hover:bg-accent">
           Filter

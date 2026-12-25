@@ -11,7 +11,7 @@ import {
   useState,
 } from "react"
 
-import { addDays, addMonths, calendarBounds, iso, parse } from "./calendar"
+import { addDays, addMonths, calendarBounds, iso, orderedRange, parse } from "./calendar"
 import { useCalendarDay } from "./calendar-context"
 import { cn } from "./cn"
 import { Floating, useFormReset } from "./floating"
@@ -56,34 +56,80 @@ export type DatePickerProps = {
   "aria-label"?: string
 }
 
+export type DateRange = { from: string; to: string }
+export type DateRangePickerProps = Omit<
+  DatePickerProps,
+  "name" | "value" | "defaultValue" | "onChange"
+> & {
+  fromName?: string
+  toName?: string
+  value?: DateRange
+  defaultValue?: DateRange
+  onChange?: (range: DateRange) => void
+}
+
+const empty = { from: "", to: "" }
+
 export function DatePicker({
   name = "",
+  value,
+  defaultValue,
+  onChange,
+  ...props
+}: DatePickerProps) {
+  return (
+    <CalendarPicker
+      {...props}
+      range={false}
+      fromName={name}
+      value={value === undefined ? undefined : { from: value, to: "" }}
+      defaultValue={{ from: defaultValue ?? "", to: "" }}
+      onChange={({ from }) => {
+        const target = { name, value: from }
+        onChange?.({ target, currentTarget: target })
+      }}
+    />
+  )
+}
+
+/** One visible control, two civil-date form values. A first click is only a draft. */
+export function DateRangePicker(props: DateRangePickerProps) {
+  return <CalendarPicker {...props} range />
+}
+
+function CalendarPicker({
+  range,
+  fromName = "from",
+  toName = "to",
   value,
   defaultValue,
   onChange,
   min,
   max,
   today: businessDay,
-  placeholder = "Pick a date",
+  placeholder = range ? "Date range" : "Pick a date",
   disabled,
   clearable = true,
   weekStartsOn = 1,
-  locale,
+  locale = range ? "en" : undefined,
   id,
   className,
   "aria-invalid": invalid,
   "aria-describedby": describedBy,
   "aria-label": ariaLabel,
-}: DatePickerProps) {
+}: DateRangePickerProps & { range: boolean }) {
   const contextDay = useCalendarDay()
   const today = businessDay ?? contextDay
   const todayDate = parse(today) ?? new Date()
   const bounds = calendarBounds(min, max)
   const { allowed, clamp } = bounds
-  const [own, setOwn] = useState(defaultValue ?? "")
-  const current = value !== undefined ? value : own
+  const { from: initialFrom, to: initialTo } = defaultValue ?? empty
+  const [own, setOwn] = useState(defaultValue ?? empty)
+  const current = value ?? own
+  const [anchor, setAnchor] = useState("")
+  const [hover, setHover] = useState("")
   const [open, setOpen] = useState(false)
-  const [cursor, setCursor] = useState<Date>(() => parse(current) ?? todayDate)
+  const [cursor, setCursor] = useState<Date>(() => parse(current.from || current.to) ?? todayDate)
   const focus = clamp(cursor)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
@@ -92,9 +138,11 @@ export function DatePicker({
   useFormReset(
     triggerRef,
     useCallback(() => {
-      setOwn(defaultValue ?? "")
+      setOwn({ from: initialFrom, to: initialTo })
+      setAnchor("")
+      setHover("")
       setOpen(false)
-    }, [defaultValue]),
+    }, [initialFrom, initialTo]),
   )
 
   const fmtDay = useMemo(
@@ -124,7 +172,15 @@ export function DatePicker({
     )
   }, [locale, weekStartsOn])
 
-  const selected = parse(current)
+  const from = parse(current.from)
+  const to = parse(current.to)
+  const selected = from ?? to
+  const display = (fmt: Intl.DateTimeFormat) => {
+    // ICU versions disagree on thin vs regular spaces around the range separator.
+    if (from && to) return fmt.formatRange(from, to).replace(/\s+/g, " ")
+    if (from) return (range ? "From " : "") + fmt.format(from)
+    return to ? "To " + fmt.format(to) : placeholder
+  }
   const year = focus.getUTCFullYear()
   const month = focus.getUTCMonth()
   // A rolling list keeps birthday jumps quick without rendering thousands
@@ -139,10 +195,6 @@ export function DatePicker({
     (year > bounds.first.getUTCFullYear() || i >= bounds.first.getUTCMonth()) &&
     (year < bounds.last.getUTCFullYear() || i <= bounds.last.getUTCMonth())
 
-  const set = (v: string) => {
-    if (value === undefined) setOwn(v)
-    if (v !== current) onChange?.({ target: { value: v, name }, currentTarget: { value: v, name } })
-  }
   // Month jumps can replace the focused DOM node. Restore it during the
   // commit so the next keystroke cannot fall through to the page.
   const focusKey = iso(focus)
@@ -164,17 +216,32 @@ export function DatePicker({
     setOpen(true)
   }
   const close = useCallback((refocus = true) => {
+    setAnchor("")
+    setHover("")
     setOpen(false)
     if (refocus) triggerRef.current?.focus()
   }, [])
-  const pick = (d: Date) => {
-    if (!allowed(d)) return
-    set(iso(d))
+  const commit = (next: DateRange) => {
+    if (value === undefined) setOwn(next)
+    if (next.from !== current.from || next.to !== current.to) onChange?.(next)
     close()
   }
   const go = (d: Date) => {
+    setHover("")
     setCursor(clamp(d))
   }
+  const pick = (d: Date) => {
+    if (!allowed(d)) return
+    const day = iso(d)
+    if (!range) commit({ from: day, to: "" })
+    else if (anchor) commit(orderedRange(anchor, day))
+    else {
+      setAnchor(day)
+      go(d)
+    }
+  }
+  const startDate = parse(anchor)
+  const preview = anchor ? orderedRange(anchor, hover || focusKey) : current
 
   // The visible month, as weeks.
   const first = addDays(focus, 1 - focus.getUTCDate())
@@ -220,7 +287,7 @@ export function DatePicker({
         data-invalid={invalid === true || invalid === "true" ? "" : undefined}
         aria-describedby={describedBy}
         aria-label={
-          ariaLabel ? `${ariaLabel}${selected ? `: ${fmtLong.format(selected)}` : ""}` : undefined
+          ariaLabel ? `${ariaLabel}${selected ? `: ${display(fmtLong)}` : ""}` : undefined
         }
         onClick={() => (open ? close() : show())}
         onKeyDown={(e) => {
@@ -232,28 +299,28 @@ export function DatePicker({
         }}
         className={cn(
           "inline-flex h-9 w-full min-w-0 items-center gap-2 rounded-md border bg-transparent px-3 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 data-invalid:border-danger",
-          clearable && current && "pr-8",
+          clearable && selected && "pr-8",
         )}
       >
         <CalendarDays className="size-4 shrink-0 text-muted-foreground" aria-hidden />
         <span className={cn("truncate", !selected && "text-muted-foreground")}>
-          {selected ? fmtDay.format(selected) : placeholder}
+          {display(fmtDay)}
         </span>
       </button>
-      {clearable && current && !disabled && (
+      {clearable && selected && !disabled && (
         <button
           type="button"
-          onClick={() => {
-            set("")
-            close()
-          }}
-          aria-label="Clear the date"
+          onClick={() => commit(empty)}
+          aria-label={range ? "Clear date range" : "Clear the date"}
           className="absolute top-1/2 right-1.5 -translate-y-1/2 rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
         >
           <X className="size-3.5" />
         </button>
       )}
-      {name && <input type="hidden" name={name} value={current} disabled={disabled} />}
+      {fromName && <input type="hidden" name={fromName} value={current.from} disabled={disabled} />}
+      {range && toName && (
+        <input type="hidden" name={toName} value={current.to} disabled={disabled} />
+      )}
       <Floating
         anchor={triggerRef}
         panelRef={panelRef}
@@ -262,7 +329,7 @@ export function DatePicker({
         matchWidth={false}
         role="dialog"
         id={gridId + "-dialog"}
-        label="Choose a date"
+        label={range ? "Choose a date range" : "Choose a date"}
         className="w-76 p-3"
       >
         {open && (
@@ -313,8 +380,22 @@ export function DatePicker({
             </span>
           </div>
         )}
+        {range && (
+          <div role="status" className="mb-2 text-center text-sm text-muted-foreground">
+            {startDate ? (
+              <>
+                <span className="font-medium text-foreground">{fmtDay.format(startDate)}</span> →
+                Choose end date
+              </>
+            ) : (
+              "Choose start date"
+            )}
+          </div>
+        )}
         <table
           id={gridId}
+          aria-multiselectable={range || undefined}
+          onPointerLeave={() => setHover("")}
           role="grid"
           aria-label={fmtMonth.format(first)}
           className="w-full border-collapse text-center text-sm"
@@ -335,11 +416,18 @@ export function DatePicker({
                 {week.map((d) => {
                   const key = iso(d)
                   const inMonth = d.getUTCMonth() === first.getUTCMonth()
-                  const isSel = key === current
+                  const endpoint = key === preview.from || key === preview.to
+                  const inside = !!preview.from && key > preview.from && key < preview.to
+                  const isSel = anchor ? key === anchor : endpoint || inside
                   const isFocus = key === focusKey
                   const ok = allowed(d)
                   return (
-                    <td key={key} role="gridcell" aria-selected={isSel} className="p-0.5">
+                    <td
+                      key={key}
+                      role="gridcell"
+                      aria-selected={isSel}
+                      className={range ? "py-0.5" : "p-0.5"}
+                    >
                       <button
                         type="button"
                         tabIndex={isFocus ? 0 : -1}
@@ -347,12 +435,19 @@ export function DatePicker({
                         disabled={!ok}
                         aria-current={key === today ? "date" : undefined}
                         aria-label={fmtLong.format(d)}
+                        onPointerEnter={anchor && ok ? () => setHover(key) : undefined}
                         onClick={() => pick(d)}
                         className={cn(
                           "grid h-8 w-full pointer-coarse:h-9 place-items-center rounded-md tabular-nums outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-30",
                           !inMonth && "text-muted-foreground/60",
                           key === today && !isSel && "font-semibold underline underline-offset-4",
-                          isSel && "bg-primary text-primary-foreground hover:bg-primary",
+                          inside && "rounded-none bg-primary/10 text-foreground",
+                          endpoint && "bg-primary text-primary-foreground hover:bg-primary",
+                          endpoint &&
+                            preview.from &&
+                            preview.to &&
+                            preview.from !== preview.to &&
+                            (key === preview.from ? "rounded-r-none" : "rounded-l-none"),
                         )}
                       >
                         {d.getUTCDate()}
@@ -373,13 +468,28 @@ export function DatePicker({
           >
             Today
           </button>
+          {anchor && (
+            <>
+              <button
+                type="button"
+                className="rounded px-2 py-1 hover:bg-accent"
+                onClick={() => commit({ from: anchor, to: "" })}
+              >
+                From only
+              </button>
+              <button
+                type="button"
+                className="rounded px-2 py-1 hover:bg-accent"
+                onClick={() => commit({ from: "", to: anchor })}
+              >
+                To only
+              </button>
+            </>
+          )}
           {clearable && (
             <button
               type="button"
-              onClick={() => {
-                set("")
-                close()
-              }}
+              onClick={() => commit(empty)}
               className="rounded px-2 py-1 text-muted-foreground hover:bg-accent hover:text-foreground"
             >
               Clear

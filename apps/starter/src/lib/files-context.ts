@@ -3,7 +3,7 @@ import "server-only"
 import { can, getSession } from "@templates/auth/guards"
 import type { Permissions } from "@templates/auth/permissions"
 import { moduleEnabled } from "@templates/features"
-import type { FilesContext } from "@templates/files"
+import { FileError, type FilesContext } from "@templates/files"
 import { canAccessAttachment } from "./record-access"
 
 /**
@@ -26,6 +26,12 @@ export async function filesContext(
       orgId,
       user: { id, name, email },
       canDeleteAny,
+      async validateUpload(target, mime) {
+        if (target.type !== "product_image") return
+        if (!(await can({ inventory: ["manage"] }))) throw new FileError("Forbidden", 403)
+        if (!mime.startsWith("image/"))
+          throw new FileError("Choose a JPG, PNG, GIF or WebP image.", 415)
+      },
       canAccessAttachment: (target) => canAccessAttachment(orgId, target),
     },
   }

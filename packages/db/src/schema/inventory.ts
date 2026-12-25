@@ -3,6 +3,7 @@ import {
   bigint,
   foreignKey,
   index,
+  jsonb,
   pgTable,
   primaryKey,
   text,
@@ -11,6 +12,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core"
+import type { Address } from "../address"
 
 import { organization, user } from "./auth"
 
@@ -74,6 +76,7 @@ export const location = pgTable(
     orgId: orgId(),
     name: text("name").notNull(),
     address: text("address"),
+    addressBook: jsonb("address_book").$type<Address[]>(),
     status: text("status", { enum: ["active", "archived"] })
       .notNull()
       .default("active"),

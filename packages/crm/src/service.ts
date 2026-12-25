@@ -336,6 +336,7 @@ const TRACKED: (keyof Customer)[] = [
   "phone",
   "website",
   "address",
+  "addressBook",
   "status",
   "ownerId",
   "tags",
@@ -349,9 +350,12 @@ export async function updateCustomer(
 ) {
   const before = await ownCustomer(ctx, id)
   const v = parse(customerInputSchema, input)
+  if (!v.addressBook && v.address !== before.address) v.addressBook = []
   if (v.ownerId !== before.ownerId) await assertMember(ctx, v.ownerId)
   const changed = TRACKED.filter(
-    (k) => JSON.stringify(before[k]) !== JSON.stringify(v[k as keyof typeof v]),
+    (k) =>
+      (k !== "addressBook" || v.addressBook !== undefined) &&
+      JSON.stringify(before[k]) !== JSON.stringify(v[k as keyof typeof v]),
   )
   if (!changed.length) {
     if (extend) await db.transaction((tx) => extend(tx, id))

@@ -5,7 +5,7 @@ import {
   formatStockQuantity,
   today,
 } from "@templates/core"
-import type { Features } from "@templates/features/definitions"
+import { documentDetails, type Features } from "@templates/features/definitions"
 import type { getPublicInvoice } from "@templates/invoicing"
 import { invoiceState, STATE_LABELS } from "@templates/invoicing/definitions"
 import type { getOrder } from "@templates/orders"
@@ -98,7 +98,11 @@ export function invoiceDocument(
     brand: {
       ...brand,
       name: brand.name || settings.businessName || orgName,
-      details: brand.details || settings.businessDetails || "",
+      details:
+        d.status === "draft"
+          ? documentDetails(brand, settings.businessDetails)
+          : (d.issuerDetails ?? ""),
+      addressBook: undefined,
       footer: join(settings.footer, brand.footer),
     },
     title: quote ? "Quote" : "Invoice",
@@ -140,7 +144,7 @@ export function purchaseDocument(
   brand: Brand,
 ): BusinessDocument {
   return {
-    brand,
+    brand: { ...brand, details: documentDetails(brand), addressBook: undefined },
     title: "Purchase order",
     number: po.number,
     status: ORDER_STATUS_LABELS[po.status],
@@ -178,7 +182,7 @@ export function salesDocument(
   brand: Brand,
 ): BusinessDocument {
   return {
-    brand,
+    brand: { ...brand, details: documentDetails(brand), addressBook: undefined },
     title: "Sales order",
     number: o.number,
     status: STATUS_LABELS[o.status],
@@ -231,7 +235,8 @@ export function receiptDocument(
     brand: {
       ...brand,
       name: brand.name || data.orgName,
-      details: join(brand.details, settings.receiptHeader),
+      details: join(documentDetails(brand), settings.receiptHeader),
+      addressBook: undefined,
       footer: join(settings.receiptFooter, brand.footer),
     },
     receipt: true,
@@ -291,7 +296,7 @@ export function shiftDocument(
       ],
     )
   return {
-    brand,
+    brand: { ...brand, details: documentDetails(brand), addressBook: undefined },
     title: "Shift report",
     number: r.register?.name ?? "Register",
     status: s.status === "open" ? "Open" : "Closed",

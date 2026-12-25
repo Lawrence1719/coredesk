@@ -1,7 +1,7 @@
 "use client"
 
 import { Button } from "@templates/ui/button"
-import { DatePicker } from "@templates/ui/date-picker"
+import { DateRangePicker } from "@templates/ui/date-picker"
 import { Select } from "@templates/ui/form"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 
@@ -65,19 +65,10 @@ export function AuditFilters({
           </option>
         ))}
       </Select>
-      <DatePicker
-        name="from"
-        placeholder="From"
-        aria-label="From"
-        defaultValue={params.get("from") ?? ""}
-        className="w-44"
-      />
-      <DatePicker
-        name="to"
-        placeholder="To"
-        aria-label="To"
-        defaultValue={params.get("to") ?? ""}
-        className="w-44"
+      <DateRangePicker
+        aria-label="Date range"
+        defaultValue={{ from: params.get("from") ?? "", to: params.get("to") ?? "" }}
+        className="w-full sm:w-64"
       />
       <div className="flex gap-2">
         <Button>Filter</Button>

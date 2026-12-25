@@ -1,4 +1,4 @@
-# Templates foundation · reuse audit and delivery sequence
+# CoreDesk foundation · reuse audit and delivery sequence
 
 23 December 2026 · Source revision `0f3230c` · [Product decisions](../OVERVIEW.md) · [Desk D](../desk/index.html) · Stages 0–3
 

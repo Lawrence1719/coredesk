@@ -93,6 +93,7 @@ export default async function SupplierPage({ params }: PageProps<"/purchasing/su
                   email: s.email ?? "",
                   phone: s.phone ?? "",
                   address: s.address ?? "",
+                  addressBook: s.addressBook,
                   paymentTermsDays: s.profile.paymentTermsDays,
                   leadTimeDays: s.profile.leadTimeDays,
                   currency: s.profile.currency,

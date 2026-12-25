@@ -12,6 +12,7 @@ import { supplierOptions } from "@templates/purchasing"
 import { asc, eq } from "drizzle-orm"
 import { recordFields } from "./custom-record"
 import { currentFeatures } from "./features"
+import { productMedia } from "./product-media"
 
 // Shared initial values for the module pages and Desk. Callers check permission
 // before invoking these loaders; never send options for a different module.
@@ -39,7 +40,8 @@ export async function customerForm(ctx: Org & { user: { id: string } }, recordId
 }
 
 export async function productForm(ctx: Org, recordId?: string) {
-  const [categories, f, custom] = await Promise.all([
+  const [media, categories, f, custom] = await Promise.all([
+    productMedia(ctx.orgId, recordId),
     productCategories(ctx),
     currentFeatures(),
     recordFields(ctx.orgId, "product", recordId),
@@ -51,6 +53,7 @@ export async function productForm(ctx: Org, recordId?: string) {
   return {
     id: null,
     categories,
+    media,
     custom,
     suppliers,
     initial: {
@@ -126,6 +129,7 @@ export async function customerEditForm(ctx: Org & { user: { id: string } }, id: 
       phone: c.phone ?? "",
       website: c.website ?? "",
       address: c.address ?? "",
+      addressBook: c.addressBook,
       status: c.status,
       ownerId: c.ownerId ?? "",
       tags: c.tags.join(", "),

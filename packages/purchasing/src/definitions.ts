@@ -6,6 +6,7 @@ import {
   parseMoney,
   parseStockQuantity as parseQuantity,
 } from "@templates/core"
+import { addressInput, withAddress } from "@templates/db/address"
 import { z } from "zod"
 
 export { CURRENCIES, formatMoney, formatQuantity }
@@ -110,20 +111,23 @@ const days = z.coerce.number().int("Whole days").min(0).max(365)
 
 // ---------- Suppliers ----------
 
-export const supplierInputSchema = z.object({
-  name: required(120, "Name the supplier"),
-  email: z
-    .union([z.email("Enter a valid email"), z.literal(""), z.null()])
-    .optional()
-    .transform((v) => v || null),
-  phone: text(40),
-  address: text(500),
-  paymentTermsDays: days.default(30),
-  leadTimeDays: days.default(7),
-  currency: z.enum(CURRENCIES),
-  taxId: text(60),
-  notes: text(2000),
-})
+export const supplierInputSchema = z
+  .object({
+    name: required(120, "Name the supplier"),
+    email: z
+      .union([z.email("Enter a valid email"), z.literal(""), z.null()])
+      .optional()
+      .transform((v) => v || null),
+    phone: text(40),
+    address: text(500),
+    addressBook: addressInput(true),
+    paymentTermsDays: days.default(30),
+    leadTimeDays: days.default(7),
+    currency: z.enum(CURRENCIES),
+    taxId: text(60),
+    notes: text(2000),
+  })
+  .transform(withAddress)
 export type SupplierInput = z.input<typeof supplierInputSchema>
 
 export const supplierPriceInputSchema = z.object({

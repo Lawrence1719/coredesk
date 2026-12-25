@@ -1,4 +1,5 @@
 "use client"
+import type { Address } from "@templates/db/address"
 
 import { parsePercent, parseQuantity, parseSignedMoney } from "@templates/invoicing/definitions"
 import {
@@ -36,6 +37,7 @@ import {
   type OrderResult,
   saveOrderAction,
 } from "@/app/actions/orders"
+import { AddressEditor } from "./address-fields"
 import { EditorCancel } from "./editor-cancel"
 import { useModuleAction } from "./use-module-action"
 
@@ -74,7 +76,7 @@ export function OrderEditor({
 }: {
   id: string | null
   initial: OrderFormValues
-  customers: (Option & { address: string | null })[]
+  customers: (Option & { address: string | null; destination?: Address })[]
   products: ProductOption[]
   locations: Option[]
   /** On hand per line at the order's location, when saved. */
@@ -91,7 +93,12 @@ export function OrderEditor({
     ).map((l) => ({ ...l, key: newKey() })),
   )
   const [currency, setCurrency] = useState(initial.currency)
-  const [address, setAddress] = useState(initial.shippingAddress)
+  const [destination, setDestination] = useState({
+    customerId: initial.customerId,
+    address: initial.shippingAddress,
+  })
+  const customer = customers.find((c) => c.id === destination.customerId)
+  const shipping = customer?.address === destination.address ? customer?.destination : undefined
   const byId = new Map(products.map((p) => [p.id, p]))
   const preview = computeTotals(
     lines.map((l) => ({
@@ -120,7 +127,7 @@ export function OrderEditor({
           requestedOn: String(f.get("requestedOn") ?? ""),
           locationId: String(f.get("locationId") ?? ""),
           currency,
-          shippingAddress: address,
+          shippingAddress: String(f.get("shippingAddress") ?? ""),
           notes: String(f.get("notes") ?? ""),
           lines: lines.map(({ key: _k, ...l }) => l),
         } as OrderInput // The server re-validates everything.
@@ -140,7 +147,7 @@ export function OrderEditor({
           className="@min-[28rem]:col-span-2"
           onChange={(e) => {
             const c = customers.find((x) => x.id === e.target.value)
-            if (c?.address && !address) setAddress(c.address)
+            setDestination({ customerId: e.target.value, address: c?.address ?? "" })
           }}
         >
           <option value="">Choose a customer…</option>
@@ -170,20 +177,16 @@ export function OrderEditor({
             </option>
           ))}
         </Choice>
-        <Labeled label="Ship to" error={errors.shippingAddress} className="@min-[28rem]:col-span-2">
-          {(fid, d) => (
-            <textarea
-              id={fid}
-              rows={1}
-              maxLength={500}
-              value={address}
-              onChange={(e) => setAddress(e.target.value)}
-              aria-describedby={d}
-              placeholder="Delivery address"
-              className={cn(control, "min-h-9 py-2 field-sizing-content")}
-            />
-          )}
-        </Labeled>
+        <div className="@min-[28rem]:col-span-2 min-w-0">
+          <AddressEditor
+            key={destination.customerId}
+            label="Ship to"
+            name="shippingAddress"
+            initial={shipping ? [shipping] : undefined}
+            legacy={destination.address}
+            error={errors.shippingAddress}
+          />
+        </div>
       </div>
 
       <div className="grid gap-2">

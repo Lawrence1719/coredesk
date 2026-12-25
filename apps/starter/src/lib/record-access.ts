@@ -33,6 +33,7 @@ const targets = {
   customer: [customer, "/customers"],
   supplier: [customer, "/purchasing/suppliers"],
   product: [product, "/inventory"],
+  product_image: [product, "/inventory"],
   recipe: [product, "/production/recipes"],
   task: [task, "/tasks"],
   project: [project, "/projects"],

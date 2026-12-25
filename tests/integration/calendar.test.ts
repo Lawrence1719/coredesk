@@ -7,6 +7,7 @@ import {
   calendarBounds,
   iso,
   localTimestamp,
+  orderedRange,
   parse,
 } from "../../packages/ui/src/calendar"
 
@@ -23,6 +24,16 @@ it("round-trips civil dates, rejects rollover and keeps leap days independent of
     expect(parse(d)).toBeNull()
   expect(iso(addDays(day("2026-03-08"), 1))).toBe("2026-03-09")
   expect(iso(addDays(day("2026-11-01"), -1))).toBe("2026-10-31")
+})
+
+it("orders date range endpoints across years and keeps same-day filters inclusive", () => {
+  const range = { from: "2026-12-31", to: "2027-01-02" }
+  expect(orderedRange(range.from, range.to)).toEqual(range)
+  expect(orderedRange(range.to, range.from)).toEqual(range)
+  expect(orderedRange("2024-02-29", "2024-02-29")).toEqual({
+    from: "2024-02-29",
+    to: "2024-02-29",
+  })
 })
 
 it("clamps month and year jumps without skipping the target month", () => {

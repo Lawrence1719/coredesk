@@ -63,6 +63,8 @@ export const invoice = pgTable(
     number: text("number"),
     status: text("status", { enum: INVOICE_STATUSES }).notNull().default("draft"),
     customerId: uuid("customer_id").notNull(),
+    billingAddress: text("billing_address"),
+    issuerDetails: text("issuer_details"),
     issueDate: date("issue_date").notNull(),
     /** Due date for invoices, "valid until" for quotes. */
     dueOn: date("due_on"),

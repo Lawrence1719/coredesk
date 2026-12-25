@@ -71,7 +71,9 @@ export default async function RequestPage({ params }: PageProps<"/purchasing/req
             </p>
             <RequestStatus status={r.status} />
           </div>
-          {r.reason && <p className="text-sm">{r.reason}</p>}
+          {r.reason && (
+            <p className="whitespace-pre-wrap text-sm [overflow-wrap:anywhere]">{r.reason}</p>
+          )}
           {r.status === "draft" && canEdit ? (
             <RequestEditor
               id={r.id}

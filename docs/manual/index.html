@@ -214,6 +214,7 @@
       <ol>
         <li>Open <strong>Inventory → Locations</strong> and create a store, shelf, warehouse or van. Give it a name staff will recognize.</li>
         <li>In <strong>Products &amp; stock</strong>, create a product. Enter a unique SKU, name, unit, cost and selling price. Add a barcode, category, reorder point and reorder quantity where needed. SKU matching ignores case.</li>
+        <li>With Files enabled and upload access, choose <strong>Add product image</strong> for the thumbnail and <strong>Add attachments</strong> for specifications or extra photos. Save the product. If a file fails, use <strong>Retry uploads</strong> instead of adding the product again. Find saved files in the product’s <strong>Attachments</strong> tab.</li>
         <li>Save. Receive the opening quantity at the correct location. For a purchase order, <a href="#purchasing">receive through the order</a> instead. Do not receive the same delivery twice.</li>
       </ol>
       <figure><a href="../design/desk/retail-stock.png"><img loading="lazy" width="1360" height="860" src="../design/desk/retail-stock.png" alt="Review the selected location and stock before posting a movement."></a><figcaption>Review the selected location and stock before posting a movement.</figcaption></figure>
@@ -296,6 +297,14 @@
         <li>Create the customer, enter contact details and assign an owner where appropriate. Complete any <a href="#fields">required fields</a>. For many records, use <a href="#sheets">spreadsheet import</a>.</li>
         <li>Open the saved customer. Check contact details and use the activity history for follow-up. Avoid storing confidential notes in shared fields.</li>
       </ol>
+      <h2>Set billing and shipping addresses</h2>
+      <p>Open a customer or supplier and choose <strong>Add address</strong>. If you already have an address, expand it to edit. Older text stays together in Street address until you split it up. A business you both buy from and sell to shares one address book.</p>
+      <ol>
+        <li>Choose a country, then enter a street, unit and postal code as needed. For the Philippines, choose a region, province (where applicable), city or municipality, then barangay. For an independent city, leave the province unset. Choose <strong>Enter manually</strong> if an area is missing.</li>
+        <li>Add another address to separate deliveries from billing. The address type is a label. Select <strong>Default billing</strong> or <strong>Default shipping</strong> on the address you want for each purpose, then save the record. One address can serve both purposes.</li>
+        <li>Check <strong>Ship to</strong> when creating an order. You can change it for that order without editing the customer. Draft invoices and quotes use the current billing address. Sending freezes the billing address and issuer details for the printed and shared document.</li>
+      </ol>
+      <p>Use <strong>Settings → Geography</strong> to search by country name or code and preview an address without saving. Set your own address in <strong>Settings → Features → Document branding</strong>. If it was already in the contact details, remove the duplicate. Inventory locations and private employee records each hold one address.</p>
       <h2>Move a deal through the pipeline</h2>
       <p>In <strong>Deals</strong>, select the customer, enter the opportunity and expected value and assign responsibility. Move from New to Qualified and Proposal as work progresses. Mark Won or Lost when the outcome is known.</p>
       <p>When won-deal automation is enabled, look for a draft order before making another one. If it is missing, ask an administrator to check the module selection and <a href="#support">Event log</a>. Winning a deal is not a payment or a stock movement.</p>
@@ -712,6 +721,7 @@
         <tr><th>Need</th><th>Use</th></tr>
         <tr><th>A list of actions</th><td>Action menu. Only show allowed actions.</td></tr>
         <tr><th>A stored value</th><td>Select or editable select for searchable choices. Keep the value separate from the label.</td></tr>
+        <tr><th>A date range</th><td>In Stock movements and Audit log, open Date range and pick two days, then select Filter. Pick the same day twice for one day, or choose From only or To only after the first pick. Escape cancels an unfinished range.</td></tr>
         <tr><th>A calendar date</th><td>DatePicker. Use the date and time controls for appointments; do not shift a date-only value through UTC.</td></tr>
         <tr><th>A record editor</th><td>Shared form fields, validation, action controls and pending state. Retain input after a failed save.</td></tr>
         <tr><th>An important decision</th><td>Confirm for a consequence, prompt for a required reason. Cancel must not mutate data.</td></tr>

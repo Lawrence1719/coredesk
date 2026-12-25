@@ -1,6 +1,6 @@
 # CoreDesk
 
-[![CI](https://github.com/Lawrence1719/templates/actions/workflows/ci.yml/badge.svg)](https://github.com/Lawrence1719/templates/actions/workflows/ci.yml)
+[![CI](https://github.com/Lawrence1719/coredesk/actions/workflows/ci.yml/badge.svg)](https://github.com/Lawrence1719/coredesk/actions/workflows/ci.yml)
 
 Reusable modules for building business systems — auth, roles, dashboards, CRM, inventory and more — on a typed, secure, portable stack.
 
