@@ -1,6 +1,6 @@
 # Automatic item codes · Inventory and POS
 
-26 December 2026 · **Implemented locally · migration 0054** · [System overview](../OVERVIEW.md#boundaries-and-records) · [Current operator guide](../../manual/index.html#inventory)
+26 December 2026 · **Implemented · migration 0054** · [System overview](../OVERVIEW.md#boundaries-and-records) · [Current operator guide](../../manual/index.html#inventory)
 
 This is the first rollout of [automatic references across all 17 modules](2026-12-26-automatic-numbering-design.md). The decisions below apply to items only.
 

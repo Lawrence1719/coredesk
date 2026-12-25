@@ -1,6 +1,6 @@
 # Automatic references across CoreDesk
 
-26 December 2026 · **Implemented locally · migration 0054** · [System overview](../OVERVIEW.md) · [Item codes in detail](2026-12-26-automatic-item-codes-design.md)
+26 December 2026 · **Implemented · migration 0054** · [System overview](../OVERVIEW.md) · [Item codes in detail](2026-12-26-automatic-item-codes-design.md)
 
 [Operator workflow and verification](../2026-12-26-automatic-references.md)
 
@@ -67,4 +67,4 @@ Recheck business, site, module and action rights. Lock the relevant counter and 
 
 For each stage, test the affected modules independently of optional neighbors. Rehearse any migration on disposable data and staging first. Update the [business workflow guides](../../README.md#business-workflow-guides), operator manual, in-app Workflow map and [verification report](../VERIFICATION.md) with the feature, not at the end of the rollout.
 
-**Still needs people:** Review sample mappings and conflicts with the business owner before any historical backfill. No historical backfill or hosted deployment is included.
+**Still needs people:** Review sample mappings and conflicts with the business owner before any historical backfill. No historical backfill was performed. See the [hosted upgrade](../VERIFICATION.md#hosted-database-rollout--0054).
