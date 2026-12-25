@@ -6,12 +6,10 @@ import {
   type WorkOrderStatus,
 } from "@templates/production/definitions"
 import { Button } from "@templates/ui/button"
-import { cn } from "@templates/ui/cn"
 import { ConfirmButton, confirm, confirmForm, prompt } from "@templates/ui/confirm"
 import { ActionForm, Choice, ErrorText, FormActions, Input, SubmitButton } from "@templates/ui/form"
 import { Plus, Trash2 } from "lucide-react"
-import Link from "next/link"
-import { usePathname, useRouter } from "next/navigation"
+import { useRouter } from "next/navigation"
 import { useState } from "react"
 import {
   archiveBomAction,
@@ -37,39 +35,6 @@ type ProductOption = { id: string; name: string; sku: string; unit: string }
 
 export function WorkOrderStatusBadge({ status }: { status: WorkOrderStatus }) {
   return <BusinessStatus status={status}>{STATUS_LABELS[status]}</BusinessStatus>
-}
-
-const TABS = [
-  { href: "/production", label: "Overview" },
-  { href: "/production/work-orders", label: "Work orders" },
-  { href: "/production/recipes", label: "Recipes" },
-  { href: "/production/planning", label: "Planning" },
-]
-
-export function ProductionTabs() {
-  const path = usePathname()
-  return (
-    <nav aria-label="Production" className="flex gap-1 overflow-x-auto border-b text-sm">
-      {TABS.map((t) => {
-        const active = t.href === "/production" ? path === t.href : path.startsWith(t.href)
-        return (
-          <Link
-            key={t.href}
-            href={t.href}
-            aria-current={active ? "page" : undefined}
-            className={cn(
-              "-mb-px border-b-2 px-3 py-2 whitespace-nowrap",
-              active
-                ? "border-primary font-medium"
-                : "border-transparent text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {t.label}
-          </Link>
-        )
-      })}
-    </nav>
-  )
 }
 
 // ---------- Recipes ----------

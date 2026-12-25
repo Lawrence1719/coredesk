@@ -29,7 +29,11 @@ export default async function FilesPage() {
         {files.length === 0 ? (
           <EmptyState
             title="No files yet."
-            description={canUpload ? "Upload a file to share it with your team." : undefined}
+            description={
+              canUpload && MAX_FILE_BYTES > 0
+                ? "Upload a file to share it with your team."
+                : undefined
+            }
           />
         ) : (
           <FileList files={files} userId={user.id} canDeleteAny={canDeleteAny} />

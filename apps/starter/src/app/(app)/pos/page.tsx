@@ -11,7 +11,7 @@ import {
   TENDER_LABELS,
 } from "@templates/pos"
 import { Card, PageHeader } from "@templates/ui/card"
-import { Settings2, Store } from "lucide-react"
+import { Store } from "lucide-react"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { redirect } from "next/navigation"
@@ -41,24 +41,6 @@ export default async function PosPage() {
       <PageHeader
         title="Point of sale"
         description="Ring up sales at the counter, take cash or card, and balance the drawer."
-        actions={
-          <div className="flex gap-2">
-            <Link
-              href="/pos/shifts"
-              className="inline-flex h-9 items-center rounded-md border px-4 text-sm font-medium hover:bg-accent"
-            >
-              Shifts
-            </Link>
-            {canManage && (
-              <Link
-                href="/pos/setup"
-                className="inline-flex h-9 items-center gap-2 rounded-md border px-4 text-sm font-medium hover:bg-accent [&_svg]:size-4"
-              >
-                <Settings2 /> Setup
-              </Link>
-            )}
-          </div>
-        }
       />
 
       <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">

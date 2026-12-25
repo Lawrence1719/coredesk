@@ -35,6 +35,7 @@ export async function productImages(orgId: string, ids: string[]) {
 }
 
 export async function productMedia(orgId: string, id?: string) {
+  if (!MAX_FILE_BYTES) return undefined
   if (!(await canReadProductFiles(orgId)) || !(await can({ file: ["upload"] }))) return undefined
   return {
     maxBytes: MAX_FILE_BYTES,

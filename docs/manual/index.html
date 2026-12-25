@@ -94,7 +94,7 @@
       <h1>Find your work in Desk</h1>
       <p>Check the active organization first. Switching businesses changes the records, permissions and workspaces available to you.</p>
       <h2>Open a workspace</h2>
-      <p>Select a workspace in the main rail, then a page in its sidebar. <strong>Desk → Dashboard</strong> shows allowed metrics, work and alerts. Pick a metric and compare 7, 30 or 90 days. The dashboard export can include authorized metrics under <strong>Show all</strong>.</p>
+      <p>Select a workspace in the main rail, then a page in its sidebar. On a phone, open the menu to see the same pages grouped by workspace. <strong>Desk → Dashboard</strong> shows allowed metrics, work and alerts. Pick a metric and compare 7, 30 or 90 days. The dashboard export can include authorized metrics under <strong>Show all</strong>.</p>
       <p>On the Inventory, POS, Sales, Purchasing, HR and Finance overviews, choose <strong>Customize</strong>. Move or hide sections, set the trend period and choose <strong>Save layout</strong>. To undo, choose <strong>Restore defaults → Save layout</strong>. Layouts follow your membership, not everyone in the business.</p>
       <figure><a href="../design/desk/workspace-editor.png"><img loading="lazy" width="1360" height="960" src="../design/desk/workspace-editor.png" alt="Change the order of overview sections without changing anyone’s permissions."></a><figcaption>Change the order of overview sections without changing anyone’s permissions.</figcaption></figure>
       <h2>Find or create a record</h2>
@@ -330,7 +330,7 @@
       <h1>Send an invoice and collect payment</h1>
       <p>A quote offers a price. An invoice records what a customer owes. Neither records cash until you enter a payment.</p>
       <h2>Prepare the document</h2>
-      <p>Before the first issue, open <strong>Invoice settings</strong> from Invoices. Check invoice and quote prefixes, next numbers, default due days, currency, taxes, business details, payment instructions and footer. Coordinate numbering with the finance owner before changing an existing series.</p>
+      <p>Before the first issue, open <strong>Finance → Invoice settings</strong>. Check invoice and quote prefixes, next numbers, default due days, currency, taxes, business details, payment instructions and footer. Coordinate numbering with the finance owner before changing an existing series.</p>
       <ol>
         <li>In <strong>Finance → Invoices</strong>, create a quote or invoice for the customer. Check currency, dates, descriptions, quantities, tax per line, discounts and notes.</li>
         <li>Review the draft and payment instructions. Finalize to share the link yourself or send by email. Numbering occurs on sending or finalizing, not drafting.</li>
@@ -363,7 +363,7 @@
 
     <article id="bills" data-group="Finance" data-nav="Bills to pay" data-keys="ap supplier invoice payable two way three way matching hold mismatch credit aging">
       <h1>Match and pay supplier bills</h1>
-      <p>In <strong>Finance → Bills to pay</strong>, use Bills to see obligations, Payments to verify money sent and Credits to check amounts available to apply.</p>
+      <p>Open <strong>Finance → Bills to pay</strong> for a summary. In the Finance sidebar, choose <strong>Supplier bills</strong> to see obligations, <strong>Supplier payments</strong> to verify money sent or <strong>Supplier credits</strong> to check available credit.</p>
       <h2>Enter and match a bill</h2>
       <p>Create the bill from the purchase order for delivered, unbilled items, or enter a standalone obligation such as rent. Check supplier, invoice reference, currency, terms, quantities and prices. Avoid entering the same cost in Expenses.</p>
       <table>
@@ -491,7 +491,7 @@
       <p>Set the service, who can provide it and when. The booking calendar uses availability, not simply empty space on a calendar.</p>
       <h2>Set up availability</h2>
       <ol>
-        <li>Open <strong>Bookings → Setup</strong>. Check the business time zone, service duration, price, cleanup or travel gap and eligible staff or rooms.</li>
+        <li>Open <strong>Services → Booking setup</strong>. Check the business time zone, service duration, price, cleanup or travel gap and eligible staff or rooms.</li>
         <li>Set weekly hours and time off. Check minimum notice, advance window, approval policy and cancellation cutoff.</li>
         <li>Test the public booking page at <code>/book/&lt;slug&gt;</code> in a signed-out browser. Pick a service, person or available provider, date and time. Verify the result in the agenda.</li>
       </ol>
@@ -507,10 +507,10 @@
       <h1>Enroll and check in members</h1>
       <p>A club or plan membership is a customer relationship, not a user’s permission to enter Desk.</p>
       <h2>Create a plan and enroll</h2>
-      <p>In <strong>Memberships → Plans</strong>, choose the price, period and unlimited or limited visits. Sign up the correct customer. Record cash, card, other or free as applicable, or create a draft invoice. If using an invoice, collect against it instead of recording the same payment twice.</p>
+      <p>In <strong>Services → Membership plans</strong>, choose the price, period and unlimited or limited visits. Sign up the correct customer. Record cash, card, other or free as applicable, or create a draft invoice. If using an invoice, collect against it instead of recording the same payment twice.</p>
       <p>Share the member’s <code>/m/&lt;token&gt;</code> card privately. Replace a lost card and verify the previous one no longer works.</p>
       <h2>Check in</h2>
-      <p>At the check-in desk, scan or type the card code or search by name. Check the result before trying again. For a refusal, check the current period, remaining visits and paused or cancelled status. Undo mistaken entries in today’s visits.</p>
+      <p>In <strong>Services → Check-in desk</strong>, scan or type the card code or search by name. Check the result before trying again. For a refusal, check the current period, remaining visits and paused or cancelled status. Undo mistaken entries in today’s visits.</p>
       <h2>Renew, pause or cancel</h2>
       <p>Renewals start after the existing period ends or today for a lapsed plan. A price change applies at the next renewal. Pause and resume to add paused days to the end. For cancellation, record the reason and verify the history. Check scheduled processing before duplicating an expected renewal.</p>
     </article>
@@ -561,7 +561,7 @@
       <h2>Assign and follow up</h2>
       <p>Open <strong>Tasks</strong>, check whose list is selected, enter a title and date and press Enter. Open the task to check assignee, priority, status, description, project and checklist. Leave comments for handovers. Use filters for unassigned work, overdue items or a teammate’s list.</p>
       <h2>Run a project</h2>
-      <p>Open <strong>Projects</strong> and create a board. Assign tasks to it and update each status using To do, In progress or Done. Review overdue counts alongside completion. Archive a finished project rather than deleting it if the team may need to restore it.</p>
+      <p>Open <strong>Work → Projects</strong> and choose <strong>New project</strong>. Enter a project name and choose <strong>Create project</strong> to open the board. Assign tasks to it and update each status using To do, In progress or Done. Review overdue counts alongside completion. Archive a finished project rather than deleting it if the team may need to restore it.</p>
       <h2>Schedule repeats</h2>
       <p>Choose a daily, weekly or monthly interval. Completing a repeating task creates the next one with a fresh checklist. For a weekly stock check, complete this week’s task and verify next week’s due date instead of manually copying it.</p>
     </article>

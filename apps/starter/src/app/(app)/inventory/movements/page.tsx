@@ -15,7 +15,6 @@ import { Select } from "@templates/ui/form"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { redirect } from "next/navigation"
-import { InventoryTabs } from "@/components/inventory-shared"
 import { RecordTable } from "@/components/record-table"
 
 export const metadata: Metadata = { title: "Stock movements" }
@@ -51,11 +50,10 @@ export default async function MovementsPage({ searchParams }: PageProps<"/invent
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <PageHeader
-        title="Inventory"
+        title="Stock movements"
         description="Every change to stock, in order. Entries can't be edited; corrections are new entries."
         actions={<ExportMenu href={qs({ page: undefined }, "/inventory/movements/export")} />}
       />
-      <InventoryTabs current="/inventory/movements" />
 
       <form action="/inventory/movements" className="flex flex-wrap gap-2 [&>*]:min-w-0">
         {filter.sort && <input type="hidden" name="sort" value={filter.sort} />}

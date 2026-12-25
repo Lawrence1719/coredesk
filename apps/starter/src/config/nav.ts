@@ -3,6 +3,7 @@ import type { NavGroup, NavItem } from "@templates/shell"
 import {
   Activity,
   ArrowLeftRight,
+  Banknote,
   Bell,
   BookOpen,
   Boxes,
@@ -28,6 +29,7 @@ import {
   Plus,
   Receipt,
   ReceiptText,
+  ScanLine,
   ScrollText,
   Settings,
   Shapes,
@@ -97,6 +99,13 @@ const pages: NavGroup[] = [
         icon: ReceiptText,
         keywords: ["billing", "quotes", "estimates", "payments", "receivables"],
       },
+      {
+        ...MODULE_PAGES.invoicing,
+        title: "Invoice settings",
+        href: "/invoices/settings",
+        icon: Settings,
+        permission: { invoice: ["settings"] },
+      },
     ],
   },
   {
@@ -108,9 +117,30 @@ const pages: NavGroup[] = [
         keywords: ["appointments", "calendar", "schedule", "reservations", "slots"],
       },
       {
+        ...MODULE_PAGES.bookings,
+        title: "Booking setup",
+        href: "/bookings/setup",
+        icon: Settings,
+        permission: { booking: ["manage"] },
+      },
+      {
         ...MODULE_PAGES.memberships,
         icon: IdCard,
         keywords: ["members", "plans", "subscriptions", "check-in", "gym", "renewals", "passes"],
+      },
+      {
+        ...MODULE_PAGES.memberships,
+        title: "Check-in desk",
+        href: "/memberships/desk",
+        icon: ScanLine,
+        permission: { membership: ["checkin"] },
+      },
+      {
+        ...MODULE_PAGES.memberships,
+        title: "Membership plans",
+        href: "/memberships/plans",
+        icon: ListChecks,
+        permission: { membership: ["manage"] },
       },
       {
         ...MODULE_PAGES.hr,
@@ -150,6 +180,24 @@ const pages: NavGroup[] = [
         ],
       },
       {
+        ...MODULE_PAGES.payables,
+        title: "Supplier bills",
+        href: "/payables/bills",
+        icon: ReceiptText,
+      },
+      {
+        ...MODULE_PAGES.payables,
+        title: "Supplier payments",
+        href: "/payables/payments",
+        icon: Banknote,
+      },
+      {
+        ...MODULE_PAGES.payables,
+        title: "Supplier credits",
+        href: "/payables/credits",
+        icon: Wallet,
+      },
+      {
         ...MODULE_PAGES.jobs,
         icon: Hammer,
         keywords: [
@@ -163,6 +211,7 @@ const pages: NavGroup[] = [
       },
       {
         ...MODULE_PAGES.production,
+        title: "Production overview",
         icon: Factory,
         keywords: [
           "make",

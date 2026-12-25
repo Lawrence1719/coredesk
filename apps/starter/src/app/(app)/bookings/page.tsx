@@ -13,7 +13,7 @@ import {
 import { PageHeader } from "@templates/ui/card"
 import { cn } from "@templates/ui/cn"
 import { EmptyState } from "@templates/ui/states"
-import { Plus, Settings } from "lucide-react"
+import { Plus } from "lucide-react"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { redirect } from "next/navigation"
@@ -50,25 +50,14 @@ export default async function BookingsPage({ searchParams }: PageProps<"/booking
         title="Bookings"
         description={`Appointments and reservations. Times in ${timeZone}.`}
         actions={
-          <div className="flex gap-2">
-            {canManage && (
-              <Link
-                href="/bookings/setup"
-                aria-label="Booking setup"
-                className="inline-flex size-9 items-center justify-center rounded-md border hover:bg-accent [&_svg]:size-4"
-              >
-                <Settings />
-              </Link>
-            )}
-            {canWrite && (
-              <Link
-                href="/bookings/new"
-                className="inline-flex h-9 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90 [&_svg]:size-4"
-              >
-                <Plus /> New booking
-              </Link>
-            )}
-          </div>
+          canWrite && (
+            <Link
+              href="/bookings/new"
+              className="inline-flex h-9 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90 [&_svg]:size-4"
+            >
+              <Plus /> New booking
+            </Link>
+          )
         }
       />
 

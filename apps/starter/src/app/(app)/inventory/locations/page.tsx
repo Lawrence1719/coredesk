@@ -7,7 +7,6 @@ import type { Metadata } from "next"
 import { redirect } from "next/navigation"
 
 import { LocationEditor } from "@/components/inventory"
-import { InventoryTabs } from "@/components/inventory-shared"
 
 export const metadata: Metadata = { title: "Locations" }
 
@@ -26,7 +25,6 @@ export default async function LocationsPage() {
         description="Warehouses, stores, vans or shelves: anywhere you keep stock."
         actions={canManage && <LocationEditor />}
       />
-      <InventoryTabs current="/inventory/locations" />
       <Card className="p-0">
         {locations.length === 0 ? (
           <EmptyState

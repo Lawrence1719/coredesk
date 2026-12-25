@@ -118,7 +118,9 @@ export async function RecordDetail({
                     icon={<Paperclip />}
                     title="No attachments yet."
                     description={
-                      upload ? "Upload a document or image to keep it with this record." : undefined
+                      upload && MAX_FILE_BYTES > 0
+                        ? "Upload a document or image to keep it with this record."
+                        : undefined
                     }
                   />
                 )}

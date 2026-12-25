@@ -3,7 +3,7 @@ import { listMemberships, listPlans, membershipSummary } from "@templates/member
 import { MEMBERSHIP_FILTER_STATES, STATE_LABELS } from "@templates/memberships/definitions"
 import { PageHeader } from "@templates/ui/card"
 import { cn } from "@templates/ui/cn"
-import { Plus, ScanLine } from "lucide-react"
+import { Plus } from "lucide-react"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { redirect } from "next/navigation"
@@ -28,15 +28,12 @@ export default async function MembershipsPage({ searchParams }: PageProps<"/memb
       Array.isArray(v) ? v[0] : v || undefined,
     ]),
   )
-  const [{ rows, total, page, pageSize, filter }, summary, plans, canSell, canDesk, canManage] =
-    await Promise.all([
-      listMemberships({ orgId }, raw),
-      membershipSummary({ orgId }),
-      listPlans({ orgId }),
-      can({ membership: ["sell"] }),
-      can({ membership: ["checkin"] }),
-      can({ membership: ["manage"] }),
-    ])
+  const [{ rows, total, page, pageSize, filter }, summary, plans, canSell] = await Promise.all([
+    listMemberships({ orgId }, raw),
+    membershipSummary({ orgId }),
+    listPlans({ orgId }),
+    can({ membership: ["sell"] }),
+  ])
   const qs = (patch: Record<string, string | number | undefined>) => {
     const p = new URLSearchParams()
     for (const [k, v] of Object.entries({ ...filter, ...patch }))
@@ -44,8 +41,6 @@ export default async function MembershipsPage({ searchParams }: PageProps<"/memb
     const s = p.toString()
     return `/memberships${s ? `?${s}` : ""}`
   }
-  const button =
-    "inline-flex h-9 items-center gap-2 rounded-md border px-4 text-sm font-medium hover:bg-accent [&_svg]:size-4"
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
@@ -53,26 +48,14 @@ export default async function MembershipsPage({ searchParams }: PageProps<"/memb
         title="Memberships"
         description="Plans, renewals and who's coming in."
         actions={
-          <div className="flex flex-wrap gap-2">
-            {canDesk && (
-              <Link href="/memberships/desk" className={button}>
-                <ScanLine /> Check-in desk
-              </Link>
-            )}
-            {canManage && (
-              <Link href="/memberships/plans" className={button}>
-                Plans
-              </Link>
-            )}
-            {canSell && (
-              <Link
-                href="/memberships/new"
-                className="inline-flex h-9 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90 [&_svg]:size-4"
-              >
-                <Plus /> New membership
-              </Link>
-            )}
-          </div>
+          canSell && (
+            <Link
+              href="/memberships/new"
+              className="inline-flex h-9 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90 [&_svg]:size-4"
+            >
+              <Plus /> New membership
+            </Link>
+          )
         }
       />
 

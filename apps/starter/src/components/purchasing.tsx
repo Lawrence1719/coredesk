@@ -27,7 +27,7 @@ import { EmptyState } from "@templates/ui/states"
 import { toast } from "@templates/ui/toast"
 import { Plus, Trash2 } from "lucide-react"
 import Link from "next/link"
-import { usePathname, useRouter } from "next/navigation"
+import { useRouter } from "next/navigation"
 import { useState } from "react"
 import {
   addQuoteAction,
@@ -81,7 +81,7 @@ const cents = (c: number) => (c / 100).toFixed(2)
 const qty = (milli: number) => String(milli / 1000)
 const newKey = () => Math.random().toString(36).slice(2)
 
-// ---------- Badges and tabs ----------
+// ---------- Badges ----------
 
 export function RequestStatus({ status }: { status: RequisitionStatus }) {
   return <BusinessStatus status={status}>{REQUEST_STATUS_LABELS[status]}</BusinessStatus>
@@ -89,40 +89,6 @@ export function RequestStatus({ status }: { status: RequisitionStatus }) {
 
 export function OrderStatus({ status }: { status: PurchaseOrderStatus }) {
   return <BusinessStatus status={status}>{ORDER_STATUS_LABELS[status]}</BusinessStatus>
-}
-
-const TABS = [
-  { href: "/purchasing/overview", label: "Overview" },
-  { href: "/purchasing", label: "Purchasing desk" },
-  { href: "/purchasing/requests", label: "Requests" },
-  { href: "/purchasing/orders", label: "Orders" },
-  { href: "/purchasing/suppliers", label: "Suppliers" },
-]
-
-export function PurchasingTabs() {
-  const path = usePathname()
-  return (
-    <nav aria-label="Purchasing" className="flex gap-1 overflow-x-auto border-b text-sm">
-      {TABS.map((t) => {
-        const active = t.href === "/purchasing" ? path === t.href : path.startsWith(t.href)
-        return (
-          <Link
-            key={t.href}
-            href={t.href}
-            aria-current={active ? "page" : undefined}
-            className={cn(
-              "-mb-px border-b-2 px-3 py-2 whitespace-nowrap",
-              active
-                ? "border-primary font-medium"
-                : "border-transparent text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {t.label}
-          </Link>
-        )
-      })}
-    </nav>
-  )
 }
 
 // ---------- Suppliers ----------

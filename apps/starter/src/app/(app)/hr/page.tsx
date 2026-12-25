@@ -23,10 +23,9 @@ export default async function StaffPage({ searchParams }: PageProps<"/hr">) {
       Array.isArray(v) ? v[0] : v || undefined,
     ]),
   )
-  const [canRead, canManage, canApprove, departments] = await Promise.all([
+  const [canRead, canManage, departments] = await Promise.all([
     can({ hr: ["read"] }),
     can({ hr: ["manage"] }),
-    can({ hr: ["approve"] }),
     listDepartments({ orgId }),
   ])
   const table = tableParams(raw)
@@ -50,46 +49,14 @@ export default async function StaffPage({ searchParams }: PageProps<"/hr">) {
             : "Who's who and how to reach them."
         }
         actions={
-          <div className="flex flex-wrap gap-2">
+          canManage && (
             <Link
-              href="/hr/me"
-              className="inline-flex h-9 items-center rounded-md border px-4 text-sm font-medium hover:bg-accent"
+              href="/hr/employees/new"
+              className="inline-flex h-9 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90 [&_svg]:size-4"
             >
-              My time & leave
+              <Plus /> Add employee
             </Link>
-            {canApprove && (
-              <Link
-                href="/hr/leave"
-                className="inline-flex h-9 items-center rounded-md border px-4 text-sm font-medium hover:bg-accent"
-              >
-                Leave
-              </Link>
-            )}
-            {canRead && (
-              <Link
-                href="/hr/time"
-                className="inline-flex h-9 items-center rounded-md border px-4 text-sm font-medium hover:bg-accent"
-              >
-                Timesheets
-              </Link>
-            )}
-            {canManage && (
-              <>
-                <Link
-                  href="/hr/setup"
-                  className="inline-flex h-9 items-center rounded-md border px-4 text-sm font-medium hover:bg-accent"
-                >
-                  Setup
-                </Link>
-                <Link
-                  href="/hr/employees/new"
-                  className="inline-flex h-9 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90 [&_svg]:size-4"
-                >
-                  <Plus /> Add employee
-                </Link>
-              </>
-            )}
-          </div>
+          )
         }
       />
 

@@ -9,10 +9,15 @@ import { and, desc, eq, inArray, type SQL } from "drizzle-orm"
 import { z } from "zod"
 
 import { detectType } from "./detect"
+import { formatBytes } from "./format"
 import { contentDisposition, sanitizeName } from "./names"
 import { type Bytes, getStorage } from "./storage"
 
-export const MAX_FILE_BYTES = Number(process.env.MAX_FILE_BYTES ?? 10 * 1024 * 1024)
+// Blank configuration uses the default. Explicit zero disables uploads; malformed
+// limits must never turn the server's size checks into comparisons against NaN.
+const configuredLimit = process.env.MAX_FILE_BYTES?.trim()
+const limit = configuredLimit ? Number(configuredLimit) : 10 * 1024 * 1024
+export const MAX_FILE_BYTES = Number.isSafeInteger(limit) && limit > 0 ? limit : 0
 
 /** Who is acting. Built by the caller from the session (see starter routes). */
 export type FilesContext = {
@@ -40,14 +45,19 @@ const attachSchema = z.object({
   id: z.string().min(1).max(100),
 })
 
+function checkUploadSize(bytes: number, overhead = 0) {
+  if (!MAX_FILE_BYTES) throw new FileError("File uploads are disabled.", 403)
+  if (bytes > MAX_FILE_BYTES + overhead)
+    throw new FileError(`Files can be up to ${formatBytes(MAX_FILE_BYTES)} each.`, 413)
+}
+
 /** Validates, stores and records one file. */
 export async function uploadFile(
   ctx: FilesContext,
   input: { name: string; bytes: Bytes; attachTo?: { type: string; id: string } },
 ): Promise<FileRecord> {
+  checkUploadSize(input.bytes.byteLength)
   if (input.bytes.byteLength === 0) throw new FileError("The file is empty.", 400)
-  if (input.bytes.byteLength > MAX_FILE_BYTES)
-    throw new FileError(`Files can be up to ${Math.round(MAX_FILE_BYTES / 1024 / 1024)} MB.`, 413)
 
   const type = detectType(input.bytes, input.name)
   if (!type) throw new FileError("This file type isn't allowed.", 415)
@@ -96,7 +106,7 @@ export async function uploadFile(
 /** Parses a multipart upload request (field "file", optional "attachType"/"attachId"). */
 export async function uploadFromRequest(ctx: FilesContext, request: Request) {
   const declared = Number(request.headers.get("content-length") ?? 0)
-  if (declared > MAX_FILE_BYTES + 64 * 1024) throw new FileError("File too large.", 413)
+  checkUploadSize(declared, 64 * 1024)
   const form = await request.formData().catch(() => null)
   const f = form?.get("file")
   if (!f || typeof f === "string") throw new FileError("No file in the request.", 400)

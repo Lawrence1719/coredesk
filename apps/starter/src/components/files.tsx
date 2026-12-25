@@ -41,6 +41,8 @@ export function FileDropzone({
   const [over, setOver] = useState(false)
   const [items, setItems] = useState<Item[]>([])
 
+  if (!maxBytes) return <p className="text-sm text-muted-foreground">File uploads are disabled.</p>
+
   const update = (key: string, patch: Partial<Item>) =>
     setItems((xs) => xs.map((x) => (x.key === key ? { ...x, ...patch } : x)))
 
@@ -87,7 +89,7 @@ export function FileDropzone({
         <Upload className="size-5 text-muted-foreground" aria-hidden />
         <span className="text-sm font-medium">Drop files here or click to upload</span>
         <span className="text-xs text-muted-foreground">
-          Images, PDF, Office documents, CSV, text or ZIP · up to {formatBytes(maxBytes)}
+          Images, PDF, Office documents, CSV, text or ZIP · up to {formatBytes(maxBytes)} per file
         </span>
       </button>
       <input

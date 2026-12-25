@@ -17,10 +17,41 @@ import {
   refundAction,
   startTrackingAction,
 } from "@/app/actions/pos"
+import { deskAccess } from "@/lib/desk-access"
 import { addMember, newOrgOwner } from "../setup/client"
 
 // Next's after() needs an HTTP response; exercise the real auth, settings and writers.
 vi.mock("@/lib/events", () => ({ flushEventsLater: vi.fn() }))
+
+it("keeps sidebar destinations unique and scoped to enabled modules and role permissions", async () => {
+  const owner = await newOrgOwner("Desk")
+  const restricted = [
+    "/payables/bills",
+    "/payables/payments",
+    "/payables/credits",
+    "/invoices/settings",
+    "/bookings/setup",
+    "/memberships/plans",
+  ]
+  const pages = [...restricted, "/memberships/desk"]
+  const { allowed } = await deskAccess()
+  expect(allowed).toEqual(expect.arrayContaining(pages))
+  expect(new Set(allowed).size).toBe(allowed.length)
+
+  const staff = await addMember(owner, "member")
+  staff.client.asCurrentRequest()
+  const memberPages = (await deskAccess()).allowed
+  expect(memberPages).toContain("/memberships/desk")
+  for (const href of restricted) expect(memberPages).not.toContain(href)
+
+  owner.client.asCurrentRequest()
+  await setFeatures(
+    { orgId: owner.orgId, user: owner },
+    { modules: { payables: false, invoicing: false, bookings: false, memberships: false } },
+  )
+  const reduced = (await deskAccess()).allowed
+  for (const href of pages) expect(reduced).not.toContain(href)
+})
 
 async function shop() {
   const owner = await newOrgOwner("Shop")

@@ -7,7 +7,7 @@ Uploads and downloads for any organization, stored on S3-compatible storage (or 
 - **Files page** with drag-and-drop or click-to-upload, per-file progress and errors, preview for images/PDF, delete
 - **Attach to any record**: `attachTo: { type: "customer", id }`, then `listFiles(ctx, { attachedTo })`
 - **Storage**: AWS S3, Cloudflare R2, Supabase Storage or MinIO via `S3_*` settings; local disk (`.storage/`) otherwise. Implement `Storage` for anything else.
-- **Allowed types**: PNG, JPEG, GIF, WebP, PDF, DOCX/XLSX/PPTX, ZIP, TXT, CSV, Markdown — up to `MAX_FILE_BYTES` (10 MB)
+- **Allowed types**: PNG, JPEG, GIF, WebP, PDF, DOCX/XLSX/PPTX, ZIP, TXT, CSV, Markdown. Set `MAX_FILE_BYTES` to a positive whole number of bytes per file. Unset or blank defaults to 10 MiB (10485760 bytes). Zero or an invalid limit disables uploads without blocking downloads.
 - **Permissions**: `file: ["read", "upload", "delete"]`. Members read and upload, and delete only what they uploaded; owners and admins delete anything.
 - **Audit**: uploads and deletes are logged
 

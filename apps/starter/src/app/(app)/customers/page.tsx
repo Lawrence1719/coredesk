@@ -48,10 +48,10 @@ export default async function CustomersPage({ searchParams }: PageProps<"/custom
         title="Customers"
         description="Companies and people you sell to, with their contacts, deals and history."
         actions={
-          <div className="flex flex-wrap gap-2">
-            {canWrite && <SpreadsheetImport key={orgId} orgId={orgId} kind="customers" />}
+          <div key={orgId} className="flex flex-wrap gap-2">
+            {canWrite && <SpreadsheetImport orgId={orgId} kind="customers" />}
             <ExportMenu href={`/customers/export${qs({ page: undefined })}`} />
-            {canWrite && <QuickCreate key={orgId} orgId={orgId} kind="customer" />}
+            {canWrite && <QuickCreate orgId={orgId} kind="customer" />}
           </div>
         }
       />

@@ -13,7 +13,7 @@ import {
 } from "@templates/invoicing"
 import { PageHeader } from "@templates/ui/card"
 import { cn } from "@templates/ui/cn"
-import { Plus, Settings } from "lucide-react"
+import { Plus } from "lucide-react"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { redirect } from "next/navigation"
@@ -37,14 +37,14 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
     ]),
   )
   const t = today((await currentFeatures()).business.timeZone)
-  const [{ rows, total, page, pageSize, filter }, summary, customers, canWrite, canSettings] =
-    await Promise.all([
+  const [{ rows, total, page, pageSize, filter }, summary, customers, canWrite] = await Promise.all(
+    [
       listInvoices({ orgId }, raw, t),
       invoiceSummary({ orgId }, t),
       invoiceCustomers({ orgId }),
       can({ invoice: ["write"] }),
-      can({ invoice: ["settings"] }),
-    ])
+    ],
+  )
   const kind = invoiceFilterSchema.parse(raw).kind
   const states = kind === "quote" ? QUOTE_FILTER_STATES : INVOICE_FILTER_STATES
   const customerName = filter.customer
@@ -71,25 +71,14 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
         title={kind === "quote" ? "Quotes" : "Invoices"}
         description="Quote, bill and get paid. Sent documents are locked; void and copy to make changes."
         actions={
-          <div className="flex gap-2">
-            {canSettings && (
-              <Link
-                href="/invoices/settings"
-                aria-label="Invoice settings"
-                className="inline-flex size-9 items-center justify-center rounded-md border hover:bg-accent [&_svg]:size-4"
-              >
-                <Settings />
-              </Link>
-            )}
-            {canWrite && (
-              <Link
-                href={`/invoices/new?kind=${kind}${filter.customer ? `&customer=${filter.customer}` : ""}`}
-                className="inline-flex h-9 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90 [&_svg]:size-4"
-              >
-                <Plus /> New {kind}
-              </Link>
-            )}
-          </div>
+          canWrite && (
+            <Link
+              href={`/invoices/new?kind=${kind}${filter.customer ? `&customer=${filter.customer}` : ""}`}
+              className="inline-flex h-9 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90 [&_svg]:size-4"
+            >
+              <Plus /> New {kind}
+            </Link>
+          )
         }
       />
 

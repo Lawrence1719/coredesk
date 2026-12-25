@@ -31,9 +31,10 @@ import {
   SubmitButton,
   Textarea,
 } from "@templates/ui/form"
+import { Dialog, DialogClose, DialogTrigger, ModalContent } from "@templates/ui/sheet"
 import { EmptyState } from "@templates/ui/states"
 import { notifyAction } from "@templates/ui/toast"
-import { CheckSquare, MessageSquare, Plus, Repeat, Trash2, X } from "lucide-react"
+import { CheckSquare, FolderKanban, MessageSquare, Plus, Repeat, Trash2, X } from "lucide-react"
 import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useEffect, useState, useTransition } from "react"
@@ -768,44 +769,55 @@ export function NewProjectForm() {
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const { pending, submit, errors, formError, reset } = useModuleAction<TaskResult>()
-  if (!open)
-    return (
-      <Button onClick={() => setOpen(true)}>
-        <Plus /> New project
-      </Button>
-    )
   return (
-    <ActionForm
-      pending={pending}
-      errors={errors}
-      noValidate
-      className="grid w-full gap-3 rounded-xl border p-4 sm:max-w-md"
-      onSubmit={(e) => {
-        e.preventDefault()
-        const f = new FormData(e.currentTarget)
-        submit(
-          () =>
-            createProjectAction({
-              name: String(f.get("name") ?? ""),
-              description: String(f.get("description") ?? ""),
-            }),
-          (r) => router.push(`/projects/${r.id}`),
-        )
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (pending) return
+        reset()
+        setOpen(next)
       }}
     >
-      <Input label="Project name" name="name" autoFocus maxLength={120} />
-      <Input label="Description" name="description" maxLength={2000} />
-      <ErrorText>{formError}</ErrorText>
-      <div className="flex gap-2">
-        <SubmitButton pendingLabel="Creating…">Create</SubmitButton>
-        <CancelButton
-          onClick={() => {
-            reset()
-            setOpen(false)
+      <DialogTrigger asChild>
+        <Button type="button">
+          <Plus aria-hidden /> New project
+        </Button>
+      </DialogTrigger>
+      <ModalContent title="New project" icon={<FolderKanban aria-hidden />} busy={pending}>
+        <ActionForm
+          pending={pending}
+          errors={errors}
+          noValidate
+          autoComplete="off"
+          className="grid gap-5"
+          onSubmit={(e) => {
+            e.preventDefault()
+            const f = new FormData(e.currentTarget)
+            submit(
+              () =>
+                createProjectAction({
+                  name: String(f.get("name") ?? ""),
+                  description: String(f.get("description") ?? ""),
+                }),
+              (r) => {
+                setOpen(false)
+                router.push(`/projects/${r.id}`)
+              },
+            )
           }}
-        />
-      </div>
-    </ActionForm>
+        >
+          <Input label="Project name" name="name" autoFocus required maxLength={120} />
+          <Textarea label="Description (optional)" name="description" rows={3} maxLength={2000} />
+          <ErrorText>{formError}</ErrorText>
+          <FormActions className="justify-end">
+            <DialogClose asChild>
+              <CancelButton />
+            </DialogClose>
+            <SubmitButton pendingLabel="Creating…">Create project</SubmitButton>
+          </FormActions>
+        </ActionForm>
+      </ModalContent>
+    </Dialog>
   )
 }
 

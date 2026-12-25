@@ -17,7 +17,7 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import { redirect } from "next/navigation"
 import { changeProductStatusesAction } from "@/app/actions/inventory"
-import { InventoryTabs, StockBadge } from "@/components/inventory-shared"
+import { StockBadge } from "@/components/inventory-shared"
 import { QuickCreate } from "@/components/quick-create"
 import { RecordTable } from "@/components/record-table"
 import { SpreadsheetImport } from "@/components/spreadsheet-import"
@@ -70,14 +70,13 @@ export default async function InventoryPage({ searchParams }: PageProps<"/invent
         title="Inventory"
         description="What you stock, where it is and how much is left."
         actions={
-          <div className="flex flex-wrap gap-2">
-            {canManage && <SpreadsheetImport key={orgId} orgId={orgId} kind="products" />}
+          <div key={orgId} className="flex flex-wrap gap-2">
+            {canManage && <SpreadsheetImport orgId={orgId} kind="products" />}
             <ExportMenu href={exportUrl} />
-            {canManage && <QuickCreate key={orgId} orgId={orgId} kind="product" />}
+            {canManage && <QuickCreate orgId={orgId} kind="product" />}
           </div>
         }
       />
-      <InventoryTabs current="/inventory" />
 
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[

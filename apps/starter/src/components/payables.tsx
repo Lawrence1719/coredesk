@@ -10,13 +10,10 @@ import {
   PAYMENT_METHODS,
 } from "@templates/payables/definitions"
 import { Button } from "@templates/ui/button"
-import { cn } from "@templates/ui/cn"
 import { ConfirmButton, confirm, confirmForm, prompt } from "@templates/ui/confirm"
 import { ActionForm, Choice, ErrorText, FormActions, Input, SubmitButton } from "@templates/ui/form"
 import { toast } from "@templates/ui/toast"
 import { Plus, Trash2 } from "lucide-react"
-import Link from "next/link"
-import { usePathname } from "next/navigation"
 import { useState } from "react"
 import {
   applyCreditAction,
@@ -46,39 +43,6 @@ export function BillStatusBadge({ status }: { status: BillStatus }) {
     <BusinessStatus status={status} tone={status === "approved" ? "active" : undefined}>
       {BILL_STATUS_LABELS[status]}
     </BusinessStatus>
-  )
-}
-
-const TABS = [
-  { href: "/payables", label: "Overview" },
-  { href: "/payables/bills", label: "Bills" },
-  { href: "/payables/payments", label: "Payments" },
-  { href: "/payables/credits", label: "Credits" },
-]
-
-export function PayablesTabs() {
-  const path = usePathname()
-  return (
-    <nav aria-label="Bills to pay" className="flex gap-1 overflow-x-auto border-b text-sm">
-      {TABS.map((t) => {
-        const active = t.href === "/payables" ? path === t.href : path.startsWith(t.href)
-        return (
-          <Link
-            key={t.href}
-            href={t.href}
-            aria-current={active ? "page" : undefined}
-            className={cn(
-              "-mb-px border-b-2 px-3 py-2 whitespace-nowrap",
-              active
-                ? "border-primary font-medium"
-                : "border-transparent text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {t.label}
-          </Link>
-        )
-      })}
-    </nav>
   )
 }
 
