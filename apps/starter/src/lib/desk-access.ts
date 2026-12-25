@@ -27,7 +27,7 @@ export const deskAccess = cache(async () => {
       (h !== "/production/quality" || floor?.showQuality) &&
       (h !== "/production/materials" || floor?.showMaterials) &&
       (user.email !== demoEmail || !["/settings/profile", "/settings/organization"].includes(h)) &&
-      (h !== "/settings/setup" || owner) &&
+      (!["/settings/setup", "/settings/integrations"].includes(h) || owner) &&
       (h !== "/settings/custom-fields" ||
         features.modules.crm ||
         features.modules.inventory ||

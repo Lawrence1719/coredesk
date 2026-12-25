@@ -557,3 +557,46 @@ Applied 0054 to staging first, then production. Both hosted journals matched 55/
 - **Scope:** The [business picture workflow](../manual/index.html#account) uses the existing organization logo field. No migration, external photo service or document branding change.
 - **Automated:** 675 tests passed in 70 files, 31 typecheck tasks passed, lint and production build passed. [Picture tests](../../tests/integration/organization-pictures.test.ts) check bundled assets, permitted updates, member visibility, rename and reset, cross-organization denial and rejection of unlisted URLs.
 - **Browser:** On a local production build with disposable data, verified selection, save, reload, mobile drawer at 375 px, switching between two businesses, keyboard reset, combined rename and photo update, and selection after signing back in. Checked the [settings screenshot](desk/organization-picture.png), search and print layout in both manual editions.
+
+## Organization integrations · 26 December 2026
+
+[Design](specs/2026-12-26-integrations-design.md) · [Owner workflow](../manual/index.html#integrations) · [Setup and contracts](../INTEGRATIONS.md)
+
+| Check                                 | Local result            | Evidence                                                                                                                                                                                                                                                                                                                                                            |
+| ------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D1–D2 · business and owner boundaries | Passed                  | [SQL guard tests](../../tests/sql/integrations.sql) reject a non-owner creator, mismatched event, reassignment and reactivation. [Service and route tests](../../tests/integration/integrations.test.ts) reject other organizations, administrators, stale business submissions and wrong key types.                                                                |
+| D3 · upgrade and compatibility        | Passed locally          | Applied migrations twice on isolated PostgreSQL, then verified 56/56 timestamps and checksums through [0055](../../packages/db/drizzle/0055_integrations.sql). Production rehearsal restored 263 rows in 136 tables and passed Basic, Standard and Advanced. Standalone Inventory, POS and combined shop workflows passed.                                          |
+| D4–D5 · app keys, delivery and orders | Passed locally          | Concurrent event writers and disjoint cursor pages, signed webhook with two workers, targeted retry, disabled sources, concurrent order replay and draft-only creation. No key or digest in the settings or audit projection.                                                                                                                                       |
+| External services                     | Built, needs live setup | Simulated Google, Stripe, Slack, Resend and webhook responses. Checked record revision, duplicate Google sends, payment field selection, delivery failures and secret redaction. No live account or external recipient used.                                                                                                                                        |
+| Browser and manual                    | Passed locally          | Production build at 1320 and 375 px, dark and light: [directory](desk/integrations.png), provider setup, creation, one-time key, refresh, activity and revocation. HTTP feed returned a selected sale fixture, excluded a stock notice and refused the revoked key. Both manual editions passed direct-link, search, screenshot, keyboard, mobile and print checks. |
+
+Final local run: **684 tests in 71 files**, all 31 typecheck tasks, stack check, lint and production build passed.
+
+### Still needs people
+
+- Provider administrator and business owner: approve recipients, configure isolated test credentials and test round trips before granting live access. Google is a manual one-way copy; Stripe only reads payments. Review retry volume and scheduler frequency with the operator.
+
+## CoreDesk AI · 26 December 2026
+
+[Design](specs/2026-12-26-coredesk-ai-design.md) · [Business workflow](../manual/index.html#coredesk-ai) · [Provider setup](../INTEGRATIONS.md#coredesk-ai)
+
+| Check                       | Result         | Evidence                                                                                                                                                                                                                                                             |
+| --------------------------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D1–D2 · owner configuration | Passed locally | AI absent by default. Business-specific provider choices, stale changes and unauthorized grants tested. Switching provider or allowance requires renewed consent.                                                                                                    |
+| D3 · permission boundaries  | Passed locally | [Integration tests](../../tests/integration/coredesk-ai.test.ts) cover all 17 modules, disabled sources, role/page denial and a real two-location stock clerk whose access is then removed. Both provider transports simulated.                                      |
+| D4 · reservations           | Passed locally | [SQL tests](../../tests/sql/coredesk-ai.sql) check membership, immutable reservations, grants, budget, duplicate briefs and disable. Concurrent requests admitted only one at the limit. Failed attempts count. Browser confirmed the limit error after re-enabling. |
+| D5 · answers and drafts     | Passed locally | Local production build: owner setup, [source links and figures](desk/coredesk-ai.png), editable task review and confirmation, resulting task, Escape, disable and narrow-screen checks at 375 and 320 px. Checked that the ledger had no interactive answers.        |
+| D6 · worker                 | Passed locally | Concurrent daily runs sent once; quiet stock skipped. Low-stock brief used Inventory only and disappeared when the source was disabled.                                                                                                                              |
+| Upgrade                     | Passed locally | Applied migrations twice and verified 57/57 timestamps and checksums through [0056](../../packages/db/drizzle/0056_coredesk_ai.sql). Production module backup/restore matched 264 rows in 138 tables, all three pilots passed.                                       |
+
+Final local run: **692 tests in 72 files**, 31 typecheck tasks, stack check, lint, production build and offline manual pack (45 chapters, 32 images) passed.
+
+### Still needs people
+
+- Business owner and operator: choose a provider, confirm retention and cost controls, configure the organization's credentials, and test with synthetic data before granting access. Confirm the scheduler and actual provider responses in staging. No live AI requests were made during local verification.
+
+### Hosted database rollout · 0055–0056
+
+26 December 2026 · Before pushing to main, verified the first 55 journal entries on Neon staging and production. Saved private, checksummed backups outside the repository. Restored each into an isolated PostgreSQL 17 database, rehearsed both migrations, then passed the [Integrations](../../tests/sql/integrations.sql) and [AI](../../tests/sql/coredesk-ai.sql) SQL contracts on each restore.
+
+Applied 0055 and 0056 to staging first, then production. Both hosted databases matched all **57/57** journal timestamps and checksums. Verified seven enabled integration and AI triggers, six empty new tables, unchanged counts for nine business tables and unchanged product labels and document numbers. No app connections, AI grants or provider calls were created by the rollout.

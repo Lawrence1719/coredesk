@@ -6,6 +6,8 @@ This manual covers the modular business system in [the starter](../apps/starter/
 
 ## Choose a reading path
 
+**Integrations:** [Connect apps and review deliveries](manual/index.html#integrations) · [Set up and ask CoreDesk AI](manual/index.html#coredesk-ai) · [API and provider setup](INTEGRATIONS.md)
+
 **Developers:** [Personal demo hosting](STAGING.md) · [Developer Guide](DEVELOPER.md) · [Upgrade policy and version history](UPGRADES.md) · [Offline stack overview](manual/index.html#developer) · [Upgrade and rollback checklist](manual/index.html#upgrades)
 
 | Audience                 | Start here                                              | Next                                                                                                                               |

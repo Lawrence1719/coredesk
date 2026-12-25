@@ -1,6 +1,6 @@
 import "server-only"
 
-import { db, tableOrder } from "@templates/db"
+import { db, type RecordExtension, tableOrder } from "@templates/db"
 import { preferredAddress } from "@templates/db/address"
 import {
   customer,
@@ -177,7 +177,7 @@ async function nextNumber(tx: Tx, orgId: string) {
 
 // ---------- Create and edit ----------
 
-export async function createOrder(ctx: OrdersContext, input: OrderInput) {
+export async function createOrder(ctx: OrdersContext, input: OrderInput, extend?: RecordExtension) {
   const v = parse(orderInputSchema, input)
   const defaultShipping = await checkReferences(ctx, v)
   const totals = totalsFor(v)
@@ -214,6 +214,7 @@ export async function createOrder(ctx: OrdersContext, input: OrderInput) {
       "created",
       `${ctx.user.name} created the order (${formatMoney(row.totalCents, row.currency)})`,
     )
+    await extend?.(tx, row.id)
     return row
   })
 }

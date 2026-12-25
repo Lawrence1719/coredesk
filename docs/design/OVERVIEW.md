@@ -8,6 +8,8 @@ Agreed direction · design details in draft · 2026-12-23 · Baseline: `0f3230c`
 
 **Automatic references · 26 December 2026:** [Workflow and examples](2026-12-26-automatic-references.md) · [All 17 modules](specs/2026-12-26-automatic-numbering-design.md). New records get readable codes without changing existing document numbers.
 
+**Optional integrations · 26 December 2026:** [Connected apps](specs/2026-12-26-integrations-design.md) · [CoreDesk AI](specs/2026-12-26-coredesk-ai-design.md) · [Business workflow](../manual/index.html#coredesk-ai)
+
 ## 1. Product goal
 
 The product brief asks for one reusable system, available hosted or dedicated, with only the business functions each organization chooses. An industry is a useful starting configuration, not a permanent choice or a separate codebase.

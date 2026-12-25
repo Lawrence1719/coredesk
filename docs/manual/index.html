@@ -164,6 +164,52 @@
       <p>Review approvals, purchasing quotes and tolerances, bill matching, production costing, job billing and automations before entering live records. A module switch is not a role grant. Test the resulting workflow with the people who actually perform each step.</p>
     </article>
 
+    <article id="integrations" data-group="Getting started" data-nav="Connect apps" data-keys="integrations directory connected apps webhook API keys Google Calendar Contacts Slack Stripe email online store deliveries retry revoke">
+      <h1>Connect an app to your business</h1>
+      <p>As the organization owner, check the business name in the sidebar and open <strong>Settings → Integrations</strong>. An app can receive information from all sites in this business. It does not gain access to your other businesses.</p>
+      <h2>Choose what to share</h2>
+      <ol>
+        <li>Open <strong>Directory</strong>. Choose <strong>Connect</strong> beside a service. If it says <strong>Set up</strong>, check the required <a href="#modules">module</a> or give your host the business ID to configure the destination. Do not send passwords or API keys in chat.</li>
+        <li>Give the app a recognizable name, check the destination and select only the events it needs. For example, a sales dashboard might need completed sales and refunds. Review the selection before confirming.</li>
+        <li>If a key appears, store it securely now. It cannot be displayed again. Use separate keys for reading events and creating store drafts.</li>
+      </ol>
+      <figure><a href="../design/desk/integrations.png"><img loading="lazy" width="995" height="780" src="../design/desk/integrations.png" alt="Integrations directory with Connect for the event API and store, and Set up for providers without a configured destination."></a><figcaption>Connect means the setup requirements are present, not that a provider has accepted a request.</figcaption></figure>
+      <h2>Use the connection</h2>
+      <ul>
+        <li><strong>Event API and webhooks:</strong> Only new, selected events are shared. The API lets another app read them. Webhooks send signed notices to an approved endpoint. Email and Slack send short alerts.</li>
+        <li><strong>Google Calendar and Contacts:</strong> Under Connected apps, choose <strong>Send records</strong>. Search for an upcoming confirmed service or a customer. Review the details and destination, then send one copy. Changes and cancellations do not sync afterward. If the outcome is uncertain, check Google before trying again.</li>
+        <li><strong>Stripe:</strong> Choose <strong>Payments</strong> and load recent payments. Check live versus test, currency and amount in minor units. This view does not charge a card or mark invoices paid.</li>
+        <li><strong>Online store:</strong> An incoming order creates a <a href="#orders">sales draft</a>. Match its store reference under Activity and review customer, quantities, pricing and location in Sales. Confirm and fulfill through the usual workflow. Receiving a draft is not proof of payment.</li>
+      </ul>
+      <h2>Check a delivery or stop access</h2>
+      <p>Open <strong>Activity</strong> for recent notifications and store orders. Check the destination before choosing <strong>Retry</strong> on a failed delivery. An accepted notice is not proof that the receiver finished its work. Use the <a href="#support">audit log</a> for connection changes and Google exports.</p>
+      <p>Under <strong>Connected apps</strong>, choose <strong>Revoke</strong> and confirm. Future access and queued sends stop. A request already in progress may finish. Revocation does not remove copies already sent. Create a new connection if access is needed again.</p>
+    </article>
+
+    <article id="coredesk-ai" data-group="Getting started" data-nav="Ask CoreDesk AI" data-keys="artificial intelligence insights questions drafts assistant OpenAI Anthropic low stock daily brief allowance usage integrations">
+      <h1>Ask CoreDesk AI</h1>
+      <p>Use AI to compare activity, spot changes and prepare a draft. It is off by default for each business. You can keep working normally without it.</p>
+      <h2>Owner: choose who can ask and what to share</h2>
+      <ol>
+        <li>Check the business name. Open <strong>Settings → Integrations → CoreDesk AI</strong>. If no provider appears, give your server administrator the business ID shown here. Never put a key in a question.</li>
+        <li>Choose a provider and model, then select roles and modules. Start with Owner and one module. Selecting a module never gives someone new access to its records or other locations.</li>
+        <li>Set monthly requests and a budget in US dollars. Each attempt, including a failed one, uses the fixed allowance shown. This is not your provider bill. Requests stop at either limit until the limits change or the next UTC month starts.</li>
+        <li>Leave <strong>Owner brief</strong> off, choose a daily overview, or select Inventory and request a brief only when stock is low or out. Choose <strong>Enable AI</strong> and confirm.</li>
+      </ol>
+      <h2>Staff: ask a question, then check the evidence</h2>
+      <ol>
+        <li>Select <strong>Ask AI</strong> in the top bar (sparkles on small screens). Choose a question, insights or a draft. Select one module or all allowed modules and compare 7, 30 or 90 days with the preceding period.</li>
+        <li>Try “How many products are low or out of stock?” or “Compare my new tasks with the previous week.” The provider receives your question and numeric summaries. Leave out names, passwords and confidential details. AI cannot read file contents or look up individual customer records.</li>
+        <li>Check the figures under <strong>Sources</strong>. Follow a link to verify in the original workspace. Counts include today in UTC; current figures such as overdue tasks are snapshots, not period totals.</li>
+      </ol>
+      <figure><a href="../design/desk/coredesk-ai.png"><img loading="lazy" width="448" height="530" src="../design/desk/coredesk-ai.png" alt="Example AI answer and three task measurements, with links back to Tasks"></a><figcaption>Example with simulated data. Check the source figures before acting.</figcaption></figure>
+      <h2>Review before acting</h2>
+      <p>Copy a draft for editing. If Tasks is allowed and you can create tasks, choose <strong>Review as task</strong>. Enter a title, edit the description, select <strong>Review and create</strong> and confirm to create an unassigned <a href="#tasks">task</a>. No order, payment, approval, message or stock movement is made by AI.</p>
+      <h2>Review usage or stop AI</h2>
+      <p>Return to the AI tab to check usage and the last 30 attempts. CoreDesk does not save interactive questions or replies in history. Closing the panel discards the answer. Scheduled briefs are saved separately; the most recent one appears here for the owner who last saved the settings. The scheduler must be running. A failed brief counts and is not retried that UTC day.</p>
+      <p>Choose <strong>Turn off AI</strong> and confirm to stop new questions and briefs. Existing requests may finish. This does not revoke other <a href="#integrations">connected apps</a> or delete previously confirmed tasks.</p>
+    </article>
+
     <article id="roles" data-group="Access &amp; approvals" data-nav="People and roles" data-keys="invite users password permissions member organization owner viewer cashier">
       <h1>Invite people and assign roles</h1>
       <p>An account signs a person in. An organization membership lets that account work in one business. A staff record is separate: link it to the account for time, leave and manager-based routing.</p>

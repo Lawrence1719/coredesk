@@ -6,8 +6,9 @@ import { dispatchPending } from "@templates/events"
 import { chaseOverdueInvoices } from "@templates/invoicing"
 import { runMembershipJobs } from "@templates/memberships"
 import { and, eq } from "drizzle-orm"
-
+import { runBriefs } from "@/lib/ai/service"
 import { registerSubscribers } from "@/lib/events"
+import { dispatchIntegrations } from "@/lib/integrations/delivery"
 
 /**
  * The business's scheduled work, in one call: membership renewals and
@@ -38,8 +39,15 @@ export async function GET(req: Request) {
   // Last, so it also picks up events the jobs above just announced.
   registerSubscribers()
   const events = await dispatchPending({ limit: 1000 })
+  const integrations = await dispatchIntegrations()
   return Response.json(
-    { memberships, invoices: { chaseTasksRaised: chased }, events },
+    {
+      ai: await runBriefs(),
+      integrations,
+      memberships,
+      invoices: { chaseTasksRaised: chased },
+      events,
+    },
     { headers: { "Cache-Control": "no-store" } },
   )
 }

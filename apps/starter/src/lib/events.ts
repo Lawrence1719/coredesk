@@ -15,6 +15,7 @@ import { workOrderForLowStock, workOrdersForSalesOrder } from "@templates/produc
 import { requestLowStock, settleOrder, settleRequest } from "@templates/purchasing"
 import { and, eq } from "drizzle-orm"
 import { after } from "next/server"
+import { dispatchIntegrations } from "./integrations/delivery"
 
 /**
  * How the modules react to each other. Modules announce events
@@ -208,6 +209,7 @@ export function flushEventsLater(orgId: string) {
   after(async () => {
     try {
       await dispatchPending({ orgId })
+      await dispatchIntegrations(orgId)
     } catch (e) {
       console.error("event dispatch failed", e)
     }
