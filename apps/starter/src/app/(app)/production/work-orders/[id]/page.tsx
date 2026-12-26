@@ -24,6 +24,7 @@ import {
   WorkOrderForm,
   WorkOrderStatusBadge,
 } from "@/components/production"
+import { QRLabel } from "@/components/qr-label"
 import { RecordDetail } from "@/components/record-detail"
 import { CardList, DraftControls } from "@/components/shop-floor"
 import { currentFeatures } from "@/lib/features"
@@ -98,16 +99,19 @@ export default async function WorkOrderPage({ params }: PageProps<"/production/w
         title={`${wo.number} · ${wo.productName}`}
         description={`${SOURCE_LABELS[wo.source]}${wo.orderNumber ? ` (${wo.orderNumber})` : ""} · at ${wo.locationName} · recipe v${wo.bomVersion}${wo.dueOn ? ` · due ${wo.dueOn}` : ""}`}
         actions={
-          <WorkOrderActions
-            id={wo.id}
-            status={wo.status}
-            canWrite={canWrite && movement.allowed}
-            canRelease={!needsRoute && !needsReview && (!plan || f.modules.inventory)}
-            targetMet={targetMet}
-            quality={!!plan?.standard}
-            canClose={!wo.heldMilli && !unsettled && (plan?.canClose ?? true)}
-            nothingUsed={!unsettled && nothingUsed && (plan?.canClose ?? true)}
-          />
+          <div className="flex flex-wrap gap-2">
+            <QRLabel name={wo.productName} reference={wo.number} value={"CD:WO:" + wo.id} />
+            <WorkOrderActions
+              id={wo.id}
+              status={wo.status}
+              canWrite={canWrite && movement.allowed}
+              canRelease={!needsRoute && !needsReview && (!plan || f.modules.inventory)}
+              targetMet={targetMet}
+              quality={!!plan?.standard}
+              canClose={!wo.heldMilli && !unsettled && (plan?.canClose ?? true)}
+              nothingUsed={!unsettled && nothingUsed && (plan?.canClose ?? true)}
+            />
+          </div>
         }
       />
       <RecordDetail

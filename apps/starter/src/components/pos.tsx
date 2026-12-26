@@ -33,6 +33,7 @@ import {
   setRegisterStatusAction,
   startTrackingAction,
 } from "@/app/actions/pos"
+import { BarcodeField } from "@/components/camera-scan"
 import type { FieldData } from "@/lib/custom-fields"
 import { CustomFields, collectFields } from "./custom-fields"
 import { useModuleAction } from "./use-module-action"
@@ -566,12 +567,7 @@ export function CatalogItemForm({ currency, custom }: { currency: string; custom
           name="sku"
           maxLength={40}
         />
-        <Input
-          label="Barcode (optional)"
-          placeholder="Scan or enter barcode"
-          name="barcode"
-          maxLength={64}
-        />
+        <BarcodeField label="Barcode (optional)" />
         <Choice name="kind" label="Item type" defaultValue="service">
           <option value="service">Service</option>
           <option value="good">Untracked good</option>

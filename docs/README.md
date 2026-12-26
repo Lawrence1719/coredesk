@@ -8,6 +8,8 @@ This manual covers the modular business system in [the starter](../apps/starter/
 
 ## Choose a reading path
 
+**Desk and shop floor:** [Camera scanning, member cards and printable QR labels](manual/index.html#scanning)
+
 **Sales and Buying:** [Find contacts, share a record and review duplicates](manual/index.html#contacts) · [Customers and deals](manual/index.html#crm) · [Purchasing](manual/index.html#purchasing)
 
 **Business owners:** [Check system health, pause and resume operations](manual/index.html#maintenance) · [Release checks](STAGING.md#system--maintenance)

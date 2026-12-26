@@ -11,6 +11,7 @@ import { PageHeader } from "@coredesk/ui/card"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { redirect } from "next/navigation"
+import { ProductionScan } from "@/components/camera-scan"
 import { WorkOrderStatusBadge } from "@/components/production"
 import { RecordTable } from "@/components/record-table"
 import { pageInfo, tableParams } from "@/lib/table"
@@ -39,14 +40,17 @@ export default async function WorkOrdersPage({
         title="Work orders"
         description="Batches to make. Each one uses materials from stock and puts the product into stock."
         actions={
-          canWrite ? (
-            <Link
-              href="/production/work-orders/new"
-              className="inline-flex h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground"
-            >
-              New work order
-            </Link>
-          ) : null
+          <div className="flex flex-wrap gap-2">
+            <ProductionScan />
+            {canWrite ? (
+              <Link
+                href="/production/work-orders/new"
+                className="inline-flex h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground"
+              >
+                New work order
+              </Link>
+            ) : null}
+          </div>
         }
       />
 

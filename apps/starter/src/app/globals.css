@@ -12,3 +12,10 @@
 @page desk-receipt {
   margin: 4mm;
 }
+
+@media print {
+  /* A label preview prints just the selected label, never the workspace behind it. */
+  body:has(> [data-print-label]) > :not([data-print-label]) {
+    display: none !important;
+  }
+}

@@ -42,6 +42,7 @@ import {
   openShiftAction,
   type PosResult,
 } from "@/app/actions/pos"
+import { CameraScan } from "@/components/camera-scan"
 import { DocumentLink } from "@/components/document-link"
 import { useModuleAction } from "./use-module-action"
 
@@ -269,10 +270,16 @@ export function Till({
   }
 
   /** Enter in the search box: an exact barcode or SKU adds it, as does a single match. */
-  const scan = () => {
-    if (!q) return
+  const scan = (cameraCode?: string) => {
+    const term = cameraCode ?? query.trim()
+    if (!term) return
+    const code = term.toLowerCase()
+    if (cameraCode) {
+      setCategory(null)
+      setQuery(cameraCode)
+    }
     const matches = products.filter(
-      (p) => p.barcode?.toLowerCase() === q || p.sku.toLowerCase() === q,
+      (p) => p.barcode?.toLowerCase() === code || p.sku.toLowerCase() === code,
     )
     if (matches.length > 1) {
       // An exact code can belong to both a POS item and a stock product.
@@ -281,11 +288,11 @@ export function Till({
       toast.error("More than one item matches. Select the item below.")
       return
     }
-    const hit = matches[0] ?? (shown.length === 1 ? shown[0] : undefined)
+    const hit = matches[0] ?? (!cameraCode && shown.length === 1 ? shown[0] : undefined)
     if (hit) {
       add(hit)
       setQuery("")
-    } else setNotFound(query.trim())
+    } else setNotFound(term)
   }
 
   if (done)
@@ -311,27 +318,30 @@ export function Till({
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]">
         {/* Products */}
         <section aria-label="Products" className="grid content-start gap-3">
-          <div className="relative">
-            <ScanLine className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-            <input
-              ref={search}
-              type="search"
-              autoFocus
-              value={query}
-              onChange={(e) => {
-                setQuery(e.target.value)
-                setNotFound(null)
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault()
-                  scan()
-                }
-              }}
-              aria-label="Scan a barcode or search products"
-              placeholder="Scan a barcode or search…"
-              className={cn(control, "h-11 pl-9 text-base")}
-            />
+          <div className="flex flex-wrap gap-2">
+            <div className="relative min-w-0 flex-1 basis-52">
+              <ScanLine className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+              <input
+                ref={search}
+                type="search"
+                autoFocus
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value)
+                  setNotFound(null)
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault()
+                    scan()
+                  }
+                }}
+                aria-label="Scan a barcode or search products"
+                placeholder="Scan a barcode or search…"
+                className={cn(control, "h-11 pl-9 text-base")}
+              />
+            </div>
+            <CameraScan kind="product" className="h-11 grow sm:grow-0" onScan={scan} />
           </div>
           {notFound && (
             <p role="alert" className="text-sm text-danger">

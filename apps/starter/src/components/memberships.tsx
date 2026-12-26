@@ -47,6 +47,7 @@ import {
   voidCheckInAction,
 } from "@/app/actions/memberships"
 import { BusinessStatus } from "@/components/business-status"
+import { CameraScan } from "@/components/camera-scan"
 import { EditorCancel } from "./editor-cancel"
 import { useModuleAction } from "./use-module-action"
 
@@ -102,7 +103,7 @@ export function CheckInDesk() {
     <div className="grid gap-4">
       <ActionForm
         pending={pending}
-        className="relative"
+        className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_auto]"
         onSubmit={(e) => {
           e.preventDefault()
           const q = code.trim()
@@ -111,16 +112,24 @@ export function CheckInDesk() {
           else if (matches.length === 1 && matches[0]) go({ membershipId: matches[0].id })
         }}
       >
-        <ScanLine className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-muted-foreground" />
-        <input
-          ref={input}
-          autoFocus
-          value={code}
-          onChange={(e) => setCode(e.target.value)}
-          aria-label="Scan a card or search by name"
-          placeholder="Scan a card, type its code, or search by name…"
-          autoComplete="off"
-          className={cn(control, "h-14 pl-11 text-lg")}
+        <div className="relative min-w-0">
+          <ScanLine className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-muted-foreground" />
+          <input
+            ref={input}
+            autoFocus
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            aria-label="Scan a card or search by name"
+            placeholder="Card code or member name…"
+            autoComplete="off"
+            className={cn(control, "h-14 pl-11 text-lg")}
+          />
+        </div>
+        <CameraScan
+          kind="member"
+          disabled={pending}
+          className="h-11 sm:h-14"
+          onScan={(value) => go({ code: value })}
         />
       </ActionForm>
 

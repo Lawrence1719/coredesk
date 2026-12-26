@@ -317,6 +317,7 @@
       <h1>Manage products and stock</h1>
       <p>Use Inventory when you need quantities by location. For a service or an item sold without quantities, use the <a href="#catalog">POS catalog</a> instead.</p>
       <h2>Set up a product</h2>
+      <p>Use <a href="#scanning">Scan with camera</a> to look up a label before creating another product. On the form, the camera beside Barcode fills the code. Save, then open the product and choose <strong>QR label</strong> to print it.</p>
       <ol>
         <li>Open <strong>Inventory → Locations</strong> and create a store, shelf, warehouse or van. Give it a name staff will recognize.</li>
         <li>In <strong>Products &amp; stock</strong>, create a product. Enter the name, unit, cost and selling price. Leave SKU blank for <strong>Automatic on save</strong> or enter the existing label. Add a barcode, category, reorder point and reorder quantity where needed. SKU matching ignores case.</li>
@@ -340,6 +341,7 @@
 
     <article id="catalog" data-group="Inventory &amp; point of sale" data-nav="POS item catalog" data-keys="untracked goods services convert start stock tracking shelf price barcode">
       <h1>Choose what the till sells</h1>
+      <p><a href="#scanning">Scan a label</a> to find an item, or use the camera beside Barcode when adding or editing one. Open an active item to print a QR label.</p>
       <p>Choose whether each sale should change stock. A tracked product, a non-stock item and a one-off line do not have the same return behavior.</p>
       <h2>Choose the item type</h2>
       <ul>
@@ -366,7 +368,7 @@
       <p>Open <strong>Registers</strong>, select the till and enter the actual opening float. Check for a previous open shift if the register is unavailable.</p>
       <h2>Take payment</h2>
       <ol>
-        <li>Scan a barcode or SKU and press Enter, or search the catalog. If a scan matches multiple entries, choose the right SKU and stock type. Verify quantity, tax and discounts. Use a walk-in sale or select an available customer.</li>
+        <li>Choose <a href="#scanning">Scan with camera</a> for one item, enter a barcode or SKU and press Enter, or search the catalog. If a scan matches multiple entries, choose the right SKU and stock type. Verify quantity, tax and discounts. Use a walk-in sale or select an available customer.</li>
         <li>If a price changed, choose <strong>Refresh till</strong>. Check each changed price with the customer and select <strong>Use</strong> beside the item. Remove unavailable lines. Review the new total.</li>
         <li>Enter cash, card, other tender or a split. Check change and confirm once. Verify the receipt and any tracked stock movements. If the connection drops, check <strong>Sales &amp; receipts</strong> before taking money again.</li>
       </ol>
@@ -661,7 +663,7 @@
       <p>For partial payments, open <strong>Memberships → Outstanding payments</strong>. Under <strong>Payments by period</strong>, check the dates, choose <strong>Record payment</strong> and confirm the amount received. Renewing does not clear an older period’s balance.</p>
       <p>Share the member’s <code>/m/&lt;token&gt;</code> card privately. Replace a lost card and verify the previous one no longer works.</p>
       <h2>Check in</h2>
-      <p>In <strong>Services → Check-in desk</strong>, scan or type the card code or search by name. Check the result before trying again. For a refusal, check the current period, remaining visits and paused or cancelled status. Undo mistaken entries in today’s visits.</p>
+      <p>In <strong>Services → Check-in desk</strong>, choose <a href="#scanning">Scan with camera</a> and show the member’s QR code. This submits the code immediately. You can also type the code, use a handheld scanner or search by name. Check the result before trying again. For a refusal, check the current period, remaining visits and paused or cancelled status. Undo mistaken entries in today’s visits.</p>
       <h2>Renew, pause or cancel</h2>
       <p>Renewals start after the existing period ends or today for a lapsed plan. A price change applies at the next renewal. Pause and resume to add paused days to the end. For cancellation, record the reason and verify the history. Check scheduled processing before duplicating an expected renewal.</p>
     </article>
@@ -682,6 +684,8 @@
     <article id="production" data-group="Services &amp; operations" data-nav="Production" data-keys="manufacturing performance variance cost statement yield efficiency utilization attendance machine shift schedule capacity maintenance breakdown downtime service booking bom recipes work orders planning material scrap backflush workstation station route dispatch job card timer handoff approval release review basic standard advanced wip work in progress reserve reservations returns due mrp inspection quality control rework disposal rejection held pass receipt">
       <h1>Make stock from a recipe</h1>
       <p>Production turns materials into finished inventory. Set up the input and output products and check units, locations and costs before starting.</p>
+      <h2>Find a batch or operation</h2>
+      <p>Choose <strong>QR label</strong> on the work order or active job card. From Work orders or Job cards, <a href="#scanning">scan the label</a> to open that batch or filter to the assigned operation. Choose <strong>Show all job cards</strong> to return to the queue. If the card is missing, check its assignment and whether the batch is still active.</p>
       <h2>Define the recipe</h2>
       <p>In <strong>Production → Recipes</strong>, select the output product. Define a batch size, materials, scrap allowance and work steps with time and rates. Check the active version and unit cost. Made inputs use their recipes and bought inputs use their product cost.</p>
       <h2>Choose how new orders run</h2>
@@ -847,8 +851,32 @@
       <p>Set filters and confirm the scope in the export menu. Choose Excel or CSV where available. For customers and products check whether you selected specific rows. Compare identifiers and totals after opening the file. Keep exports restricted: changes to Desk permissions cannot recall a downloaded copy.</p>
     </article>
 
+    <article id="scanning" data-group="Everyday tools" data-nav="Camera scanning and QR labels" data-keys="camera webcam permission scan barcode scanner QR SKU EAN UPC card check-in print label">
+      <h1>Scan a code with the camera</h1>
+      <p>Open the screen for the task first. Scanning at the check-in desk can record a visit. Scanning at the till can add an item to the sale. Neither happens when you simply open the camera.</p>
+      <figure><a href="../design/desk/camera-check-in.png"><img loading="lazy" width="696" height="164" src="../design/desk/camera-check-in.png" alt="Check-in desk with a card code or member name field and a Scan with camera button."></a><figcaption>Use the button for a camera. Use the field for a keyboard or handheld scanner.</figcaption></figure>
+      <h2>Read one code</h2>
+      <ol>
+        <li>Choose <strong>Scan with camera</strong> or the camera button beside Barcode. Allow camera access if your browser asks. A phone will prefer the rear camera.</li>
+        <li>Hold one code in the frame, with a clear margin around it. Keep printed bars vertical. Move back a little if the image looks blurry, or tilt the label to reduce glare.</li>
+        <li>Check the result. The camera stops after a read, when you close the window, or when you leave the tab. Open it again for the next code. CoreDesk reads images on this device, without uploading video.</li>
+      </ol>
+      <h2>Choose the right screen</h2>
+      <ul>
+        <li><a href="#memberships">Check-in desk</a>: show the private member QR code, not the link to the card. Wait for the visit result.</li>
+        <li><a href="#inventory">Inventory</a> and <a href="#catalog">Item catalog</a>: scan to search within the current filters. On an item form, the camera fills Barcode without saving. Review the value first.</li>
+        <li><a href="#till">Till</a>: one exact SKU or barcode match adds one unit. Review the cart before charging. Product scanners read QR, EAN-8/13, UPC-A/E, Code 39, Code 128 and ITF.</li>
+        <li><a href="#production">Work orders and Job cards</a>: scan a CoreDesk production label to open the record. Access, assignment and location rules still apply. Scanning never starts work or moves stock.</li>
+      </ul>
+      <h2>Print or replace a label</h2>
+      <p>Open a stock product, active POS item, work order or active job card. Choose <strong>QR label → Print label</strong>. Only the label prints. Product labels use the barcode when present, otherwise the SKU. Replace old labels after a code changes. Test one before printing a batch.</p>
+      <h2>If the camera won’t open</h2>
+      <p>Use HTTPS or localhost. Check the browser’s site permissions and the device’s camera settings. Close any other app using the camera, then choose <strong>Try again</strong>. You can still type a code, use a keyboard-style scanner, or select a record manually.</p>
+    </article>
+
     <article id="print" data-group="Everyday tools" data-nav="Printing and PDFs" data-keys="printer receipt download A4 80mm branding logo footer quote print">
       <h1>Print receipts and business documents</h1>
+      <p>For product and production labels, follow <a href="#scanning">Camera scanning and QR labels</a>.</p>
       <p>Use <strong>Print / PDF</strong> on invoices, quotes, sales orders, purchase orders, POS sales and shifts. The manual’s own Print page button prints instructions, not a transaction.</p>
       <h2>Preview and print</h2>
       <p>Open the record and check its status. Select <strong>Print / PDF</strong>, then <strong>Print</strong> for a printer or <strong>Download PDF</strong> for a file. Receipt downloads use an 80 mm roll; the other downloads use A4. Choose the matching paper in the printer dialog. At checkout <strong>Print receipt</strong> opens the preview and initiates printing once.</p>
@@ -1040,6 +1068,7 @@
 
     <article id="support" data-group="Operations" data-nav="Troubleshooting and logs" data-keys="audit event log notifications retry failure 401 404 missing page access support issues">
       <h1>Troubleshoot a problem</h1>
+      <p>Camera blocked or unable to read a label? Check <a href="#scanning">camera access and scanning</a>.</p>
       <p>Start with the business, role, site, record number, exact action and time with time zone. Check the saved outcome before repeating anything that could charge, post or issue stock.</p>
       <h2>Find the cause</h2>
       <table>

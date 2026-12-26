@@ -17,6 +17,8 @@
     "@coredesk/reports": "workspace:*",
     "@coredesk/shell": "workspace:*",
     "@coredesk/ui": "workspace:*",
+    "@zxing/library": "catalog:",
+    "qrcode.react": "catalog:",
     "better-auth": "catalog:",
     "drizzle-orm": "catalog:",
     "lucide-react": "catalog:",

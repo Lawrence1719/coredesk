@@ -9,6 +9,7 @@ import Link from "next/link"
 import { notFound } from "next/navigation"
 import { z } from "zod"
 import { CustomDetails } from "@/components/custom-fields"
+import { QRLabel } from "@/components/qr-label"
 import { RecordDetail } from "@/components/record-detail"
 import { RecordReference } from "@/components/record-reference"
 import { recordFields } from "@/lib/custom-record"
@@ -38,6 +39,13 @@ export default async function CatalogItemPage({ params }: PageProps<"/pos/catalo
       </Link>
       <PageHeader
         title={item.name}
+        actions={
+          <QRLabel
+            name={item.name}
+            value={item.barcode || item.sku}
+            reference={item.barcode || item.sku}
+          />
+        }
         description={item.kind === "service" ? "Service" : "Non-stock item"}
       />
       <RecordDetail type="catalog_item" id={id}>

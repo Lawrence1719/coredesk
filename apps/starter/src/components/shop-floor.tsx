@@ -18,6 +18,7 @@ import {
   routeAction,
   stationAction,
 } from "@/app/actions/production"
+import { QRLabel } from "@/components/qr-label"
 import { useModuleAction } from "./use-module-action"
 
 type Setup = Awaited<ReturnType<typeof shopSetup>>
@@ -461,6 +462,14 @@ function Operation({
           {c.step}. {c.operation}{" "}
           <span className="font-normal text-muted-foreground">· {c.station}</span>
         </h3>
+        {active && (
+          <QRLabel
+            compact
+            name={c.operation}
+            reference={c.number + " · Step " + c.step}
+            value={"CD:JC:" + c.id}
+          />
+        )}
         <p className="text-sm tabular-nums">
           {formatQuantity(c.done)} of {formatQuantity(c.target, c.unit)} done
           {active && !done && c.available > 0 && " · " + formatQuantity(c.available) + " ready"}

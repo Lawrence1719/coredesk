@@ -59,6 +59,7 @@ export type DataTableProps = {
   /** Query keys managed outside the toolbar, e.g. date ranges and status tabs. */
   extraFilters?: string[]
   search?: string
+  searchAction?: ReactNode
   filters?: { key: string; label: string; options: { value: string; label: string }[] }[]
   actions?: Action[]
   exportUrl?: string
@@ -163,6 +164,7 @@ export function DataTable({
   emptyDescription,
   extraFilters = [],
   search,
+  searchAction,
   filters,
   actions = [],
   exportUrl,
@@ -251,6 +253,7 @@ export function DataTable({
                 />
               </label>
             )}
+            {searchAction}
             {filters?.map((f) => (
               <Select
                 key={f.key}

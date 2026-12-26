@@ -3,6 +3,7 @@ import { formatCardCode, STATE_LABELS } from "@coredesk/memberships/definitions"
 import { cn } from "@coredesk/ui/cn"
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
+import { CardQR } from "@/components/qr-label"
 
 // The link is the credential: keep it out of search engines and other sites' logs.
 export const metadata: Metadata = {
@@ -44,6 +45,7 @@ export default async function MemberCardPage({ params }: PageProps<"/m/[token]">
         </p>
         <div className="grid gap-1 rounded-xl border border-dashed p-4 text-center">
           <p className="text-xs text-muted-foreground">Show this code at the desk</p>
+          <CardQR token={card.cardToken} />
           <p className="break-all font-mono text-xl font-semibold tracking-wider">
             {formatCardCode(card.cardToken)}
           </p>

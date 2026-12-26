@@ -18,6 +18,7 @@ import { toast } from "@coredesk/ui/toast"
 import { Archive, Pencil, Undo2 } from "lucide-react"
 import { useState } from "react"
 import { changeCatalogItemAction, type PosResult } from "@/app/actions/pos"
+import { BarcodeField } from "@/components/camera-scan"
 import { useModuleAction } from "./use-module-action"
 
 type Item = {
@@ -137,13 +138,7 @@ export function CatalogControls({ orgId, item }: { orgId: string; item: Item }) 
                     defaultValue={centsToInput(item.priceCents)}
                     required
                   />
-                  <Input
-                    placeholder="Scan or enter barcode"
-                    name="barcode"
-                    label="Barcode"
-                    defaultValue={item.barcode ?? ""}
-                    maxLength={64}
-                  />
+                  <BarcodeField initial={item.barcode ?? ""} />
                 </div>
                 <Input
                   placeholder="e.g. Beverages"

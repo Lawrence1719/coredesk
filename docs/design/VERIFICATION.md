@@ -666,3 +666,15 @@ Owners should coordinate any outage with staff and review flagged records before
 - The local production build served the existing 47 chapters at `/manual`. Signed-out requests for the reader, script and screenshot redirected to sign-in. Unlisted assets and invalid names returned 404. The deployment trace included only the HTML, CSS, JavaScript and 36 published screenshots from the documentation tree.
 - Every current navigation page resolves to a chapter. Checked Contacts, Payroll, System & maintenance, the introduction and troubleshooting in new tabs. The original page stayed open. Verified keyboard activation, Escape and focus return. With Ask AI and New both visible, tested the top bar at 11 widths from 320 to 1440 pixels.
 - Checked image loading, search, zoom, chapter heading visibility and single-chapter printing. The source HTML and packed offline edition also passed mobile search, zoom and print checks. No database migration is needed.
+
+## Camera scanning
+
+26 December 2026 · [Business workflow](../manual/index.html#scanning) · [Check-in desk](desk/camera-check-in.png) · [Regression tests](../../tests/integration/camera-scan.test.ts)
+
+- A local production build used a disposable PostgreSQL database and synthetic records. Brave received simulated video streams, not a stubbed decode result. No real camera, printer, hosted business, or payment was used. The demo seed stopped at an unrelated guarded ledger insert after creating the required records; production cards were created through the shop-floor services.
+- Verified no camera request on page load, permission denial and retry, Escape, late permission after dismissal, and tab hiding. Confirmed video tracks ended. Checked the desk, inventory and catalog lists, till, work orders and job cards at 360 px.
+- A member QR recorded one visit. A repeat from the public card hit the normal cooldown. An item label was rejected at check-in and a private card was rejected in product search.
+- Scanned a generated SKU label into Inventory and the till. A synthetic EAN-13 filled the Inventory form and the POS add and edit forms. Verified persistence and form reset on creation, a catalog search, a matching sale line from the new label, and no item added for an unknown code. Print media showed the selected label without the workspace.
+- Work order and job card QR labels opened their respective permitted views. Checked the single-card filter, return to all cards and an unavailable card. Scanning does not start a timer or post production.
+- Verified the new signed-in manual chapter and screenshot. The offline build contains 48 chapters and 37 images. No migration required. Real-device autofocus, lighting, operating-system permissions and physical print quality still need a hardware check.
+- Verification: all 717 tests in 77 files passed, as did all 31 typecheck tasks, lint, dependency checks and the starter production build.

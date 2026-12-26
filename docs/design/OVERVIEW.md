@@ -18,6 +18,8 @@ Agreed direction · design details in draft · 2026-12-23 · Baseline: `0f3230c`
 
 **In-app manual · 26 December 2026:** [Help beside the notification bell](../manual/index.html#desk--get-help-without-leaving-your-work) opens the current guide, chapter list or troubleshooting in a separate tab. The signed-in reader and offline manual use the same source. [Verification](VERIFICATION.md#in-app-manual).
 
+**Camera scanning · 26 December 2026:** [Operator guide](../manual/index.html#scanning) · [Verification](VERIFICATION.md#camera-scanning). One on-demand browser scanner feeds existing membership, checkout, product and production workflows. No new access rights, credentials or database migration.
+
 ## 1. Product goal
 
 The product brief asks for one reusable system, available hosted or dedicated, with only the business functions each organization chooses. An industry is a useful starting configuration, not a permanent choice or a separate codebase.

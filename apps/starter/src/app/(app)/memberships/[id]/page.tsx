@@ -18,6 +18,7 @@ import {
   StateBadge,
   VoidCheckInButton,
 } from "@/components/memberships"
+import { CardQR } from "@/components/qr-label"
 import { RecordDetail } from "@/components/record-detail"
 import { RecordReference } from "@/components/record-reference"
 import { ServicePayment } from "@/components/service-collections"
@@ -175,6 +176,7 @@ export default async function MembershipPage({ params }: PageProps<"/memberships
 
           <Card className="grid content-start gap-2 p-5">
             <h2 className="font-semibold">Card</h2>
+            <CardQR token={m.cardToken} />
             <p className="break-all font-mono text-lg tracking-wider">
               {formatCardCode(m.cardToken)}
             </p>

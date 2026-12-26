@@ -9,9 +9,9 @@ Plans, sign-ups, renewals and a front-desk check-in for gyms, studios, clubs and
 - **Renewals** that start the day after the period ends, or today if it lapsed. Price changes apply from each member's next renewal
 - **Pause and resume**: the paused days are added back to the end date
 - **Cancel**, with a reason, and a full history of who did what
-- **Check-in desk**: scan or type a card code (spaces, dashes and case don't matter), or search by name. Clear green and red results; the field refocuses for the next scan
+- **Check-in desk**: [scan the card QR with a camera](../../docs/manual/index.html#scanning), use a keyboard scanner or type a card code (spaces, dashes and case don't matter), or search by name. Clear green and red results; the field refocuses for the next scan
 - **Today's visits**, with undo for mistakes
-- **Member card page** at `/m/<code>`: name, plan, status, visits left and the code to show at the desk. No account needed
+- **Member card page** at `/m/<code>`: name, plan, status, visits left and the private card code in QR and text form. No account needed
 - **Emails** to members: welcome with the card link, the card link on request, and a renewal reminder before the end date
 - **Scheduled job** at `/api/cron/memberships`: renews auto-renew memberships with a draft invoice, and sends reminders
 
@@ -57,7 +57,6 @@ if (!r.ok) console.log(r.reason) // "Already checked in at 9:02."
 ## Make it yours
 
 - **Card payments online**: create a Stripe Checkout session for renewals and call `renewMembership` from the webhook.
-- **QR codes**: render the card code as a QR on the card page so scanners can read it from a phone.
 - **Family plans**: let one membership list several customers and check in any of them.
 - **Freeze limits**: cap how many days a year a membership can be paused.
 - **Class booking**: pair class packs with the Bookings module so each class takes a visit.

@@ -19,6 +19,7 @@ import { BusinessStatus } from "@/components/business-status"
 import { CustomDetails } from "@/components/custom-fields"
 import { ProductStatusActions, StockActions } from "@/components/inventory"
 import { StockBadge } from "@/components/inventory-shared"
+import { QRLabel } from "@/components/qr-label"
 import { RecordDetail } from "@/components/record-detail"
 import { RecordReference } from "@/components/record-reference"
 import { timeAgo } from "@/components/time-ago"
@@ -82,22 +83,25 @@ export default async function ProductPage({ params }: PageProps<"/inventory/[id]
             </p>
           </div>
         </div>
-        {canManage && (
-          <div className="flex flex-wrap gap-2">
-            <Link
-              href={`/inventory/${p.id}/edit`}
-              className="inline-flex h-9 items-center gap-2 rounded-md border px-4 text-sm font-medium hover:bg-accent [&_svg]:size-4"
-            >
-              <Pencil /> Edit
-            </Link>
-            <ProductStatusActions
-              id={p.id}
-              sku={p.sku}
-              archived={archived}
-              canDelete={movements.length === 0}
-            />
-          </div>
-        )}
+        <div className="flex flex-wrap gap-2">
+          <QRLabel name={p.name} value={p.barcode || p.sku} reference={p.barcode || p.sku} />
+          {canManage && (
+            <>
+              <Link
+                href={`/inventory/${p.id}/edit`}
+                className="inline-flex h-9 items-center gap-2 rounded-md border px-4 text-sm font-medium hover:bg-accent [&_svg]:size-4"
+              >
+                <Pencil /> Edit
+              </Link>
+              <ProductStatusActions
+                id={p.id}
+                sku={p.sku}
+                archived={archived}
+                canDelete={movements.length === 0}
+              />
+            </>
+          )}
+        </div>
       </div>
 
       <RecordDetail

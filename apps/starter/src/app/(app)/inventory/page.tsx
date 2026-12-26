@@ -147,6 +147,7 @@ export default async function InventoryPage({ searchParams }: PageProps<"/invent
       )}
 
       <RecordTable
+        scanProducts
         scope={orgId}
         editor={canManage ? "product" : undefined}
         label="Products"

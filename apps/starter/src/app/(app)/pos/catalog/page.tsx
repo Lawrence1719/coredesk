@@ -38,6 +38,7 @@ export default async function CatalogPage({ searchParams }: PageProps<"/pos/cata
         }
       />
       <RecordTable
+        scanProducts
         label="POS items"
         scope={ctx.orgId}
         total={total}

@@ -44,6 +44,7 @@ import {
   setProductStatusAction,
   transferAction,
 } from "@/app/actions/inventory"
+import { BarcodeField } from "@/components/camera-scan"
 import type { FieldData } from "@/lib/custom-fields"
 import { AddressEditor } from "./address-fields"
 import { CustomFields, collectFields } from "./custom-fields"
@@ -207,13 +208,7 @@ export function ProductForm({
             </option>
           ))}
         </Choice>
-        <Input
-          label="Barcode"
-          placeholder="Scan or enter barcode"
-          name="barcode"
-          defaultValue={initial.barcode}
-          maxLength={64}
-        />
+        <BarcodeField initial={initial.barcode} />
       </section>
       <section className="grid min-w-0 gap-4 border-t pt-5 @[30rem]:grid-cols-2 @[48rem]:grid-cols-4">
         <h2 className="col-span-full font-semibold">Pricing</h2>
