@@ -70,7 +70,8 @@ function CameraView({
   const video = useRef<HTMLVideoElement>(null)
   const [error, setError] = useState("")
   const [attempt, retry] = useState(0)
-  const [status, setStatus] = useState("Waiting for camera access…")
+  const [scanning, setScanning] = useState(false)
+  const product = kind === "product" || kind === "barcode"
   const finish = useEffectEvent((value?: string) => {
     close()
     if (value) onScan(value)
@@ -101,7 +102,7 @@ function CameraView({
     }
 
     async function start() {
-      setStatus("Waiting for camera access…")
+      setScanning(false)
       if (!window.isSecureContext) return fail("Open CoreDesk over HTTPS to use the camera.")
       if (!navigator.mediaDevices?.getUserMedia)
         return fail(
@@ -109,7 +110,7 @@ function CameraView({
         )
       const { createDecoder } = await import("@/lib/camera-decoder")
       if (stopped) return
-      const decode = createDecoder(kind === "product" || kind === "barcode")
+      const decode = createDecoder(product)
       const canvas = document.createElement("canvas")
       const context = canvas.getContext("2d", { willReadFrequently: true })
       if (!context) return fail("This browser can’t read camera images.")
@@ -131,7 +132,7 @@ function CameraView({
       const scale = Math.min(1, 1280 / Math.max(preview.videoWidth, preview.videoHeight))
       canvas.width = Math.round(preview.videoWidth * scale)
       canvas.height = Math.round(preview.videoHeight * scale)
-      setStatus("Scanning… Hold the code steady.")
+      setScanning(true)
       const read = () => {
         if (stopped) return
         let text: string | null
@@ -161,19 +162,40 @@ function CameraView({
       window.removeEventListener("pagehide", dismiss)
       stop()
     }
-  }, [kind, attempt])
+  }, [kind, product, attempt])
 
   return (
     <div className="grid gap-3 text-sm">
-      <video
-        ref={video}
-        playsInline
-        muted
-        autoPlay
-        aria-label="Camera preview"
-        className="max-h-[52dvh] w-full rounded-lg bg-black object-contain"
+      <div
+        className="relative mx-auto w-fit max-w-full overflow-hidden rounded-lg bg-black"
         hidden={!!error}
-      />
+      >
+        <video
+          ref={video}
+          playsInline
+          muted
+          autoPlay
+          aria-label="Camera preview"
+          className="block max-h-[52dvh] max-w-full"
+        />
+        {scanning && !error && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 grid place-items-center [container-type:size]"
+          >
+            <div
+              className={`relative rounded-xl shadow-[0_0_0_100vmax_#0008] [&>span]:absolute [&>span]:size-6 [&>span]:border-white [&>span]:drop-shadow-sm ${
+                product ? "aspect-2/1 w-[min(84cqw,144cqh)]" : "aspect-square w-[74cqmin]"
+              }`}
+            >
+              <span className="top-0 left-0 rounded-tl-xl border-t-4 border-l-4" />
+              <span className="top-0 right-0 rounded-tr-xl border-t-4 border-r-4" />
+              <span className="bottom-0 left-0 rounded-bl-xl border-b-4 border-l-4" />
+              <span className="right-0 bottom-0 rounded-br-xl border-r-4 border-b-4" />
+            </div>
+          </div>
+        )}
+      </div>
       {error ? (
         <div className="grid justify-items-start gap-3">
           <div role="alert" className="flex gap-2">
@@ -192,7 +214,9 @@ function CameraView({
           </Button>
         </div>
       ) : (
-        <p role="status">{status}</p>
+        <p role="status">
+          {scanning ? "Hold one code steady inside the box." : "Waiting for camera access…"}
+        </p>
       )}
       <p className="text-muted-foreground">
         Images stay on this device. The camera stops after one scan or when you close this window.
