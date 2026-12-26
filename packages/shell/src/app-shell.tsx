@@ -284,7 +284,7 @@ function Topbar({
 }) {
   const openPalette = useOpenPalette()
   return (
-    <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background/80 px-2 backdrop-blur min-[375px]:px-4 sm:px-6">
+    <header className="sticky top-0 z-30 flex h-14 items-center gap-1 border-b bg-background/80 px-1 backdrop-blur min-[375px]:gap-2 min-[375px]:px-4 sm:px-6">
       <Button
         variant="quiet"
         size="icon"
@@ -303,10 +303,10 @@ function Topbar({
         type="button"
         onClick={openPalette}
         aria-label="Search Desk"
-        className="flex h-9 w-full min-w-0 max-w-xs items-center justify-center gap-2 rounded-md border px-3 text-sm text-muted-foreground hover:bg-accent"
+        className="@container flex h-9 w-full min-w-9 max-w-xs items-center justify-center gap-2 rounded-md border px-2 text-sm text-muted-foreground hover:bg-accent sm:px-3"
       >
         <Search className="size-4 shrink-0" />
-        <span className="hidden flex-1 text-left min-[375px]:block">Search…</span>
+        <span className="hidden flex-1 text-left @[5.25rem]:block">Search…</span>
         <kbd className="hidden rounded border px-1.5 font-mono text-xs sm:inline">⌘K</kbd>
       </button>
 

@@ -658,3 +658,11 @@ Applied 0058 to staging, then production. Both matched **59/59** timestamps and 
 ### Still needs people
 
 Owners should coordinate any outage with staff and review flagged records before changing them.
+
+## In-app manual
+
+26 December 2026 · [Help workflow](../manual/index.html#desk--get-help-without-leaving-your-work) · [Menu example](desk/manual-help.png) · [Regression tests](../../tests/integration/manual.test.ts)
+
+- The local production build served the existing 47 chapters at `/manual`. Signed-out requests for the reader, script and screenshot redirected to sign-in. Unlisted assets and invalid names returned 404. The deployment trace included only the HTML, CSS, JavaScript and 36 published screenshots from the documentation tree.
+- Every current navigation page resolves to a chapter. Checked Contacts, Payroll, System & maintenance, the introduction and troubleshooting in new tabs. The original page stayed open. Verified keyboard activation, Escape and focus return. With Ask AI and New both visible, tested the top bar at 11 widths from 320 to 1440 pixels.
+- Checked image loading, search, zoom, chapter heading visibility and single-chapter printing. The source HTML and packed offline edition also passed mobile search, zoom and print checks. No database migration is needed.

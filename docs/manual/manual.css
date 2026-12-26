@@ -279,6 +279,10 @@ h1 {
   letter-spacing: -0.04em;
   text-wrap: balance;
 }
+/* Direct chapter links open below the sticky bar, including the breadcrumb. */
+article {
+  scroll-margin-top: calc(var(--header) + 6rem);
+}
 article h2 {
   margin-top: 36px;
   margin-bottom: 12px;

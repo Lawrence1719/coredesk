@@ -16,6 +16,8 @@ Agreed direction · design details in draft · 2026-12-23 · Baseline: `0f3230c`
 
 **System & maintenance · 26 December 2026:** [Owner workflow](../manual/index.html#maintenance) · [Design](specs/2026-12-26-maintenance-design.md) · [Verification](VERIFICATION.md#system--maintenance). Shared scheduler timestamps are separate from business-specific delivery and integrity checks. Owners can pause one business temporarily without disabling recovery settings.
 
+**In-app manual · 26 December 2026:** [Help beside the notification bell](../manual/index.html#desk--get-help-without-leaving-your-work) opens the current guide, chapter list or troubleshooting in a separate tab. The signed-in reader and offline manual use the same source. [Verification](VERIFICATION.md#in-app-manual).
+
 ## 1. Product goal
 
 The product brief asks for one reusable system, available hosted or dedicated, with only the business functions each organization chooses. An industry is a useful starting configuration, not a permanent choice or a separate codebase.

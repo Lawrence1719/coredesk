@@ -1,5 +1,7 @@
 # CoreDesk Manual
 
+**Inside CoreDesk:** Choose **Help** beside the bell for the current guide, all chapters or troubleshooting. [How it works](manual/index.html#desk--get-help-without-leaving-your-work). The [signed-in route](../apps/starter/src/app/manual/route.ts) serves this same HTML source and its referenced screenshots. Update the [page-to-chapter links](../apps/starter/src/config/manual.ts) when adding new workspaces.
+
 **[Open the searchable manual](manual/index.html)** in a browser. The manual works offline: no application, login, database or web server is required. In a repository viewer that shows HTML as source, open the local file from your checkout or use the single-file edition below.
 
 This manual covers the modular business system in [the starter](../apps/starter/). The screenshots use demo businesses. A different role, branch, module selection or record status can change what appears.

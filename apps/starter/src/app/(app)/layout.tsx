@@ -4,6 +4,7 @@ import { CalendarProvider } from "@templates/ui/calendar-context"
 import { headers } from "next/headers"
 import { AskAI } from "@/components/ask-ai"
 import { MaintenanceGate } from "@/components/maintenance"
+import { ManualHelp } from "@/components/manual-help"
 import { NotificationBell } from "@/components/notification-bell"
 import { QuickCreate } from "@/components/quick-create"
 import { Shell } from "@/components/shell"
@@ -58,6 +59,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             {!maintenance.active && choices.length > 0 && (
               <QuickCreate key={`create:${memberId}`} orgId={orgId} choices={choices} />
             )}
+            <ManualHelp />
             <NotificationBell
               pause={maintenance.active ? maintenance.revision : null}
               key={memberId}
