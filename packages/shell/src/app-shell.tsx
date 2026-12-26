@@ -527,8 +527,8 @@ function WorkspaceNav({
           {sidebars && (
             <div
               className={cn(
-                "flex shrink-0 items-center justify-center border-t border-white/15",
-                expanded ? "px-2.5 py-3" : "mt-1 h-14",
+                "flex h-14 shrink-0 items-center justify-center border-t border-white/15",
+                !expanded && "mt-1",
               )}
             >
               <WorkspaceToggle

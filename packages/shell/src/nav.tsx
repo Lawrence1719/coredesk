@@ -2,7 +2,7 @@
 
 import { Button } from "@templates/ui/button"
 import { cn } from "@templates/ui/cn"
-import { ChevronsLeft, ChevronsRight } from "lucide-react"
+import { PanelLeft } from "lucide-react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { type ReactNode, useState } from "react"
@@ -67,30 +67,20 @@ export function SidebarFrame({ mobile, children }: { mobile: boolean; children: 
 }
 
 export function WorkspaceToggle({ compact, onClick }: { compact: boolean; onClick: () => void }) {
-  const label = compact ? "Expand workspaces" : "Minimize workspaces"
+  const label = compact ? "Expand workspaces" : "Collapse workspaces"
   return (
     <Button
       type="button"
       variant="quiet"
       size="icon"
       aria-label={label}
-      data-nav-hint={compact ? label : undefined}
+      data-nav-hint={label}
       aria-expanded={!compact}
       aria-controls="workspace-rail"
-      className={cn(
-        "hover:bg-white/10 focus-visible:outline-white",
-        !compact && "w-full justify-start gap-3 rounded-lg px-2.5 font-normal [&_svg]:size-[19px]",
-      )}
+      className="hover:bg-white/10 focus-visible:outline-white"
       onClick={onClick}
     >
-      {compact ? (
-        <ChevronsRight aria-hidden />
-      ) : (
-        <>
-          <ChevronsLeft aria-hidden />
-          <span className="truncate">Minimize</span>
-        </>
-      )}
+      <PanelLeft aria-hidden />
     </Button>
   )
 }
