@@ -4,9 +4,9 @@ import {
   exportAuditCsv,
   listAuditLog,
   recordAudit,
-} from "@templates/audit"
-import { db } from "@templates/db"
-import { auditLog } from "@templates/db/schema"
+} from "@coredesk/audit"
+import { db } from "@coredesk/db"
+import { auditLog } from "@coredesk/db/schema"
 import { eq, sql } from "drizzle-orm"
 import { describe, expect, it } from "vitest"
 

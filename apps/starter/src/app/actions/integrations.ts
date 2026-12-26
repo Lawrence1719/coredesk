@@ -1,5 +1,5 @@
 "use server"
-import { requireOrg } from "@templates/auth/guards"
+import { requireOrg } from "@coredesk/auth/guards"
 import { z } from "zod"
 import { retry } from "@/lib/integrations/delivery"
 import { preview, publish } from "@/lib/integrations/providers"

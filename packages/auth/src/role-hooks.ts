@@ -1,5 +1,5 @@
-import { db } from "@templates/db"
-import { member, organizationRole } from "@templates/db/schema"
+import { db } from "@coredesk/db"
+import { member, organizationRole } from "@coredesk/db/schema"
 import { APIError } from "better-auth/api"
 import type { OrganizationOptions } from "better-auth/plugins"
 import { and, eq, inArray, sql } from "drizzle-orm"

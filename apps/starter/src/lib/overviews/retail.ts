@@ -1,13 +1,13 @@
 import "server-only"
-import { can } from "@templates/auth/guards"
+import { can } from "@coredesk/auth/guards"
 import {
   formatQuantity,
   inventorySummary,
   KIND_LABELS,
   listMovements,
   listProducts,
-} from "@templates/inventory"
-import { formatMoney, listRegisters, listSales, salesSummary } from "@templates/pos"
+} from "@coredesk/inventory"
+import { formatMoney, listRegisters, listSales, salesSummary } from "@coredesk/pos"
 import { approvalWork } from "../dashboard"
 import type { Desk, List, Panels, Stat } from "./types"
 

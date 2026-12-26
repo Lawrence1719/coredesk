@@ -1,8 +1,8 @@
 "use client"
 
-import { Select } from "@templates/ui/form"
-import { Dialog, DialogContent } from "@templates/ui/sheet"
-import { EmptyState, ErrorState, LoadingState } from "@templates/ui/states"
+import { Select } from "@coredesk/ui/form"
+import { Dialog, DialogContent } from "@coredesk/ui/sheet"
+import { EmptyState, ErrorState, LoadingState } from "@coredesk/ui/states"
 import { Command, defaultFilter } from "cmdk"
 import {
   ArrowUpRight,

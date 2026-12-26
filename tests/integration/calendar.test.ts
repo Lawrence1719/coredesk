@@ -1,5 +1,5 @@
-import { timeOffInputSchema } from "@templates/bookings/definitions"
-import { activityInputSchema } from "@templates/crm/definitions"
+import { timeOffInputSchema } from "@coredesk/bookings/definitions"
+import { activityInputSchema } from "@coredesk/crm/definitions"
 import { expect, it } from "vitest"
 import {
   addDays,

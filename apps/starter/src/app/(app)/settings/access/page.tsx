@@ -1,5 +1,5 @@
-import { requireOrg } from "@templates/auth/guards"
-import { PageHeader } from "@templates/ui/card"
+import { requireOrg } from "@coredesk/auth/guards"
+import { PageHeader } from "@coredesk/ui/card"
 import { notFound } from "next/navigation"
 import { SiteAccess } from "@/components/site-access"
 import { AccessError, accessSettings } from "@/lib/retail-access"

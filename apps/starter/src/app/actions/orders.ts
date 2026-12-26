@@ -3,10 +3,10 @@ import { isMaintenanceError, paused } from "@/lib/maintenance-error"
 
 import "@/lib/retail"
 
-import { AuthError } from "@templates/auth/guards"
-import type { Permissions } from "@templates/auth/permissions"
-import { InventoryError } from "@templates/inventory"
-import { InvoiceError } from "@templates/invoicing"
+import { AuthError } from "@coredesk/auth/guards"
+import type { Permissions } from "@coredesk/auth/permissions"
+import { InventoryError } from "@coredesk/inventory"
+import { InvoiceError } from "@coredesk/invoicing"
 import {
   addOrderNote,
   cancelOrder,
@@ -19,7 +19,7 @@ import {
   OrderError,
   type OrderInput,
   updateOrder,
-} from "@templates/orders"
+} from "@coredesk/orders"
 import { redirect } from "next/navigation"
 import { flushEventsLater } from "@/lib/events"
 import { requireModulePermission } from "@/lib/module-access"

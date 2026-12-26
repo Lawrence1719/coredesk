@@ -1,8 +1,8 @@
 "use client"
-import type { Features } from "@templates/features/definitions"
-import { Button } from "@templates/ui/button"
-import { FilePicker } from "@templates/ui/file-picker"
-import { ErrorText, Input, Textarea } from "@templates/ui/form"
+import type { Features } from "@coredesk/features/definitions"
+import { Button } from "@coredesk/ui/button"
+import { FilePicker } from "@coredesk/ui/file-picker"
+import { ErrorText, Input, Textarea } from "@coredesk/ui/form"
 import { useState } from "react"
 import { AddressEditor } from "./address-fields"
 

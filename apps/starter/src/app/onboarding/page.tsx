@@ -1,5 +1,5 @@
-import { auth, demoEmail } from "@templates/auth"
-import { requireUser } from "@templates/auth/guards"
+import { auth, demoEmail } from "@coredesk/auth"
+import { requireUser } from "@coredesk/auth/guards"
 import { ArrowLeft, Plus } from "lucide-react"
 import { headers } from "next/headers"
 import Link from "next/link"

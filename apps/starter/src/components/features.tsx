@@ -1,9 +1,9 @@
 "use client"
 
-import { addressInput } from "@templates/db/address"
-import type { Features } from "@templates/features/definitions"
-import { confirmForm } from "@templates/ui/confirm"
-import { ActionForm, Choice, ErrorText, FormActions, Input, SubmitButton } from "@templates/ui/form"
+import { addressInput } from "@coredesk/db/address"
+import type { Features } from "@coredesk/features/definitions"
+import { confirmForm } from "@coredesk/ui/confirm"
+import { ActionForm, Choice, ErrorText, FormActions, Input, SubmitButton } from "@coredesk/ui/form"
 import { useRouter } from "next/navigation"
 import { type ReactNode, useState, useTransition } from "react"
 import { setFeaturesAction } from "@/app/actions/features"

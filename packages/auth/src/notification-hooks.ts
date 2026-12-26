@@ -1,4 +1,4 @@
-import { appUrl, membersWithRole, notify, renderEmail, sendEmail } from "@templates/notifications"
+import { appUrl, membersWithRole, notify, renderEmail, sendEmail } from "@coredesk/notifications"
 import type { OrganizationOptions } from "better-auth/plugins"
 
 type Hooks = NonNullable<OrganizationOptions["organizationHooks"]>

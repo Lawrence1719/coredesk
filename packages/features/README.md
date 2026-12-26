@@ -27,7 +27,7 @@ The owner-only **Settings → Business setup** guide uses the effective module l
 ## Using it
 
 ```ts
-import { getFeatures, setFeatures } from "@templates/features"
+import { getFeatures, setFeatures } from "@coredesk/features"
 
 const f = await getFeatures(orgId)
 if (f.modules.orders && f.automation.wonDealCreatesOrder) {
@@ -58,4 +58,4 @@ Add it to `featuresSchema` and `FEATURE_DEFAULTS` in `src/definitions.ts`, then 
 
 ## Setup
 
-`pnpm --filter @templates/db db:migrate` creates the `org_features` table. It needs the Auth module.
+`pnpm --filter @coredesk/db db:migrate` creates the `org_features` table. It needs the Auth module.

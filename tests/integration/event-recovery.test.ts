@@ -1,16 +1,16 @@
-import { createRule, decide } from "@templates/approvals"
-import { can } from "@templates/auth/guards"
-import { db } from "@templates/db"
-import { auditLog, businessEvent, businessEventDelivery, moneyEntry } from "@templates/db/schema"
+import { createRule, decide } from "@coredesk/approvals"
+import { can } from "@coredesk/auth/guards"
+import { db } from "@coredesk/db"
+import { auditLog, businessEvent, businessEventDelivery, moneyEntry } from "@coredesk/db/schema"
 import {
   dispatchPending,
   listEvents,
   retryDelivery,
   retryDeliveryNow,
   subscribe,
-} from "@templates/events"
-import { getExpense, submitExpense } from "@templates/expenses"
-import { setFeatures } from "@templates/features"
+} from "@coredesk/events"
+import { getExpense, submitExpense } from "@coredesk/expenses"
+import { setFeatures } from "@coredesk/features"
 import { and, eq, sql } from "drizzle-orm"
 import { expect, it } from "vitest"
 import { retryDeliveryAction } from "@/app/actions/events"

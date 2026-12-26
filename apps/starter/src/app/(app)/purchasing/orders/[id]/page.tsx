@@ -1,6 +1,6 @@
-import { can, requirePermission } from "@templates/auth/guards"
-import { today } from "@templates/core"
-import { billFromOrder, due, listBills, PAYABLE } from "@templates/payables"
+import { can, requirePermission } from "@coredesk/auth/guards"
+import { today } from "@coredesk/core"
+import { billFromOrder, due, listBills, PAYABLE } from "@coredesk/payables"
 import {
   formatMoney,
   formatQuantity,
@@ -8,9 +8,9 @@ import {
   lineTotal,
   purchasingOptions,
   RECEIVABLE,
-} from "@templates/purchasing"
-import { Card, PageHeader } from "@templates/ui/card"
-import { EmptyState } from "@templates/ui/states"
+} from "@coredesk/purchasing"
+import { Card, PageHeader } from "@coredesk/ui/card"
+import { EmptyState } from "@coredesk/ui/states"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound, redirect } from "next/navigation"

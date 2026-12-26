@@ -1,9 +1,9 @@
 import "server-only"
 
-import { CURRENCIES } from "@templates/core"
-import { MODULES, planModules, planPreset } from "@templates/core/modules"
-import { db } from "@templates/db"
-import { auditLog, orgFeatures } from "@templates/db/schema"
+import { CURRENCIES } from "@coredesk/core"
+import { MODULES, planModules, planPreset } from "@coredesk/core/modules"
+import { db } from "@coredesk/db"
+import { auditLog, orgFeatures } from "@coredesk/db/schema"
 import { eq, sql } from "drizzle-orm"
 import { z } from "zod"
 

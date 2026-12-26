@@ -18,7 +18,7 @@ import {
   parseQuantity,
   parseSignedMoney,
   today,
-} from "@templates/core"
+} from "@coredesk/core"
 import { z } from "zod"
 
 export {

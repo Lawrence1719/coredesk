@@ -7,7 +7,7 @@ import {
   purchaseRequisition,
   purchaseRequisitionLine,
   stockLevel,
-} from "@templates/db/schema"
+} from "@coredesk/db/schema"
 import { and, eq, inArray, isNull, notInArray, sql } from "drizzle-orm"
 import type { Db, Tx } from "./shared"
 

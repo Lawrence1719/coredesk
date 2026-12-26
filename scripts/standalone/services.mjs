@@ -9,7 +9,7 @@ if (
 )
   throw new Error("Use the generated installation without overriding its module selection.")
 process.env.TEMPLATES_PRESET = preset
-const { installedModules } = await import("@templates/features")
+const { installedModules } = await import("@coredesk/features")
 if (
   modules.length !== installedModules.length ||
   !modules.every((k) => installedModules.includes(k))
@@ -17,7 +17,7 @@ if (
   throw new Error("Load services.mjs before importing any module services.")
 if (preset === "shop") await import("./stock-connector.ts")
 export const inventory = modules.includes("inventory")
-  ? await import("@templates/inventory")
+  ? await import("@coredesk/inventory")
   : undefined
-export const pos = modules.includes("pos") ? await import("@templates/pos") : undefined
-export const { db } = await import("@templates/db")
+export const pos = modules.includes("pos") ? await import("@coredesk/pos") : undefined
+export const { db } = await import("@coredesk/db")

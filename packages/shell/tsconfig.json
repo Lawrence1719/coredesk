@@ -1,1 +1,1 @@
-{ "extends": "@templates/config/tsconfig/nextjs.json", "include": ["src"] }
+{ "extends": "@coredesk/config/tsconfig/nextjs.json", "include": ["src"] }

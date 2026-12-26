@@ -1,8 +1,8 @@
-import { createCustomer } from "@templates/crm"
-import { db } from "@templates/db"
-import { membership, membershipCheckIn, membershipPeriod, organization } from "@templates/db/schema"
-import { setFeatures } from "@templates/features"
-import { getInvoice } from "@templates/invoicing"
+import { createCustomer } from "@coredesk/crm"
+import { db } from "@coredesk/db"
+import { membership, membershipCheckIn, membershipPeriod, organization } from "@coredesk/db/schema"
+import { setFeatures } from "@coredesk/features"
+import { getInvoice } from "@coredesk/invoicing"
 import {
   addDays,
   cancelMembership,
@@ -25,7 +25,7 @@ import {
   today,
   updateMembershipSettings,
   voidCheckIn,
-} from "@templates/memberships"
+} from "@coredesk/memberships"
 import { eq } from "drizzle-orm"
 import { describe, expect, it } from "vitest"
 

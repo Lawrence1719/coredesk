@@ -1,4 +1,4 @@
-import { requirePermission } from "@templates/auth/guards"
+import { requirePermission } from "@coredesk/auth/guards"
 import {
   formatMoney,
   formatQuantity,
@@ -8,10 +8,10 @@ import {
   saleState,
   TENDER_LABELS,
   type Tender,
-} from "@templates/pos"
-import { PageHeader } from "@templates/ui/card"
-import { DatePicker } from "@templates/ui/date-picker"
-import { Select } from "@templates/ui/form"
+} from "@coredesk/pos"
+import { PageHeader } from "@coredesk/ui/card"
+import { DatePicker } from "@coredesk/ui/date-picker"
+import { Select } from "@coredesk/ui/form"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { redirect } from "next/navigation"

@@ -1,4 +1,4 @@
-import { Card, PageHeader } from "@templates/ui/card"
+import { Card, PageHeader } from "@coredesk/ui/card"
 import { ChevronRight } from "lucide-react"
 import Link from "next/link"
 import { notFound } from "next/navigation"

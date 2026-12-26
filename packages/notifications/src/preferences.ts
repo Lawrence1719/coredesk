@@ -1,7 +1,7 @@
 import "server-only"
 
-import { db } from "@templates/db"
-import { notificationPreference } from "@templates/db/schema"
+import { db } from "@coredesk/db"
+import { notificationPreference } from "@coredesk/db/schema"
 import { and, eq, inArray } from "drizzle-orm"
 
 import {

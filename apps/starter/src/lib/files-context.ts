@@ -1,9 +1,9 @@
 import "server-only"
 
-import { can, getSession } from "@templates/auth/guards"
-import type { Permissions } from "@templates/auth/permissions"
-import { moduleEnabled } from "@templates/features"
-import { FileError, type FilesContext } from "@templates/files"
+import { can, getSession } from "@coredesk/auth/guards"
+import type { Permissions } from "@coredesk/auth/permissions"
+import { moduleEnabled } from "@coredesk/features"
+import { FileError, type FilesContext } from "@coredesk/files"
 import { canAccessAttachment } from "./record-access"
 
 /**

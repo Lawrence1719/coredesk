@@ -1,4 +1,4 @@
-import { can, requirePermission } from "@templates/auth/guards"
+import { can, requirePermission } from "@coredesk/auth/guards"
 import {
   BookingError,
   formatDate,
@@ -6,8 +6,8 @@ import {
   formatTime,
   getBooking,
   STATUS_LABELS,
-} from "@templates/bookings"
-import { Card } from "@templates/ui/card"
+} from "@coredesk/bookings"
+import { Card } from "@coredesk/ui/card"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound, redirect } from "next/navigation"

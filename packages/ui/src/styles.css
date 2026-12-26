@@ -1,7 +1,7 @@
 /*
  * Design tokens for every module. Apps import this after Tailwind:
  *   @import "tailwindcss";
- *   @import "@templates/ui/styles.css";
+ *   @import "@coredesk/ui/styles.css";
  * and add an @source pointing at the packages folder so Tailwind sees module classes.
  * Restyle the whole system by changing these variables.
  */

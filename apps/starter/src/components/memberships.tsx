@@ -10,10 +10,10 @@ import {
   PAID_VIA_LABELS,
   PERIOD_UNITS,
   STATE_LABELS,
-} from "@templates/memberships/definitions"
-import { Button } from "@templates/ui/button"
-import { cn } from "@templates/ui/cn"
-import { ConfirmButton, confirm, confirmForm } from "@templates/ui/confirm"
+} from "@coredesk/memberships/definitions"
+import { Button } from "@coredesk/ui/button"
+import { cn } from "@coredesk/ui/cn"
+import { ConfirmButton, confirm, confirmForm } from "@coredesk/ui/confirm"
 import {
   ActionForm,
   CancelButton,
@@ -23,8 +23,8 @@ import {
   FormFooter,
   Input,
   SubmitButton,
-} from "@templates/ui/form"
-import { EmptyState } from "@templates/ui/states"
+} from "@coredesk/ui/form"
+import { EmptyState } from "@coredesk/ui/states"
 import { CheckCircle2, ScanLine, XCircle } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"

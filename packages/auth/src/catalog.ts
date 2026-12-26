@@ -9,7 +9,7 @@ export type PermissionItem = { resource: string; action: string; label: string }
 export type PermissionGroup = {
   key: string
   title: string
-  /** The module in @templates/features this group belongs to, if any (dimmed when switched off). */
+  /** The module in @coredesk/features this group belongs to, if any (dimmed when switched off). */
   module?: string
   items: PermissionItem[]
 }

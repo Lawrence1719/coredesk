@@ -2,8 +2,8 @@
  * Roles a business makes itself: the ready-made job roles, the permission catalog,
  * and the rule that nobody hands out more access than they have.
  */
-import { HIDDEN_RESOURCES, PERMISSION_GROUPS, PRESET_ROLES } from "@templates/auth/catalog"
-import { statements } from "@templates/auth/permissions"
+import { HIDDEN_RESOURCES, PERMISSION_GROUPS, PRESET_ROLES } from "@coredesk/auth/catalog"
+import { statements } from "@coredesk/auth/permissions"
 import {
   addPresetRoles,
   createRole,
@@ -12,9 +12,9 @@ import {
   listRoles,
   RoleError,
   updateRole,
-} from "@templates/auth/roles"
-import { db } from "@templates/db"
-import { auditLog, member, organizationRole } from "@templates/db/schema"
+} from "@coredesk/auth/roles"
+import { db } from "@coredesk/db"
+import { auditLog, member, organizationRole } from "@coredesk/db/schema"
 import { and, eq } from "drizzle-orm"
 import { describe, expect, it } from "vitest"
 

@@ -1,7 +1,7 @@
 import "server-only"
 
-import { db } from "@templates/db"
-import { notification } from "@templates/db/schema"
+import { db } from "@coredesk/db"
+import { notification } from "@coredesk/db/schema"
 import { and, count, desc, eq, getTableColumns, inArray, isNull, lt, sql } from "drizzle-orm"
 
 /**

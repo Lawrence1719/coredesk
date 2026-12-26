@@ -86,7 +86,7 @@ Automatic requests on release use only components on the released work order. Th
 
 ## Setup
 
-`pnpm --filter @templates/db db:migrate` creates the tables. It needs Inventory, Orders, Purchasing, Business features, Business events and Audit.
+`pnpm --filter @coredesk/db db:migrate` creates the tables. It needs Inventory, Orders, Purchasing, Business features, Business events and Audit.
 
 ## Performance and time review
 

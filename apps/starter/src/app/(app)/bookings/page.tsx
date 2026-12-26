@@ -1,4 +1,4 @@
-import { can, requirePermission } from "@templates/auth/guards"
+import { can, requirePermission } from "@coredesk/auth/guards"
 import {
   addDays,
   bookingSummary,
@@ -9,10 +9,10 @@ import {
   listResources,
   localParts,
   STATUS_LABELS,
-} from "@templates/bookings"
-import { PageHeader } from "@templates/ui/card"
-import { cn } from "@templates/ui/cn"
-import { EmptyState } from "@templates/ui/states"
+} from "@coredesk/bookings"
+import { PageHeader } from "@coredesk/ui/card"
+import { cn } from "@coredesk/ui/cn"
+import { EmptyState } from "@coredesk/ui/states"
 import { Plus } from "lucide-react"
 import type { Metadata } from "next"
 import Link from "next/link"

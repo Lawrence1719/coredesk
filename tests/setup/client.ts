@@ -1,4 +1,4 @@
-import { auth } from "@templates/auth"
+import { auth } from "@coredesk/auth"
 
 import { requestHeaders } from "./request-context"
 

@@ -1,14 +1,14 @@
-import { can, requirePermission } from "@templates/auth/guards"
-import { getMembership, MembershipError } from "@templates/memberships"
+import { can, requirePermission } from "@coredesk/auth/guards"
+import { getMembership, MembershipError } from "@coredesk/memberships"
 import {
   formatCardCode,
   formatMoney,
   formatPeriod,
   formatVisits,
   PAID_VIA_LABELS,
-} from "@templates/memberships/definitions"
-import { Card } from "@templates/ui/card"
-import { EmptyState } from "@templates/ui/states"
+} from "@coredesk/memberships/definitions"
+import { Card } from "@coredesk/ui/card"
+import { EmptyState } from "@coredesk/ui/states"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound, redirect } from "next/navigation"

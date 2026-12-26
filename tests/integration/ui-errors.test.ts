@@ -1,4 +1,4 @@
-import { friendlyError, GENERIC_ERROR, OFFLINE_ERROR } from "@templates/ui/errors"
+import { friendlyError, GENERIC_ERROR, OFFLINE_ERROR } from "@coredesk/ui/errors"
 import { describe, expect, it } from "vitest"
 
 const pg = (code: string, message = "database said no") =>

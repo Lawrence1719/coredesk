@@ -1,5 +1,5 @@
-import { requirePermission } from "@templates/auth/guards"
-import { FormError, fieldsOf, getForm } from "@templates/forms"
+import { requirePermission } from "@coredesk/auth/guards"
+import { FormError, fieldsOf, getForm } from "@coredesk/forms"
 import type { Metadata } from "next"
 import { notFound, redirect } from "next/navigation"
 import { FormBuilder } from "@/components/form-builder"

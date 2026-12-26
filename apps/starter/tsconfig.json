@@ -1,5 +1,5 @@
 {
-  "extends": "@templates/config/tsconfig/nextjs.json",
+  "extends": "@coredesk/config/tsconfig/nextjs.json",
   "compilerOptions": { "paths": { "@/*": ["./src/*"] } },
   "include": [
     "next-env.d.ts",

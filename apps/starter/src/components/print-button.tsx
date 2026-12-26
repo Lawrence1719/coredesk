@@ -1,6 +1,6 @@
 "use client"
 
-import { Button } from "@templates/ui/button"
+import { Button } from "@coredesk/ui/button"
 import { FileDown, Printer } from "lucide-react"
 import { useEffect, useState } from "react"
 import type { BusinessDocument } from "@/lib/documents"

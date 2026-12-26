@@ -1,16 +1,16 @@
 import "server-only"
 
 import { randomUUID } from "node:crypto"
-import { ReviewPending, retailReview } from "@templates/approvals"
-import { audit } from "@templates/audit"
-import { integrationEnabled } from "@templates/core/modules"
-import { db, type RecordExtension, tableOrder, writeRecord } from "@templates/db"
-import { type CreationKey, createItemOnce } from "@templates/db/creation"
-import { customer, location, product, stockLevel, stockMovement, user } from "@templates/db/schema"
-import { type ScopedOrg, scopedAccess, siteFilter } from "@templates/db/scope"
-import { dispatchPending, emit, subscribe } from "@templates/events"
-import { getFeatures } from "@templates/features"
-import { membersWithRole, notify } from "@templates/notifications"
+import { ReviewPending, retailReview } from "@coredesk/approvals"
+import { audit } from "@coredesk/audit"
+import { integrationEnabled } from "@coredesk/core/modules"
+import { db, type RecordExtension, tableOrder, writeRecord } from "@coredesk/db"
+import { type CreationKey, createItemOnce } from "@coredesk/db/creation"
+import { customer, location, product, stockLevel, stockMovement, user } from "@coredesk/db/schema"
+import { type ScopedOrg, scopedAccess, siteFilter } from "@coredesk/db/scope"
+import { dispatchPending, emit, subscribe } from "@coredesk/events"
+import { getFeatures } from "@coredesk/features"
+import { membersWithRole, notify } from "@coredesk/notifications"
 import {
   and,
   asc,

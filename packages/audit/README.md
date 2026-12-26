@@ -31,7 +31,7 @@ A permanent, tamper-resistant record of who did what in each organization — wi
 Log from any `protectedAction`:
 
 ```ts
-import { audit } from "@templates/audit"
+import { audit } from "@coredesk/audit"
 
 export const deleteCustomer = protectedAction(
   { permission: { customer: ["delete"] } },
@@ -53,7 +53,7 @@ Outside a session (jobs, webhooks) use `recordAudit({ orgId, actor: null, action
 Read it:
 
 ```ts
-import { listAuditLog, auditFilterSchema } from "@templates/audit"
+import { listAuditLog, auditFilterSchema } from "@coredesk/audit"
 
 const { rows, total, pages } = await listAuditLog(
   orgId,
@@ -67,6 +67,6 @@ Use `<resource>.<past-tense verb>`: `invoice.sent`, `customer.updated`, `stock.a
 
 ## Setup
 
-1. `pnpm --filter @templates/db db:migrate` (creates the table and the append-only trigger)
+1. `pnpm --filter @coredesk/db db:migrate` (creates the table and the append-only trigger)
 2. Add `audit: ["read"]` to the roles that may view it (`packages/auth/src/permissions.ts`)
 3. Add the page and export route from `apps/starter/src/app/(app)/settings/audit-log`

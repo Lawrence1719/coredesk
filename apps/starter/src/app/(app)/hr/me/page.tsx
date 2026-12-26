@@ -1,14 +1,14 @@
-import { requirePermission } from "@templates/auth/guards"
-import { getHrSettings, leaveBalances, listLeave, listLeaveTypes, myClock } from "@templates/hr"
+import { requirePermission } from "@coredesk/auth/guards"
+import { getHrSettings, leaveBalances, listLeave, listLeaveTypes, myClock } from "@coredesk/hr"
 import {
   formatDays,
   formatHours,
   LEAVE_STATUS_LABELS,
   leaveYearLabel,
   today,
-} from "@templates/hr/definitions"
-import { Card, PageHeader } from "@templates/ui/card"
-import { EmptyState } from "@templates/ui/states"
+} from "@coredesk/hr/definitions"
+import { Card, PageHeader } from "@coredesk/ui/card"
+import { EmptyState } from "@coredesk/ui/states"
 import type { Metadata } from "next"
 import { redirect } from "next/navigation"
 import { BusinessStatus } from "@/components/business-status"

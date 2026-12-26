@@ -1,7 +1,7 @@
 "use client"
 
-import { Button } from "@templates/ui/button"
-import { ConfirmButton } from "@templates/ui/confirm"
+import { Button } from "@coredesk/ui/button"
+import { ConfirmButton } from "@coredesk/ui/confirm"
 import { useRouter } from "next/navigation"
 import { useState, useTransition } from "react"
 

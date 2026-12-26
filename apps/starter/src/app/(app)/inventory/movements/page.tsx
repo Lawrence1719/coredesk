@@ -1,4 +1,4 @@
-import { requirePermission } from "@templates/auth/guards"
+import { requirePermission } from "@coredesk/auth/guards"
 import {
   formatQuantity,
   KIND_LABELS,
@@ -6,12 +6,12 @@ import {
   listMovements,
   MOVEMENT_KINDS,
   REASON_LABELS,
-} from "@templates/inventory"
-import { PageHeader } from "@templates/ui/card"
-import { cn } from "@templates/ui/cn"
-import { DateRangePicker } from "@templates/ui/date-picker"
-import { ExportMenu } from "@templates/ui/export-menu"
-import { Select } from "@templates/ui/form"
+} from "@coredesk/inventory"
+import { PageHeader } from "@coredesk/ui/card"
+import { cn } from "@coredesk/ui/cn"
+import { DateRangePicker } from "@coredesk/ui/date-picker"
+import { ExportMenu } from "@coredesk/ui/export-menu"
+import { Select } from "@coredesk/ui/form"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { redirect } from "next/navigation"

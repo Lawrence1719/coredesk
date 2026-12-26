@@ -1,5 +1,5 @@
 {
-  "name": "@templates/reports",
+  "name": "@coredesk/reports",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -12,8 +12,8 @@
     "typecheck": "tsc"
   },
   "dependencies": {
-    "@templates/db": "workspace:*",
-    "@templates/ui": "workspace:*",
+    "@coredesk/db": "workspace:*",
+    "@coredesk/ui": "workspace:*",
     "drizzle-orm": "catalog:",
     "lucide-react": "catalog:",
     "recharts": "catalog:",
@@ -25,7 +25,7 @@
     "react": "^19"
   },
   "devDependencies": {
-    "@templates/config": "workspace:*",
+    "@coredesk/config": "workspace:*",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "next": "catalog:",

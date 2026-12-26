@@ -1,18 +1,18 @@
 import "@/lib/retail"
 import { randomUUID } from "node:crypto"
 import { readFileSync } from "node:fs"
-import { createCustomer } from "@templates/crm"
-import { db } from "@templates/db"
-import { setFeatures } from "@templates/features"
-import { createLocation, createProduct, issueStock, receiveStock } from "@templates/inventory"
+import { createCustomer } from "@coredesk/crm"
+import { db } from "@coredesk/db"
+import { setFeatures } from "@coredesk/features"
+import { createLocation, createProduct, issueStock, receiveStock } from "@coredesk/inventory"
 import {
   confirmOrder,
   createOrder as createSale,
   fulfillOrder,
   getOrder,
   shippingReadiness,
-} from "@templates/orders"
-import { checkout, openShift, saveRegister } from "@templates/pos"
+} from "@coredesk/orders"
+import { checkout, openShift, saveRegister } from "@coredesk/pos"
 import {
   closeWorkOrder,
   completeWorkOrder,
@@ -27,8 +27,8 @@ import {
   saveBom,
   saveShopPolicy,
   shopAccess,
-} from "@templates/production"
-import { createOrder, createSupplier, submitOrder } from "@templates/purchasing"
+} from "@coredesk/production"
+import { createOrder, createSupplier, submitOrder } from "@coredesk/purchasing"
 import { sql } from "drizzle-orm"
 import { expect, it } from "vitest"
 import { changeAccess } from "@/lib/retail-access"

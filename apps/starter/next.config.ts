@@ -27,13 +27,13 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["exceljs"],
   // Workspace packages ship TypeScript source, so Next compiles them.
   transpilePackages: [
-    "@templates/core",
-    "@templates/catalog",
-    "@templates/db",
-    "@templates/auth",
-    "@templates/ui",
-    "@templates/shell",
-    "@templates/audit",
+    "@coredesk/core",
+    "@coredesk/catalog",
+    "@coredesk/db",
+    "@coredesk/auth",
+    "@coredesk/ui",
+    "@coredesk/shell",
+    "@coredesk/audit",
   ],
 }
 

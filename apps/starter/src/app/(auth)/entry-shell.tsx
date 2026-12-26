@@ -1,4 +1,4 @@
-import { ThemeToggle } from "@templates/shell"
+import { ThemeToggle } from "@coredesk/shell"
 import Image from "next/image"
 
 import styles from "./auth.module.css"

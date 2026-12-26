@@ -15,7 +15,7 @@ Override the database with `TEST_DATABASE_URL`.
 
 ## Production recovery rehearsal
 
-With dependencies installed and a local Docker engine running, run `pnpm --filter @templates/tests run pilot:production` from the root. [The runner](scripts/rehearse-production.mjs) creates its own loopback-only PostgreSQL 17 container, uses random credentials and removes it on exit. Do not supply a hosted database.
+With dependencies installed and a local Docker engine running, run `pnpm --filter @coredesk/tests run pilot:production` from the root. [The runner](scripts/rehearse-production.mjs) creates its own loopback-only PostgreSQL 17 container, uses random credentials and removes it on exit. Do not supply a hosted database.
 
 1. Migrate to 0047, insert a [released legacy order](sql/production-legacy.sql), apply the remaining migrations and finish it without a new route or a retrospective estimate.
 2. Run [three pilot businesses](integration/production-pilot.test.ts). Dump their database and restore it into an empty database in one transaction. Compare every row in the public and Drizzle tables before making further writes.

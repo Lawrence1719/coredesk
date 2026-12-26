@@ -1,4 +1,4 @@
-import { AuthError, can } from "@templates/auth/guards"
+import { AuthError, can } from "@coredesk/auth/guards"
 import {
   formatDays,
   formatHours,
@@ -6,10 +6,10 @@ import {
   PAY_LABELS,
   payLabels,
   signedPayItem,
-} from "@templates/hr/definitions"
-import { Card, PageHeader } from "@templates/ui/card"
-import { ExportMenu } from "@templates/ui/export-menu"
-import { EmptyState } from "@templates/ui/states"
+} from "@coredesk/hr/definitions"
+import { Card, PageHeader } from "@coredesk/ui/card"
+import { ExportMenu } from "@coredesk/ui/export-menu"
+import { EmptyState } from "@coredesk/ui/states"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { redirect } from "next/navigation"

@@ -3,7 +3,7 @@ import {
   formatStockQuantity as formatQuantity,
   lineAmount,
   parseStockQuantity as parseQuantity,
-} from "@templates/core"
+} from "@coredesk/core"
 import { z } from "zod"
 
 export { formatMoney, formatQuantity }

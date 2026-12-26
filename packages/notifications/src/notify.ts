@@ -1,8 +1,8 @@
 import "server-only"
 
 import { createHash } from "node:crypto"
-import { db } from "@templates/db"
-import { member, notification, user } from "@templates/db/schema"
+import { db } from "@coredesk/db"
+import { member, notification, user } from "@coredesk/db/schema"
 import { and, eq, inArray, sql } from "drizzle-orm"
 
 import { appUrl, renderEmail, sendEmail } from "./email"

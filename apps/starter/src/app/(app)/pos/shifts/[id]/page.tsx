@@ -2,16 +2,16 @@ import { RecordDetail } from "@/components/record-detail"
 import { RecordReference } from "@/components/record-reference"
 import "@/lib/retail"
 
-import { requirePermission } from "@templates/auth/guards"
+import { requirePermission } from "@coredesk/auth/guards"
 import {
   CASH_MOVEMENT_LABELS,
   formatMoney,
   PosError,
   shiftReport,
   TENDER_LABELS,
-} from "@templates/pos"
-import { Card } from "@templates/ui/card"
-import { cn } from "@templates/ui/cn"
+} from "@coredesk/pos"
+import { Card } from "@coredesk/ui/card"
+import { cn } from "@coredesk/ui/cn"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound, redirect } from "next/navigation"

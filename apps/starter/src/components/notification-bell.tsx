@@ -1,9 +1,9 @@
 "use client"
 
-import { Button } from "@templates/ui/button"
-import { cn } from "@templates/ui/cn"
-import { Dropdown, DropdownContent, DropdownItem, DropdownTrigger } from "@templates/ui/dropdown"
-import { EmptyState, ErrorState, LoadingState } from "@templates/ui/states"
+import { Button } from "@coredesk/ui/button"
+import { cn } from "@coredesk/ui/cn"
+import { Dropdown, DropdownContent, DropdownItem, DropdownTrigger } from "@coredesk/ui/dropdown"
+import { EmptyState, ErrorState, LoadingState } from "@coredesk/ui/states"
 import { Bell } from "lucide-react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"

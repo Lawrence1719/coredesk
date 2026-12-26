@@ -1,7 +1,7 @@
 "use server"
 
-import { AuthError, can } from "@templates/auth/guards"
-import type { Permissions } from "@templates/auth/permissions"
+import { AuthError, can } from "@coredesk/auth/guards"
+import type { Permissions } from "@coredesk/auth/permissions"
 import {
   type ActivityInput,
   addContact,
@@ -21,8 +21,8 @@ import {
   updateContact,
   updateCustomer,
   updateDeal,
-} from "@templates/crm"
-import { orderForDeal } from "@templates/orders"
+} from "@coredesk/crm"
+import { orderForDeal } from "@coredesk/orders"
 import { redirect } from "next/navigation"
 import { z } from "zod"
 import { FieldError, type FieldInput } from "@/lib/custom-fields"

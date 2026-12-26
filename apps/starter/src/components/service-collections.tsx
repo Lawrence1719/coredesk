@@ -1,4 +1,4 @@
-import { formatMoney } from "@templates/core"
+import { formatMoney } from "@coredesk/core"
 import Link from "next/link"
 import { deskAccess } from "@/lib/desk-access"
 import { type ServiceBalance, type ServiceSource, serviceBalances } from "@/lib/service-collections"

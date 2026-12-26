@@ -10,8 +10,8 @@ import {
   isDay,
   isValidTimeZone,
   today,
-} from "@templates/core"
-import { addressInput, preferredAddress } from "@templates/db/address"
+} from "@coredesk/core"
+import { addressInput, preferredAddress } from "@coredesk/db/address"
 import { z } from "zod"
 
 export { addDays, CURRENCIES, daysBetween, formatMoney, isDay, isValidTimeZone, today }

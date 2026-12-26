@@ -3,7 +3,7 @@
  * existing business. The only credential belongs to the existing owner.
  */
 import { randomUUID } from "node:crypto"
-import { demoEmail, demoPermissions, demoRole } from "@templates/auth/demo-policy"
+import { demoEmail, demoPermissions, demoRole } from "@coredesk/auth/demo-policy"
 import { eq } from "drizzle-orm"
 
 const email = process.argv
@@ -14,9 +14,9 @@ const email = process.argv
 if (!email || !process.env.DATABASE_URL) {
   throw new Error("Supply DATABASE_URL explicitly and pass the demo owner's email.")
 }
-const { db } = await import("@templates/db")
+const { db } = await import("@coredesk/db")
 const { member, organization, organizationRole, user, account } = await import(
-  "@templates/db/schema"
+  "@coredesk/db/schema"
 )
 const [owner] = await db
   .select({ id: user.id })

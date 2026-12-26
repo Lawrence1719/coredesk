@@ -21,11 +21,11 @@ import {
   setHours,
   updateBookingSettings,
   zonedToUtc,
-} from "@templates/bookings"
-import { db } from "@templates/db"
-import { booking, BOOKING_STATUSES as DB_STATUSES } from "@templates/db/schema"
-import { setFeatures } from "@templates/features"
-import { devOutbox, listNotifications } from "@templates/notifications"
+} from "@coredesk/bookings"
+import { db } from "@coredesk/db"
+import { booking, BOOKING_STATUSES as DB_STATUSES } from "@coredesk/db/schema"
+import { setFeatures } from "@coredesk/features"
+import { devOutbox, listNotifications } from "@coredesk/notifications"
 import { describe, expect, it } from "vitest"
 
 import { addMember, newOrgOwner } from "../setup/client"

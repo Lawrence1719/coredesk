@@ -1,7 +1,7 @@
 // Resume real service operations in the isolated database prepared by rehearse-production.
 import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
-import { db } from "@templates/db"
+import { db } from "@coredesk/db"
 import {
   changeCard,
   closeWorkOrder,
@@ -11,7 +11,7 @@ import {
   productionReport,
   qualityRegister,
   recordQuality,
-} from "@templates/production"
+} from "@coredesk/production"
 
 const target = new URL(process.env.DATABASE_URL)
 assert.equal(target.hostname, "127.0.0.1")

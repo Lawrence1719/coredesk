@@ -1,9 +1,9 @@
 "use client"
 
-import { Button } from "@templates/ui/button"
-import { Card, PageHeader } from "@templates/ui/card"
-import { cn } from "@templates/ui/cn"
-import { confirm, confirmForm } from "@templates/ui/confirm"
+import { Button } from "@coredesk/ui/button"
+import { Card, PageHeader } from "@coredesk/ui/card"
+import { cn } from "@coredesk/ui/cn"
+import { confirm, confirmForm } from "@coredesk/ui/confirm"
 import {
   ActionForm,
   CancelButton,
@@ -12,9 +12,9 @@ import {
   Field,
   FormFooter,
   SubmitButton,
-} from "@templates/ui/form"
-import { Dialog, DialogClose, ModalContent } from "@templates/ui/sheet"
-import { toast } from "@templates/ui/toast"
+} from "@coredesk/ui/form"
+import { Dialog, DialogClose, ModalContent } from "@coredesk/ui/sheet"
+import { toast } from "@coredesk/ui/toast"
 import {
   ArrowRight,
   CalendarDays,

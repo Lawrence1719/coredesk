@@ -1,6 +1,6 @@
 "use server"
 
-import { AuthError } from "@templates/auth/guards"
+import { AuthError } from "@coredesk/auth/guards"
 import {
   addPresetRoles,
   createRole,
@@ -8,7 +8,7 @@ import {
   RoleError,
   type RoleInput,
   updateRole,
-} from "@templates/auth/roles"
+} from "@coredesk/auth/roles"
 import { revalidatePath } from "next/cache"
 
 export type RoleResult =

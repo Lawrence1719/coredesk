@@ -4,7 +4,7 @@
     {
       "name": "starter",
       "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["--filter", "@templates/starter", "dev"],
+      "runtimeArgs": ["--filter", "@coredesk/starter", "dev"],
       "port": 3000
     }
   ]

@@ -1,8 +1,8 @@
 import "server-only"
 import { createHash } from "node:crypto"
-import { parseMoney } from "@templates/core"
-import { db, type Transaction } from "@templates/db"
-import { type PayrollRun, payrollAdjustment, payrollRun, user } from "@templates/db/schema"
+import { parseMoney } from "@coredesk/core"
+import { db, type Transaction } from "@coredesk/db"
+import { type PayrollRun, payrollAdjustment, payrollRun, user } from "@coredesk/db/schema"
 import { and, desc, eq, inArray, sql } from "drizzle-orm"
 import { z } from "zod"
 import {

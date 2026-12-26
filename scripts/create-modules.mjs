@@ -16,8 +16,8 @@ const plan = planPreset(preset)
 const dir = resolve(destination)
 const packages = new Map()
 function include(name) {
-  if (!name.startsWith("@templates/") || packages.has(name)) return
-  const path = join("packages", name.slice("@templates/".length))
+  if (!name.startsWith("@coredesk/") || packages.has(name)) return
+  const path = join("packages", name.slice("@coredesk/".length))
   const pkg = read(join(path, "package.json"))
   if (pkg.name !== name) throw new Error("Wrong package: " + name)
   packages.set(name, { path, pkg })
@@ -39,14 +39,14 @@ for (const [name, { path, pkg }] of packages) {
     const file = join(path, part)
     if (existsSync(join(root, file))) copy(file)
   }
-  if (name === "@templates/db") {
+  if (name === "@coredesk/db") {
     delete pkg.exports["./pilot-schema"]
     pkg.scripts = { typecheck: "tsc" }
   }
   write(join(path, "package.json"), pkg)
 }
 const dependencies = Object.fromEntries(
-  [...packages.keys()].filter((k) => k !== "@templates/config").map((k) => [k, "workspace:*"]),
+  [...packages.keys()].filter((k) => k !== "@coredesk/config").map((k) => [k, "workspace:*"]),
 )
 write("package.json", {
   name: "retail-" + preset,
@@ -63,7 +63,7 @@ write("package.json", {
     ...dependencies,
     postgres: tests.postgres,
     tsx: tests.tsx,
-    "server-only": packages.get("@templates/features").pkg.dependencies["server-only"],
+    "server-only": packages.get("@coredesk/features").pkg.dependencies["server-only"],
   },
 })
 write("installation.json", { preset, modules, packages: [...packages.keys()] })

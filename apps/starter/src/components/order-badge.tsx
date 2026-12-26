@@ -1,4 +1,4 @@
-import { type OrderStatus, STATUS_LABELS } from "@templates/orders/definitions"
+import { type OrderStatus, STATUS_LABELS } from "@coredesk/orders/definitions"
 import { BusinessStatus } from "@/components/business-status"
 
 export function OrderBadge({ status, due }: { status: OrderStatus; due?: boolean }) {

@@ -1,7 +1,7 @@
 import "server-only"
 
-import { audit } from "@templates/audit"
-import { db } from "@templates/db"
+import { audit } from "@coredesk/audit"
+import { db } from "@coredesk/db"
 import {
   member,
   project,
@@ -10,8 +10,8 @@ import {
   taskChecklistItem,
   taskComment,
   user,
-} from "@templates/db/schema"
-import { notify } from "@templates/notifications"
+} from "@coredesk/db/schema"
+import { notify } from "@coredesk/notifications"
 import { and, asc, count, desc, eq, ilike, isNull, max, ne, or, type SQL, sql } from "drizzle-orm"
 import { alias } from "drizzle-orm/pg-core"
 import { z } from "zod"

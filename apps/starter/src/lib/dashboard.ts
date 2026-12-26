@@ -1,10 +1,10 @@
 import "server-only"
-import { can } from "@templates/auth/guards"
-import { scopedAccess } from "@templates/db/scope"
-import { listLeave } from "@templates/hr"
-import { inventorySummary } from "@templates/inventory"
-import { listRegisters } from "@templates/pos"
-import type { DateRange } from "@templates/reports"
+import { can } from "@coredesk/auth/guards"
+import { scopedAccess } from "@coredesk/db/scope"
+import { listLeave } from "@coredesk/hr"
+import { inventorySummary } from "@coredesk/inventory"
+import { listRegisters } from "@coredesk/pos"
+import type { DateRange } from "@coredesk/reports"
 import {
   activityByAction,
   activityMetric,
@@ -15,9 +15,9 @@ import {
   mostActivePeople,
   newMembersMetric,
   recentActivity,
-} from "@templates/reports/server"
-import type { NavItem } from "@templates/shell"
-import { myTaskCounts } from "@templates/tasks"
+} from "@coredesk/reports/server"
+import type { NavItem } from "@coredesk/shell"
+import { myTaskCounts } from "@coredesk/tasks"
 import {
   CalendarDays,
   ClipboardCheck,

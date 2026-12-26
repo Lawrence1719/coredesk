@@ -1,5 +1,5 @@
 import "server-only"
-import { payrollDesk } from "@templates/hr"
+import { payrollDesk } from "@coredesk/hr"
 import { requireModulePermission } from "./module-access"
 
 export async function payrollReview(week?: string, overtime?: string, frequency?: string) {

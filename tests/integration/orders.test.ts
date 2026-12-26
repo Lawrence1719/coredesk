@@ -1,20 +1,20 @@
-import { createCustomer } from "@templates/crm"
-import { db } from "@templates/db"
+import { createCustomer } from "@coredesk/crm"
+import { db } from "@coredesk/db"
 import {
   ORDER_STATUSES as DB_STATUSES,
   salesOrder,
   salesOrderEvent,
   salesOrderLine,
-} from "@templates/db/schema"
+} from "@coredesk/db/schema"
 import {
   createLocation,
   createProduct,
   deleteProduct,
   getProduct,
   receiveStock,
-} from "@templates/inventory"
-import { getInvoice } from "@templates/invoicing"
-import { listNotifications } from "@templates/notifications"
+} from "@coredesk/inventory"
+import { getInvoice } from "@coredesk/invoicing"
+import { listNotifications } from "@coredesk/notifications"
 import {
   addOrderNote,
   cancelOrder,
@@ -30,7 +30,7 @@ import {
   type OrderInput,
   orderSummary,
   updateOrder,
-} from "@templates/orders"
+} from "@coredesk/orders"
 import { eq } from "drizzle-orm"
 import { describe, expect, it } from "vitest"
 

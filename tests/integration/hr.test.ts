@@ -1,5 +1,5 @@
-import { db } from "@templates/db"
-import { auditLog, leaveAdjustment, leaveRequest, timeEntry } from "@templates/db/schema"
+import { db } from "@coredesk/db"
+import { auditLog, leaveAdjustment, leaveRequest, timeEntry } from "@coredesk/db/schema"
 import {
   addHoliday,
   addLeaveAdjustment,
@@ -32,8 +32,8 @@ import {
   updateTimeEntry,
   whoIsOff,
   zonedTime,
-} from "@templates/hr"
-import { listNotifications } from "@templates/notifications"
+} from "@coredesk/hr"
+import { listNotifications } from "@coredesk/notifications"
 import { and, eq } from "drizzle-orm"
 import { describe, expect, it } from "vitest"
 

@@ -35,8 +35,8 @@ Quotes, invoices, payments and a link customers can open, print or save as PDF. 
 ## Use the pieces
 
 ```ts
-import { computeTotals, formatMoney, invoiceState } from "@templates/invoicing/definitions" // browser-safe
-import { createDraft, recordPayment, sendInvoice } from "@templates/invoicing" // server
+import { computeTotals, formatMoney, invoiceState } from "@coredesk/invoicing/definitions" // browser-safe
+import { createDraft, recordPayment, sendInvoice } from "@coredesk/invoicing" // server
 
 const draft = await createDraft(ctx, "invoice", {
   customerId,
@@ -71,4 +71,4 @@ For a draft created from [Orders](../orders), the customer, currency and lines c
 
 ## Setup
 
-`pnpm --filter @templates/db db:migrate` creates `invoice_settings`, `invoice`, `invoice_line` and `payment`, plus the locking triggers. The starter uses Auth, Audit log, Notifications and the shared customer schema. The Invoicing package imports Tasks for collection follow-ups, but not CRM for calculations; those come from [shared core](../core). Emails go out through the Notifications module (Resend, or the dev outbox when no key is set).
+`pnpm --filter @coredesk/db db:migrate` creates `invoice_settings`, `invoice`, `invoice_line` and `payment`, plus the locking triggers. The starter uses Auth, Audit log, Notifications and the shared customer schema. The Invoicing package imports Tasks for collection follow-ups, but not CRM for calculations; those come from [shared core](../core). Emails go out through the Notifications module (Resend, or the dev outbox when no key is set).

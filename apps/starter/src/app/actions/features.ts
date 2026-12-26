@@ -1,7 +1,7 @@
 "use server"
 
-import { AuthError, requirePermission } from "@templates/auth/guards"
-import { changeModules, FeaturesError, parsePatch, setFeatures } from "@templates/features"
+import { AuthError, requirePermission } from "@coredesk/auth/guards"
+import { changeModules, FeaturesError, parsePatch, setFeatures } from "@coredesk/features"
 import { revalidatePath } from "next/cache"
 
 export type FeaturesResult = { ok: true } | { ok: false; error: string }

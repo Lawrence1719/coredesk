@@ -1,6 +1,6 @@
 import "server-only"
-import { db } from "@templates/db"
-import { connectedApp as app, type BusinessEvent } from "@templates/db/schema"
+import { db } from "@coredesk/db"
+import { connectedApp as app, type BusinessEvent } from "@coredesk/db/schema"
 import { and, eq, isNull } from "drizzle-orm"
 import { digest } from "./registry"
 

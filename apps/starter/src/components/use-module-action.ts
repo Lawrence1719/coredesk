@@ -1,6 +1,6 @@
 "use client"
 
-import { isNavigation, toast } from "@templates/ui/toast"
+import { isNavigation, toast } from "@coredesk/ui/toast"
 import { useRouter } from "next/navigation"
 import { useRef, useState, useTransition } from "react"
 

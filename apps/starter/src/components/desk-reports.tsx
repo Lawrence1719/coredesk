@@ -1,8 +1,8 @@
 "use client"
 
-import { type ComputedMetric, formatValue } from "@templates/reports"
-import { TrendChart } from "@templates/reports/widgets"
-import { cn } from "@templates/ui/cn"
+import { type ComputedMetric, formatValue } from "@coredesk/reports"
+import { TrendChart } from "@coredesk/reports/widgets"
+import { cn } from "@coredesk/ui/cn"
 import { ChartNoAxesCombined, ChevronDown } from "lucide-react"
 import { useState } from "react"
 

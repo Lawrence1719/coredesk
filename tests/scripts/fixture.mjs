@@ -1,9 +1,9 @@
 import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
-import { createRule, decide, ReviewPending } from "@templates/approvals"
-import { db } from "@templates/db"
-import { member, organization, user } from "@templates/db/schema"
-import { changeModules, getFeatures, installedModules, setFeatures } from "@templates/features"
+import { createRule, decide, ReviewPending } from "@coredesk/approvals"
+import { db } from "@coredesk/db"
+import { member, organization, user } from "@coredesk/db/schema"
+import { changeModules, getFeatures, installedModules, setFeatures } from "@coredesk/features"
 
 export async function context(pilot) {
   const orgId = randomUUID()

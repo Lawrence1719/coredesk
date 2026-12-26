@@ -1,9 +1,9 @@
 "use client"
 
-import { organization } from "@templates/auth/client"
-import { Card } from "@templates/ui/card"
-import { ConfirmButton } from "@templates/ui/confirm"
-import { ErrorText } from "@templates/ui/form"
+import { organization } from "@coredesk/auth/client"
+import { Card } from "@coredesk/ui/card"
+import { ConfirmButton } from "@coredesk/ui/confirm"
+import { ErrorText } from "@coredesk/ui/form"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
 

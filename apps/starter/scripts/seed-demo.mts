@@ -2,7 +2,7 @@
  * Fills a demo organization with ~90 days of members and activity so the
  * dashboard has something to show. Safe to re-run: it creates a fresh org each time.
  *
- *   pnpm --filter @templates/starter seed:demo -- owner@example.test
+ *   pnpm --filter @coredesk/starter seed:demo -- owner@example.test
  *
  * The given user (must already exist) becomes the owner of the demo org.
  */
@@ -10,7 +10,7 @@ import { existsSync } from "node:fs"
 
 if (existsSync("../../.env")) process.loadEnvFile("../../.env")
 
-const { db } = await import("@templates/db")
+const { db } = await import("@coredesk/db")
 const {
   approvalDecision,
   approvalRequest,
@@ -93,16 +93,16 @@ const {
   jobCost,
   jobSettings,
   jobStageLog,
-} = await import("@templates/db/schema")
+} = await import("@coredesk/db/schema")
 const { and, eq, sql } = await import("drizzle-orm")
-const { computeTotals } = await import("@templates/invoicing/definitions")
+const { computeTotals } = await import("@coredesk/invoicing/definitions")
 const {
   zonedToUtc,
   addDays: addDay,
   today: todayIn,
-} = await import("@templates/bookings/definitions")
-const { computeCart } = await import("@templates/pos/definitions")
-const { periodEndFor } = await import("@templates/memberships/definitions")
+} = await import("@coredesk/bookings/definitions")
+const { computeCart } = await import("@coredesk/pos/definitions")
+const { periodEndFor } = await import("@coredesk/memberships/definitions")
 
 const ownerEmail = process.argv.slice(2).find((a) => a.includes("@"))
 if (!ownerEmail) throw new Error("Usage: seed:demo -- <owner-email>")

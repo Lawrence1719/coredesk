@@ -1,15 +1,15 @@
 "use client"
 
-import { parseMoney } from "@templates/core"
-import type { PayrollCommand } from "@templates/hr"
+import { parseMoney } from "@coredesk/core"
+import type { PayrollCommand } from "@coredesk/hr"
 import {
   formatMoney,
   type PayItem,
   payKinds,
   payLabels,
   signedPayItem,
-} from "@templates/hr/definitions"
-import { Button } from "@templates/ui/button"
+} from "@coredesk/hr/definitions"
+import { Button } from "@coredesk/ui/button"
 import {
   ActionForm,
   CancelButton,
@@ -18,8 +18,8 @@ import {
   FormActions,
   Input,
   SubmitButton,
-} from "@templates/ui/form"
-import { Dialog, DialogTrigger, ModalContent } from "@templates/ui/sheet"
+} from "@coredesk/ui/form"
+import { Dialog, DialogTrigger, ModalContent } from "@coredesk/ui/sheet"
 import { Plus, Trash2 } from "lucide-react"
 import { useRef, useState } from "react"
 import { payrollAction } from "@/app/actions/payroll"

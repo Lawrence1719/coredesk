@@ -1,5 +1,5 @@
 "use server"
-import { requireOrg } from "@templates/auth/guards"
+import { requireOrg } from "@coredesk/auth/guards"
 import { answer } from "@/lib/ai/service"
 import { configure } from "@/lib/ai/settings"
 import { deskAccess } from "@/lib/desk-access"

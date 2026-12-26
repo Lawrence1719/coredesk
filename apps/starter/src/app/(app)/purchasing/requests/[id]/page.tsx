@@ -1,12 +1,12 @@
-import { can, requirePermission } from "@templates/auth/guards"
+import { can, requirePermission } from "@coredesk/auth/guards"
 import {
   formatMoney,
   formatQuantity,
   getRequest,
   lineTotal,
   purchasingOptions,
-} from "@templates/purchasing"
-import { Card, PageHeader } from "@templates/ui/card"
+} from "@coredesk/purchasing"
+import { Card, PageHeader } from "@coredesk/ui/card"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound, redirect } from "next/navigation"

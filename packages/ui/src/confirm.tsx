@@ -20,7 +20,7 @@ import { cn } from "./cn"
  * Confirm and prompt dialogs in the app's style, instead of the browser's
  * grey boxes. Both return a promise, so they read like the built-ins:
  *
- *   import { confirm, prompt } from "@templates/ui/confirm"
+ *   import { confirm, prompt } from "@coredesk/ui/confirm"
  *   if (await confirm({ title: "Delete this draft?", tone: "danger", confirmLabel: "Delete" })) …
  *   const reason = await prompt({ title: "Why are you cancelling?", label: "Reason" })
  *   if (reason) …   // null when they back out

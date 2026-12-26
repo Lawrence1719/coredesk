@@ -1,4 +1,4 @@
-import { publicAvailability } from "@templates/bookings"
+import { publicAvailability } from "@coredesk/bookings"
 
 /** Free times for the public page. Returns times only, never who or what else is booked. */
 export async function GET(req: Request, { params }: RouteContext<"/book/[slug]/slots">) {

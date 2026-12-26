@@ -1,8 +1,8 @@
 import "server-only"
 
 import { createHmac, randomBytes } from "node:crypto"
-import { audit } from "@templates/audit"
-import { db, type Transaction } from "@templates/db"
+import { audit } from "@coredesk/audit"
+import { db, type Transaction } from "@coredesk/db"
 import {
   type Booking,
   booking,
@@ -15,14 +15,14 @@ import {
   member,
   organization,
   user,
-} from "@templates/db/schema"
-import { emit } from "@templates/events"
-import { moduleEnabled } from "@templates/features"
+} from "@coredesk/db/schema"
+import { emit } from "@coredesk/events"
+import { moduleEnabled } from "@coredesk/features"
 import {
   createDraft as createInvoiceDraft,
   getSettings as getInvoiceSettings,
-} from "@templates/invoicing"
-import { appUrl, membersWithRole, notify, renderEmail, sendEmail } from "@templates/notifications"
+} from "@coredesk/invoicing"
+import { appUrl, membersWithRole, notify, renderEmail, sendEmail } from "@coredesk/notifications"
 import { and, asc, count, eq, gt, gte, inArray, lt, type SQL, sql } from "drizzle-orm"
 import { z } from "zod"
 

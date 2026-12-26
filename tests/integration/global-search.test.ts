@@ -1,12 +1,12 @@
 import "@/lib/retail"
 import { randomUUID } from "node:crypto"
-import { createCatalogItem } from "@templates/catalog"
-import { MODULES, planModules } from "@templates/core/modules"
-import { db } from "@templates/db"
-import { customer, employee, expense, file, invoice, member, task } from "@templates/db/schema"
-import { setFeatures } from "@templates/features"
-import { createProduct } from "@templates/inventory"
-import { checkout, openShift, saveRegister } from "@templates/pos"
+import { createCatalogItem } from "@coredesk/catalog"
+import { MODULES, planModules } from "@coredesk/core/modules"
+import { db } from "@coredesk/db"
+import { customer, employee, expense, file, invoice, member, task } from "@coredesk/db/schema"
+import { setFeatures } from "@coredesk/features"
+import { createProduct } from "@coredesk/inventory"
+import { checkout, openShift, saveRegister } from "@coredesk/pos"
 import { and, eq } from "drizzle-orm"
 import { expect, it } from "vitest"
 import { searchRecords } from "@/lib/global-search"
@@ -196,7 +196,7 @@ it("supports POS alone and filters receipts before ranking, including after revo
 
 it("runs the full authorized registry and rejects a stale business, invalid fields and unauthenticated requests", async () => {
   const { POST } = await import("@/app/api/search/route")
-  const { MODULES } = await import("@templates/core/modules")
+  const { MODULES } = await import("@coredesk/core/modules")
   const { TestClient } = await import("../setup/client")
   const user = await newOrgOwner("First")
   const orgId = user.orgId

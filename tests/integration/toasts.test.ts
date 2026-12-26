@@ -1,4 +1,4 @@
-import { notifyAction, toast } from "@templates/ui/toast"
+import { notifyAction, toast } from "@coredesk/ui/toast"
 import { afterEach, expect, it, vi } from "vitest"
 
 afterEach(() => {

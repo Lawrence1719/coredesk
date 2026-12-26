@@ -3,7 +3,7 @@ import { index, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizz
 
 import { organization, user } from "./auth"
 
-/** A form built by an organization. `fields` is validated by @templates/forms. */
+/** A form built by an organization. `fields` is validated by @coredesk/forms. */
 export const form = pgTable(
   "form",
   {

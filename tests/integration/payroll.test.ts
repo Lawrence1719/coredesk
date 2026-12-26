@@ -1,5 +1,5 @@
-import { planModules } from "@templates/core/modules"
-import { setFeatures } from "@templates/features"
+import { planModules } from "@coredesk/core/modules"
+import { setFeatures } from "@coredesk/features"
 import {
   addHoliday,
   addTimeEntry,
@@ -13,7 +13,7 @@ import {
   today,
   updateHrSettings,
   weeklyPayroll,
-} from "@templates/hr"
+} from "@coredesk/hr"
 import { expect, it } from "vitest"
 import { GET } from "@/app/(app)/hr/payroll/export/route"
 import { payrollReview } from "@/lib/payroll"

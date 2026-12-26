@@ -13,10 +13,10 @@ import {
   parseQuantity,
   parseSignedMoney,
   type SettingsInput,
-} from "@templates/invoicing/definitions"
-import { Button } from "@templates/ui/button"
-import { cn } from "@templates/ui/cn"
-import { type ConfirmOptions, confirm, confirmForm } from "@templates/ui/confirm"
+} from "@coredesk/invoicing/definitions"
+import { Button } from "@coredesk/ui/button"
+import { cn } from "@coredesk/ui/cn"
+import { type ConfirmOptions, confirm, confirmForm } from "@coredesk/ui/confirm"
 import {
   ActionForm,
   Choice,
@@ -27,8 +27,8 @@ import {
   Select,
   SubmitButton,
   Textarea,
-} from "@templates/ui/form"
-import { notifyAction, toast } from "@templates/ui/toast"
+} from "@coredesk/ui/form"
+import { notifyAction, toast } from "@coredesk/ui/toast"
 import { ArrowDown, ArrowUp, Check, Copy, Plus, Trash2, X } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useState, useTransition } from "react"

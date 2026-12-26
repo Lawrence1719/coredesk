@@ -1,4 +1,4 @@
-import { can, requirePermission } from "@templates/auth/guards"
+import { can, requirePermission } from "@coredesk/auth/guards"
 import {
   getEmployee,
   HrError,
@@ -6,7 +6,7 @@ import {
   listLeave,
   listLeaveTypes,
   timesheet,
-} from "@templates/hr"
+} from "@coredesk/hr"
 import {
   addDays,
   EMPLOYMENT_LABELS,
@@ -17,9 +17,9 @@ import {
   LEAVE_STATUS_LABELS,
   leaveYearLabel,
   PAY_LABELS,
-} from "@templates/hr/definitions"
-import { Card } from "@templates/ui/card"
-import { EmptyState } from "@templates/ui/states"
+} from "@coredesk/hr/definitions"
+import { Card } from "@coredesk/ui/card"
+import { EmptyState } from "@coredesk/ui/states"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound, redirect } from "next/navigation"

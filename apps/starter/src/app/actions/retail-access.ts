@@ -1,5 +1,5 @@
 "use server"
-import { requireOrg } from "@templates/auth/guards"
+import { requireOrg } from "@coredesk/auth/guards"
 import { type AccessChange, AccessError, changeAccess } from "@/lib/retail-access"
 export async function saveAccess(change: AccessChange) {
   try {

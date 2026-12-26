@@ -1,7 +1,7 @@
 "use server"
 
-import { requireOrg } from "@templates/auth/guards"
-import { setPreference, unreadCount } from "@templates/notifications"
+import { requireOrg } from "@coredesk/auth/guards"
+import { setPreference, unreadCount } from "@coredesk/notifications"
 import { revalidatePath } from "next/cache"
 import { z } from "zod"
 import { readWindow } from "@/lib/maintenance"

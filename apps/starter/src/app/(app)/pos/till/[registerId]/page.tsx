@@ -1,8 +1,8 @@
 import "@/lib/retail"
 
-import { can, requirePermission } from "@templates/auth/guards"
-import { scopedAccess } from "@templates/db/scope"
-import { getRegister, PosError, tillCatalog } from "@templates/pos"
+import { can, requirePermission } from "@coredesk/auth/guards"
+import { scopedAccess } from "@coredesk/db/scope"
+import { getRegister, PosError, tillCatalog } from "@coredesk/pos"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound, redirect } from "next/navigation"

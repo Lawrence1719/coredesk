@@ -1,12 +1,12 @@
-import { formatMoney } from "@templates/core"
+import { formatMoney } from "@coredesk/core"
 import {
   MONEY_IN_SOURCES,
   MONEY_OUT_SOURCES,
   type moneyFlow,
   SOURCE_LABELS,
-} from "@templates/ledger"
-import { Card } from "@templates/ui/card"
-import { EmptyState } from "@templates/ui/states"
+} from "@coredesk/ledger"
+import { Card } from "@coredesk/ui/card"
+import { EmptyState } from "@coredesk/ui/states"
 
 type Series = Awaited<ReturnType<typeof moneyFlow>>[number]
 

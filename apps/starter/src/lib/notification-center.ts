@@ -1,18 +1,18 @@
 import "server-only"
 
-import { inbox } from "@templates/approvals"
-import { AuthError } from "@templates/auth/guards"
-import { addDays, today } from "@templates/core"
-import { db } from "@templates/db"
-import { member, task, workspacePreference } from "@templates/db/schema"
-import { listLeave } from "@templates/hr"
+import { inbox } from "@coredesk/approvals"
+import { AuthError } from "@coredesk/auth/guards"
+import { addDays, today } from "@coredesk/core"
+import { db } from "@coredesk/db"
+import { member, task, workspacePreference } from "@coredesk/db/schema"
+import { listLeave } from "@coredesk/hr"
 import {
   listNotifications,
   markRead,
   type NotificationType,
   notificationCount,
   unreadCount,
-} from "@templates/notifications"
+} from "@coredesk/notifications"
 import { and, count, eq, inArray, lt, ne, sql } from "drizzle-orm"
 import { cache } from "react"
 import { z } from "zod"

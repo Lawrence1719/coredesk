@@ -1,10 +1,10 @@
 import "server-only"
-import { can } from "@templates/auth/guards"
-import type { Permissions } from "@templates/auth/permissions"
-import { scopedAccess } from "@templates/db/scope"
-import type { ModuleKey } from "@templates/features"
-import { type MoneySource, moneyFlow } from "@templates/ledger"
-import type { DateRange } from "@templates/reports"
+import { can } from "@coredesk/auth/guards"
+import type { Permissions } from "@coredesk/auth/permissions"
+import { scopedAccess } from "@coredesk/db/scope"
+import type { ModuleKey } from "@coredesk/features"
+import { type MoneySource, moneyFlow } from "@coredesk/ledger"
+import type { DateRange } from "@coredesk/reports"
 import type { Desk } from "./overviews/types"
 
 const moneySources: [MoneySource, ModuleKey, Permissions][] = [

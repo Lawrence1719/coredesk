@@ -33,8 +33,8 @@ Assign work, set due dates and priorities, track it on a project board, and let 
 ## Use the pieces
 
 ```ts
-import { dueBucket, nextDue, taskInputSchema, today } from "@templates/tasks/definitions" // browser-safe
-import { createTask, listTasks, setTaskStatus } from "@templates/tasks" // server
+import { dueBucket, nextDue, taskInputSchema, today } from "@coredesk/tasks/definitions" // browser-safe
+import { createTask, listTasks, setTaskStatus } from "@coredesk/tasks" // server
 
 const ctx = { orgId, user } // from requirePermission({ task: ["write"] })
 const t = await createTask(ctx, {
@@ -62,4 +62,4 @@ Service functions throw `TaskError` with a status and, for invalid input, `field
 
 ## Setup
 
-`pnpm --filter @templates/db db:migrate` creates `project`, `task`, `task_checklist_item` and `task_comment`. It needs the Auth, Audit log and Notifications modules.
+`pnpm --filter @coredesk/db db:migrate` creates `project`, `task`, `task_checklist_item` and `task_comment`. It needs the Auth, Audit log and Notifications modules.

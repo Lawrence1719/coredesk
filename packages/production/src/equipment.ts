@@ -1,8 +1,8 @@
 import "server-only"
 import { randomUUID } from "node:crypto"
-import { db } from "@templates/db"
-import { auditLog } from "@templates/db/schema"
-import { getFeatures } from "@templates/features"
+import { db } from "@coredesk/db"
+import { auditLog } from "@coredesk/db/schema"
+import { getFeatures } from "@coredesk/features"
 import { sql } from "drizzle-orm"
 import { z } from "zod"
 import {

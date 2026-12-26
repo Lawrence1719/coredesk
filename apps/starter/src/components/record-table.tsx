@@ -1,5 +1,5 @@
 "use client"
-import { DataTable, type DataTableProps, type TableQuery } from "@templates/ui/data-table"
+import { DataTable, type DataTableProps, type TableQuery } from "@coredesk/ui/data-table"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useState, useTransition } from "react"
 import { type EditorKind, RecordDrawer } from "./record-drawer"

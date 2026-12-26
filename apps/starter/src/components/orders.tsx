@@ -1,18 +1,18 @@
 "use client"
-import type { Address } from "@templates/db/address"
+import type { Address } from "@coredesk/db/address"
 
-import { formatQuantity } from "@templates/inventory/definitions"
-import { parsePercent, parseQuantity, parseSignedMoney } from "@templates/invoicing/definitions"
-import type { ShippingShortage } from "@templates/orders"
+import { formatQuantity } from "@coredesk/inventory/definitions"
+import { parsePercent, parseQuantity, parseSignedMoney } from "@coredesk/invoicing/definitions"
+import type { ShippingShortage } from "@coredesk/orders"
 import {
   CURRENCIES,
   computeTotals,
   formatMoney,
   type OrderInput,
-} from "@templates/orders/definitions"
-import { Button } from "@templates/ui/button"
-import { cn } from "@templates/ui/cn"
-import { ConfirmButton, confirm, prompt } from "@templates/ui/confirm"
+} from "@coredesk/orders/definitions"
+import { Button } from "@coredesk/ui/button"
+import { cn } from "@coredesk/ui/cn"
+import { ConfirmButton, confirm, prompt } from "@coredesk/ui/confirm"
 import {
   ActionForm,
   Choice,
@@ -24,7 +24,7 @@ import {
   Select,
   SubmitButton,
   Textarea,
-} from "@templates/ui/form"
+} from "@coredesk/ui/form"
 import { Plus, Trash2, X } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useState, useTransition } from "react"

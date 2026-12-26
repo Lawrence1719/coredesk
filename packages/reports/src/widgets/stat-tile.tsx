@@ -1,4 +1,4 @@
-import { cn } from "@templates/ui/cn"
+import { cn } from "@coredesk/ui/cn"
 import { ArrowDownRight, ArrowRight, ArrowUpRight } from "lucide-react"
 
 import { delta, formatValue } from "../format"

@@ -3,9 +3,9 @@
  * supplier quotes, purchase orders, receiving (quality checks, partial
  * deliveries, tolerance) and returns, in every mode a business can choose.
  */
-import { createRule, decide } from "@templates/approvals"
-import { createCustomer, listCustomers } from "@templates/crm"
-import { db } from "@templates/db"
+import { createRule, decide } from "@coredesk/approvals"
+import { createCustomer, listCustomers } from "@coredesk/crm"
+import { db } from "@coredesk/db"
 import {
   goodsReceipt,
   goodsReceiptLine,
@@ -15,10 +15,10 @@ import {
   purchaseRequisition,
   purchaseRequisitionLine,
   stockLevel,
-} from "@templates/db/schema"
-import { clearSubscribers, dispatchPending, subscribe } from "@templates/events"
-import { setFeatures } from "@templates/features"
-import { createLocation, createProduct, issueStock, receiveStock } from "@templates/inventory"
+} from "@coredesk/db/schema"
+import { clearSubscribers, dispatchPending, subscribe } from "@coredesk/events"
+import { setFeatures } from "@coredesk/features"
+import { createLocation, createProduct, issueStock, receiveStock } from "@coredesk/inventory"
 import {
   addQuote,
   cancelOrder,
@@ -42,7 +42,7 @@ import {
   submitOrder,
   submitRequest,
   supplyForProducts,
-} from "@templates/purchasing"
+} from "@coredesk/purchasing"
 import { and, eq, sql } from "drizzle-orm"
 import { afterEach, describe, expect, it } from "vitest"
 

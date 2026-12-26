@@ -45,4 +45,4 @@ For integrations: keep a stable `requestId` UUID when retrying `useMaterial`. Pa
 
 ## Setup
 
-`pnpm --filter @templates/db db:migrate` creates the tables. It needs CRM, Inventory, Invoicing, Business features, Business events and Audit.
+`pnpm --filter @coredesk/db db:migrate` creates the tables. It needs CRM, Inventory, Invoicing, Business features, Business events and Audit.

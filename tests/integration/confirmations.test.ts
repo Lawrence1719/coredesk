@@ -1,4 +1,4 @@
-import { confirmForm } from "@templates/ui/confirm"
+import { confirmForm } from "@coredesk/ui/confirm"
 import { afterEach, expect, it, vi } from "vitest"
 
 // Exercise the same decision gate as the mounted dialog, using its no-host fallback.

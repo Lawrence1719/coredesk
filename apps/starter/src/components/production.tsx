@@ -4,9 +4,9 @@ import {
   formatQuantity,
   STATUS_LABELS,
   type WorkOrderStatus,
-} from "@templates/production/definitions"
-import { Button } from "@templates/ui/button"
-import { ConfirmButton, confirm, confirmForm, prompt } from "@templates/ui/confirm"
+} from "@coredesk/production/definitions"
+import { Button } from "@coredesk/ui/button"
+import { ConfirmButton, confirm, confirmForm, prompt } from "@coredesk/ui/confirm"
 import {
   ActionForm,
   Choice,
@@ -15,7 +15,7 @@ import {
   FormFooter,
   Input,
   SubmitButton,
-} from "@templates/ui/form"
+} from "@coredesk/ui/form"
 import { Plus, Trash2 } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useState } from "react"

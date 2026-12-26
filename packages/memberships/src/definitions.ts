@@ -10,7 +10,7 @@ import {
   isDay,
   isValidTimeZone,
   today,
-} from "@templates/core"
+} from "@coredesk/core"
 import { z } from "zod"
 
 export { addDays, CURRENCIES, daysBetween, formatMoney, isDay, isValidTimeZone, today }

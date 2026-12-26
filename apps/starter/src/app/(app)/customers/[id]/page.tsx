@@ -1,10 +1,10 @@
-import { can, requirePermission } from "@templates/auth/guards"
-import { ACTIVITY_LABELS, CrmError, crmMembers, formatMoney, getCustomer } from "@templates/crm"
-import { formatAddress } from "@templates/db/address"
-import { SOURCE_LABELS } from "@templates/ledger"
-import { Card } from "@templates/ui/card"
-import { cn } from "@templates/ui/cn"
-import { EmptyState } from "@templates/ui/states"
+import { can, requirePermission } from "@coredesk/auth/guards"
+import { ACTIVITY_LABELS, CrmError, crmMembers, formatMoney, getCustomer } from "@coredesk/crm"
+import { formatAddress } from "@coredesk/db/address"
+import { SOURCE_LABELS } from "@coredesk/ledger"
+import { Card } from "@coredesk/ui/card"
+import { cn } from "@coredesk/ui/cn"
+import { EmptyState } from "@coredesk/ui/states"
 import {
   Building2,
   CalendarDays,

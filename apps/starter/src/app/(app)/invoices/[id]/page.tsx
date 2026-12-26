@@ -1,5 +1,5 @@
-import { auth } from "@templates/auth"
-import { can, requirePermission } from "@templates/auth/guards"
+import { auth } from "@coredesk/auth"
+import { can, requirePermission } from "@coredesk/auth/guards"
 import {
   centsToInput,
   formatMoney,
@@ -9,9 +9,9 @@ import {
   invoiceState,
   METHOD_LABELS,
   today,
-} from "@templates/invoicing"
-import { appUrl } from "@templates/notifications"
-import { Card } from "@templates/ui/card"
+} from "@coredesk/invoicing"
+import { appUrl } from "@coredesk/notifications"
+import { Card } from "@coredesk/ui/card"
 import type { Metadata } from "next"
 import { headers } from "next/headers"
 import Link from "next/link"

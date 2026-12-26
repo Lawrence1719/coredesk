@@ -5,11 +5,11 @@ import {
   matchesDecision,
   type SubmitResult,
   submitForApproval,
-} from "@templates/approvals"
-import { db, type TableParams, tableWindow } from "@templates/db"
-import { type Expense, expense, hrDepartment, user } from "@templates/db/schema"
-import { emit } from "@templates/events"
-import { recordMoney } from "@templates/ledger"
+} from "@coredesk/approvals"
+import { db, type TableParams, tableWindow } from "@coredesk/db"
+import { type Expense, expense, hrDepartment, user } from "@coredesk/db/schema"
+import { emit } from "@coredesk/events"
+import { recordMoney } from "@coredesk/ledger"
 import { and, desc, eq } from "drizzle-orm"
 import { z } from "zod"
 

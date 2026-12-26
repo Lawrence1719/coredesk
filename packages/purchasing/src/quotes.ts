@@ -1,14 +1,14 @@
 import "server-only"
 
-import { db } from "@templates/db"
+import { db } from "@coredesk/db"
 import {
   purchaseOrderLine,
   purchaseRequisition,
   purchaseRequisitionLine,
   supplierQuote,
   supplierQuoteLine,
-} from "@templates/db/schema"
-import { getFeatures } from "@templates/features"
+} from "@coredesk/db/schema"
+import { getFeatures } from "@coredesk/features"
 import { and, eq, inArray, ne, sql } from "drizzle-orm"
 
 import { lineTotal, type QuoteInput, quoteInputSchema, quotesNeeded } from "./definitions"

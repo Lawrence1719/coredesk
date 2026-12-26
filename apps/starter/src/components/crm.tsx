@@ -9,11 +9,11 @@ import {
   type DealInput,
   STAGE_LABELS,
   STATUS_LABELS,
-} from "@templates/crm/definitions"
-import type { Address } from "@templates/db/address"
-import { Button } from "@templates/ui/button"
-import { cn } from "@templates/ui/cn"
-import { confirm, confirmForm } from "@templates/ui/confirm"
+} from "@coredesk/crm/definitions"
+import type { Address } from "@coredesk/db/address"
+import { Button } from "@coredesk/ui/button"
+import { cn } from "@coredesk/ui/cn"
+import { confirm, confirmForm } from "@coredesk/ui/confirm"
 import {
   ActionForm,
   CancelButton,
@@ -27,9 +27,9 @@ import {
   Select,
   SubmitButton,
   Textarea,
-} from "@templates/ui/form"
-import { Dialog, DialogTrigger, ModalContent } from "@templates/ui/sheet"
-import { notifyAction } from "@templates/ui/toast"
+} from "@coredesk/ui/form"
+import { Dialog, DialogTrigger, ModalContent } from "@coredesk/ui/sheet"
+import { notifyAction } from "@coredesk/ui/toast"
 import { Pencil, Plus, Trash2, X } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { type ReactNode, useState, useTransition } from "react"

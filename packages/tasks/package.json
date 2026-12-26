@@ -1,5 +1,5 @@
 {
-  "name": "@templates/tasks",
+  "name": "@coredesk/tasks",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -11,16 +11,16 @@
     "typecheck": "tsc"
   },
   "dependencies": {
-    "@templates/audit": "workspace:*",
-    "@templates/core": "workspace:*",
-    "@templates/db": "workspace:*",
-    "@templates/notifications": "workspace:*",
+    "@coredesk/audit": "workspace:*",
+    "@coredesk/core": "workspace:*",
+    "@coredesk/db": "workspace:*",
+    "@coredesk/notifications": "workspace:*",
     "drizzle-orm": "catalog:",
     "server-only": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@templates/config": "workspace:*",
+    "@coredesk/config": "workspace:*",
     "@types/node": "catalog:",
     "typescript": "catalog:"
   }

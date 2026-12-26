@@ -1,7 +1,7 @@
 "use server"
 
-import { AuthError } from "@templates/auth/guards"
-import type { Permissions } from "@templates/auth/permissions"
+import { AuthError } from "@coredesk/auth/guards"
+import type { Permissions } from "@coredesk/auth/permissions"
 import {
   addTimeOff,
   availability,
@@ -25,8 +25,8 @@ import {
   setServiceStatus,
   type TimeOffInput,
   updateBookingSettings,
-} from "@templates/bookings"
-import { InvoiceError } from "@templates/invoicing"
+} from "@coredesk/bookings"
+import { InvoiceError } from "@coredesk/invoicing"
 import { headers } from "next/headers"
 import { z } from "zod"
 import { flushEventsLater } from "@/lib/events"

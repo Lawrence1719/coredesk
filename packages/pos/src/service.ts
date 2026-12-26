@@ -1,10 +1,10 @@
 import "server-only"
 
-import { ReviewPending, retailReview } from "@templates/approvals"
-import { audit } from "@templates/audit"
-import { catalogItemsById, listCatalogItems } from "@templates/catalog"
-import { integrationEnabled } from "@templates/core/modules"
-import { db, tableOrder } from "@templates/db"
+import { ReviewPending, retailReview } from "@coredesk/approvals"
+import { audit } from "@coredesk/audit"
+import { catalogItemsById, listCatalogItems } from "@coredesk/catalog"
+import { integrationEnabled } from "@coredesk/core/modules"
+import { db, tableOrder } from "@coredesk/db"
 import {
   catalogItem,
   customer,
@@ -26,12 +26,12 @@ import {
   product,
   stockLevel,
   user,
-} from "@templates/db/schema"
-import { type ScopedOrg, scopedAccess, siteFilter } from "@templates/db/scope"
-import { emit } from "@templates/events"
-import { getFeatures } from "@templates/features"
-import { recordMoney } from "@templates/ledger"
-import { membersWithRole, notify } from "@templates/notifications"
+} from "@coredesk/db/schema"
+import { type ScopedOrg, scopedAccess, siteFilter } from "@coredesk/db/scope"
+import { emit } from "@coredesk/events"
+import { getFeatures } from "@coredesk/features"
+import { recordMoney } from "@coredesk/ledger"
+import { membersWithRole, notify } from "@coredesk/notifications"
 import {
   type AnyColumn,
   and,

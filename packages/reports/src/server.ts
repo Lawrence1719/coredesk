@@ -1,7 +1,7 @@
 import "server-only"
 
-import { db } from "@templates/db"
-import { auditLog, invitation, member, user } from "@templates/db/schema"
+import { db } from "@coredesk/db"
+import { auditLog, invitation, member, user } from "@coredesk/db/schema"
 import { and, count, desc, eq, gte, isNotNull, lt, sql } from "drizzle-orm"
 import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core"
 

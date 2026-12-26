@@ -1,4 +1,4 @@
-import { getSession } from "@templates/auth/guards"
+import { getSession } from "@coredesk/auth/guards"
 import { redirect } from "next/navigation"
 
 import { AcceptInvite } from "@/components/accept-invite"

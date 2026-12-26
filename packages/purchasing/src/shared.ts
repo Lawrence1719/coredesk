@@ -1,6 +1,6 @@
 import "server-only"
 
-import { db } from "@templates/db"
+import { db } from "@coredesk/db"
 import {
   customer,
   hrDepartment,
@@ -9,7 +9,7 @@ import {
   purchaseSettings,
   supplierPrice,
   supplierProfile,
-} from "@templates/db/schema"
+} from "@coredesk/db/schema"
 import { and, eq, sql } from "drizzle-orm"
 import { z } from "zod"
 

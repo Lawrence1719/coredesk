@@ -64,5 +64,5 @@ run(
   "--wait",
   "postgres",
 )
-run("pnpm", "--filter", "@templates/db", "db:migrate")
-run("pnpm", "--filter", "@templates/starter", "dev", "--hostname", "127.0.0.1", "--port", "3000")
+run("pnpm", "--filter", "@coredesk/db", "db:migrate")
+run("pnpm", "--filter", "@coredesk/starter", "dev", "--hostname", "127.0.0.1", "--port", "3000")

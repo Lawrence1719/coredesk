@@ -1,6 +1,6 @@
-import { can, requirePermission } from "@templates/auth/guards"
-import { formatQuantity } from "@templates/inventory/definitions"
-import { invoiceState, STATE_LABELS } from "@templates/invoicing/definitions"
+import { can, requirePermission } from "@coredesk/auth/guards"
+import { formatQuantity } from "@coredesk/inventory/definitions"
+import { invoiceState, STATE_LABELS } from "@coredesk/invoicing/definitions"
 import {
   EVENT_LABELS,
   formatMoney,
@@ -10,9 +10,9 @@ import {
   orderOptions,
   shippingReadiness,
   today,
-} from "@templates/orders"
-import { Card } from "@templates/ui/card"
-import { cn } from "@templates/ui/cn"
+} from "@coredesk/orders"
+import { Card } from "@coredesk/ui/card"
+import { cn } from "@coredesk/ui/cn"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound, redirect } from "next/navigation"

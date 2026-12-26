@@ -16,7 +16,7 @@ One append-only record of money in and out, from every module. In: sales and ref
 ## Reading it
 
 ```ts
-import { customerMoney, moneyByDay, moneyFlow } from "@templates/ledger"
+import { customerMoney, moneyByDay, moneyFlow } from "@coredesk/ledger"
 
 const series = await moneyByDay(orgId, { days: 30, timeZone: "Asia/Manila" }) // per currency, per day, per source
 const flow = await moneyFlow(orgId, { days: 30, timeZone: "Asia/Manila" }) // in, out and net per day, plus totals
@@ -34,4 +34,4 @@ The starter's dashboard and Finance overview use the [same source and permission
 
 ## Setup
 
-`pnpm --filter @templates/db db:migrate` creates the `money_entry` table and its trigger. It needs the Auth and CRM modules.
+`pnpm --filter @coredesk/db db:migrate` creates the `money_entry` table and its trigger. It needs the Auth and CRM modules.

@@ -1,5 +1,5 @@
-import { getPreferences } from "@templates/notifications"
-import { Card, PageHeader } from "@templates/ui/card"
+import { getPreferences } from "@coredesk/notifications"
+import { Card, PageHeader } from "@coredesk/ui/card"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { ReminderControl } from "@/components/notification-actions"

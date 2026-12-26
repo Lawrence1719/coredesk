@@ -7,9 +7,9 @@ import {
   type PayFrequency,
   payPeriod,
   today,
-} from "@templates/hr/definitions"
-import { DatePicker } from "@templates/ui/date-picker"
-import { Select } from "@templates/ui/form"
+} from "@coredesk/hr/definitions"
+import { DatePicker } from "@coredesk/ui/date-picker"
+import { Select } from "@coredesk/ui/form"
 import { ChevronLeft, ChevronRight } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"

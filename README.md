@@ -96,10 +96,10 @@ Open [Sign in](http://localhost:3000/sign-in) or [Sign up](http://localhost:3000
 test -f .env || cp .env.example .env   # set BETTER_AUTH_SECRET; check the local database and origin
 docker compose up -d --wait postgres    # omit for a separate development database
 pnpm install --frozen-lockfile
-pnpm --filter @templates/db db:migrate
+pnpm --filter @coredesk/db db:migrate
 pnpm dev
 # Optional: after local sign-up, run in a second terminal using that account’s email.
-# pnpm --filter @templates/starter seed:demo -- you@example.test
+# pnpm --filter @coredesk/starter seed:demo -- you@example.test
 ```
 
 ## Tests

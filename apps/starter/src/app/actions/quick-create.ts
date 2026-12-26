@@ -1,8 +1,8 @@
 "use server"
 
-import { AuthError } from "@templates/auth/guards"
-import { CrmError } from "@templates/crm"
-import { InventoryError } from "@templates/inventory"
+import { AuthError } from "@coredesk/auth/guards"
+import { CrmError } from "@coredesk/crm"
+import { InventoryError } from "@coredesk/inventory"
 import {
   customerEditForm,
   customerForm,

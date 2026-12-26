@@ -3,7 +3,7 @@
 ## Model
 
 - **No direct database access from the browser.** Credentials live only on the server.
-- **Every request is checked on the server**: session → active organization → role permission, via the guards in `@templates/auth/guards`. Client-side checks only hide UI.
+- **Every request is checked on the server**: session → active organization → role permission, via the guards in `@coredesk/auth/guards`. Client-side checks only hide UI.
 - **Tenant isolation**: all tenant data carries `org_id`, and server code filters by the `orgId` from the session — never from request input.
 - **Input validation** with Zod; queries are parameterized by Drizzle.
 - **Auth**: hashed passwords, httpOnly + SameSite cookies, origin checks, rate-limited sign-in/up, expiring single-use invitations.

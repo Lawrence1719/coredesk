@@ -1,5 +1,5 @@
-import { getPublicBookingPage } from "@templates/bookings"
-import { EmptyState } from "@templates/ui/states"
+import { getPublicBookingPage } from "@coredesk/bookings"
+import { EmptyState } from "@coredesk/ui/states"
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 

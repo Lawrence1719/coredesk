@@ -1,13 +1,13 @@
-import { can, requirePermission } from "@templates/auth/guards"
+import { can, requirePermission } from "@coredesk/auth/guards"
 import {
   formatQuantity,
   listWorkOrders,
   materialsPlan,
   OPEN,
   productionSummary,
-} from "@templates/production"
-import { Card, PageHeader } from "@templates/ui/card"
-import { EmptyState } from "@templates/ui/states"
+} from "@coredesk/production"
+import { Card, PageHeader } from "@coredesk/ui/card"
+import { EmptyState } from "@coredesk/ui/states"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { redirect } from "next/navigation"

@@ -1,6 +1,6 @@
 import "server-only"
-import { db } from "@templates/db"
-import { getFeatures } from "@templates/features"
+import { db } from "@coredesk/db"
+import { getFeatures } from "@coredesk/features"
 import { sql } from "drizzle-orm"
 import { z } from "zod"
 import { componentNeed } from "./definitions"

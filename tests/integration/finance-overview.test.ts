@@ -1,14 +1,14 @@
 import "@/lib/retail"
 import { randomUUID } from "node:crypto"
-import { createRule } from "@templates/approvals"
-import { addDays, today } from "@templates/core"
-import { planModules } from "@templates/core/modules"
-import { createCustomer } from "@templates/crm"
-import { db } from "@templates/db"
-import { moneyEntry } from "@templates/db/schema"
-import { submitExpense } from "@templates/expenses"
-import { setFeatures } from "@templates/features"
-import { createLocation } from "@templates/inventory"
+import { createRule } from "@coredesk/approvals"
+import { addDays, today } from "@coredesk/core"
+import { planModules } from "@coredesk/core/modules"
+import { createCustomer } from "@coredesk/crm"
+import { db } from "@coredesk/db"
+import { moneyEntry } from "@coredesk/db/schema"
+import { submitExpense } from "@coredesk/expenses"
+import { setFeatures } from "@coredesk/features"
+import { createLocation } from "@coredesk/inventory"
 import {
   createDraft,
   deletePayment,
@@ -16,17 +16,17 @@ import {
   listInvoices,
   recordPayment,
   sendInvoice,
-} from "@templates/invoicing"
-import { entriesFor, moneyFlow, recordMoney } from "@templates/ledger"
+} from "@coredesk/invoicing"
+import { entriesFor, moneyFlow, recordMoney } from "@coredesk/ledger"
 import {
   applyCredit,
   createBill,
   createCredit,
   deleteSupplierPayment,
   payBill,
-} from "@templates/payables"
-import { createSupplier } from "@templates/purchasing"
-import { parseRange } from "@templates/reports"
+} from "@coredesk/payables"
+import { createSupplier } from "@coredesk/purchasing"
+import { parseRange } from "@coredesk/reports"
 import { expect, it, vi } from "vitest"
 import { GET } from "@/app/(app)/finance/overview/export/route"
 import { defaultLayout } from "@/config/workspace-overview"

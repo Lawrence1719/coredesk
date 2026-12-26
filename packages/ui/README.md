@@ -5,9 +5,9 @@ Shared primitives and design tokens used by every module: `Button`, `Field`, `Se
 Built on Tailwind v4 and Radix primitives. Colors, radius and fonts are CSS variables in [`src/styles.css`](src/styles.css), with a `.dark` override. Rebrand by editing those.
 
 ```tsx
-import { Button } from "@templates/ui/button"
-import { Card, PageHeader } from "@templates/ui/card"
-import { Field, Select } from "@templates/ui/form"
+import { Button } from "@coredesk/ui/button"
+import { Card, PageHeader } from "@coredesk/ui/card"
+import { Field, Select } from "@coredesk/ui/form"
 ```
 
 The starter shows every piece working at **Settings → UI kit** (`/settings/ui-kit`).
@@ -17,8 +17,8 @@ The starter shows every piece working at **Settings → UI kit** (`/settings/ui-
 Mount the dialog host and the toaster once, near the root:
 
 ```tsx
-import { DialogsProvider } from "@templates/ui/confirm"
-import { Toaster } from "@templates/ui/toast"
+import { DialogsProvider } from "@coredesk/ui/confirm"
+import { Toaster } from "@coredesk/ui/toast"
 
 <DialogsProvider>{children}</DialogsProvider>
 <Toaster />
@@ -36,7 +36,7 @@ import {
   SubmitButton,
   CancelButton,
   ErrorText,
-} from "@templates/ui/form"
+} from "@coredesk/ui/form"
 
 ;<ActionForm pending={pending} errors={errors} noValidate onSubmit={handleSubmit}>
   <Input label="Name" name="name" defaultValue={initial.name} />
@@ -61,7 +61,7 @@ Confirm once at the point an action commits money, stock, permissions, an approv
 Use `ConfirmButton` for a standalone action. It never submits a parent form. Keep the original pending and error handling in the caller.
 
 ```tsx
-import { ConfirmButton } from "@templates/ui/confirm"
+import { ConfirmButton } from "@coredesk/ui/confirm"
 
 ;<ConfirmButton
   disabled={pending}
@@ -75,7 +75,7 @@ import { ConfirmButton } from "@templates/ui/confirm"
 For forms, guard `onSubmit` (including Enter), **not** just the button. Capture the form and validate locally before asking. Only reset fields or start the mutation after acceptance.
 
 ```tsx
-import { confirmForm } from "@templates/ui/confirm"
+import { confirmForm } from "@coredesk/ui/confirm"
 
 async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
   event.preventDefault()
@@ -90,7 +90,7 @@ async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
 Both helpers ignore repeated activations during a decision and skip actions whose controls have unmounted. For a controlled selection, capture the proposed value before awaiting `confirm` and keep the saved value on cancellation. A `prompt` collecting a reason already counts as confirmation; don't add another dialog.
 
 ```tsx
-import { confirm, prompt } from "@templates/ui/confirm"
+import { confirm, prompt } from "@coredesk/ui/confirm"
 
 if (await confirm({ title: "Delete this draft?", tone: "danger", confirmLabel: "Delete" })) …
 
@@ -106,7 +106,7 @@ if (reason) …   // null when they back out
 ## Toasts
 
 ```tsx
-import { notifyAction, toast } from "@templates/ui/toast"
+import { notifyAction, toast } from "@coredesk/ui/toast"
 
 toast.success("Invoice sent", { description: "INV-0042 is on its way." })
 toast.info("Copied", { description: "The link is on your clipboard." })
@@ -130,7 +130,7 @@ Keep validation errors next to their fields. Do not follow a cancellation with a
 ## Friendly errors
 
 ```ts
-import { friendlyError } from "@templates/ui/errors"
+import { friendlyError } from "@coredesk/ui/errors"
 
 friendlyError(new TypeError("Failed to fetch")) // "You're offline. Check your connection and try again."
 ```
@@ -146,7 +146,7 @@ Use the shared UI package for every dropdown. A menu runs actions, a select pick
 Use the [Dropdown components](./src/dropdown.tsx) for actions such as **+ New**, switching business or adding a form field. Give icon-only triggers a label. Only render authorized items; the server still checks permission.
 
 ```tsx
-import { Dropdown, DropdownContent, DropdownItem, DropdownTrigger } from "@templates/ui/dropdown"
+import { Dropdown, DropdownContent, DropdownItem, DropdownTrigger } from "@coredesk/ui/dropdown"
 
 ;<Dropdown>
   <DropdownTrigger asChild>
@@ -234,7 +234,7 @@ Try these examples in **Settings → UI kit**. [Calendar checks](../../tests/int
 Use the [shared states](./src/states.tsx) from server pages or client components. Try them in **Settings → UI kit**. They show different outcomes: an unfinished read, a successful read with no data, or a failed read. Don’t turn a failure into an empty list.
 
 ```tsx
-import { EmptyState, ErrorState, LoadingState } from "@templates/ui/states"
+import { EmptyState, ErrorState, LoadingState } from "@coredesk/ui/states"
 
 if (pending) return <LoadingState layout="rows" label="Loading products…" />
 if (failed) return <ErrorState title="Couldn’t load products" onRetry={reload} />
@@ -260,7 +260,7 @@ import {
   Sheet,
   SheetTrigger,
   DrawerContent,
-} from "@templates/ui/sheet"
+} from "@coredesk/ui/sheet"
 
 ;<Dialog>
   <DialogTrigger asChild>
@@ -343,7 +343,7 @@ Use [RecordDetail](../../apps/starter/src/components/record-detail.tsx) below th
 [WorkflowStepper](./src/workflow-stepper.tsx) takes ordered steps, each with a label, state and optional detail. It is read-only. Wide containers show a horizontal path; narrow containers use a keyboard-operable disclosure. Detailed approval trails stay vertical.
 
 ```tsx
-import { WorkflowStepper } from "@templates/ui/workflow-stepper"
+import { WorkflowStepper } from "@coredesk/ui/workflow-stepper"
 
 const example = (
   <WorkflowStepper

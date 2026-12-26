@@ -1,5 +1,5 @@
 "use client"
-import type { Address } from "@templates/db/address"
+import type { Address } from "@coredesk/db/address"
 import {
   CURRENCIES,
   formatMoney,
@@ -9,10 +9,10 @@ import {
   type PurchaseOrderStatus,
   REQUEST_STATUS_LABELS,
   type RequisitionStatus,
-} from "@templates/purchasing/definitions"
-import { Button } from "@templates/ui/button"
-import { cn } from "@templates/ui/cn"
-import { ConfirmButton, confirm, confirmForm, prompt } from "@templates/ui/confirm"
+} from "@coredesk/purchasing/definitions"
+import { Button } from "@coredesk/ui/button"
+import { cn } from "@coredesk/ui/cn"
+import { ConfirmButton, confirm, confirmForm, prompt } from "@coredesk/ui/confirm"
 import {
   ActionForm,
   CancelButton,
@@ -23,9 +23,9 @@ import {
   Input,
   SubmitButton,
   Textarea,
-} from "@templates/ui/form"
-import { EmptyState } from "@templates/ui/states"
-import { toast } from "@templates/ui/toast"
+} from "@coredesk/ui/form"
+import { EmptyState } from "@coredesk/ui/states"
+import { toast } from "@coredesk/ui/toast"
 import { Plus, Trash2 } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"

@@ -1,4 +1,4 @@
-import { setFeatures } from "@templates/features"
+import { setFeatures } from "@coredesk/features"
 import {
   answerSchema,
   createForm,
@@ -14,8 +14,8 @@ import {
   setFormStatus,
   submissionsCsv,
   submitForm,
-} from "@templates/forms"
-import { listNotifications } from "@templates/notifications"
+} from "@coredesk/forms"
+import { listNotifications } from "@coredesk/notifications"
 import { describe, expect, it } from "vitest"
 
 import { addMember, newOrgOwner } from "../setup/client"

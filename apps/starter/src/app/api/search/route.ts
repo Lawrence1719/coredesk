@@ -1,4 +1,4 @@
-import { AuthError, getSession } from "@templates/auth/guards"
+import { AuthError, getSession } from "@coredesk/auth/guards"
 import { searchInput, searchRecords } from "@/lib/global-search"
 
 const headers = { "Cache-Control": "private, no-store" }

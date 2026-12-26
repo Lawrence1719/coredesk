@@ -1,11 +1,11 @@
 "use client"
 
-import type { CardCommand, ShopCard, ShopPolicy, shopSetup } from "@templates/production"
-import { formatQuantity } from "@templates/production/definitions"
-import { Button } from "@templates/ui/button"
-import { Card } from "@templates/ui/card"
-import { ConfirmButton } from "@templates/ui/confirm"
-import { ActionForm, Choice, ErrorText, Input } from "@templates/ui/form"
+import type { CardCommand, ShopCard, ShopPolicy, shopSetup } from "@coredesk/production"
+import { formatQuantity } from "@coredesk/production/definitions"
+import { Button } from "@coredesk/ui/button"
+import { Card } from "@coredesk/ui/card"
+import { ConfirmButton } from "@coredesk/ui/confirm"
+import { ActionForm, Choice, ErrorText, Input } from "@coredesk/ui/form"
 import Link from "next/link"
 import { useEffect, useState } from "react"
 import {

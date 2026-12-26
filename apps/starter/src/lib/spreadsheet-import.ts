@@ -1,11 +1,11 @@
 import "server-only"
 import "./retail"
 import { randomUUID } from "node:crypto"
-import { AuthError } from "@templates/auth/guards"
-import { untrackedInputSchema } from "@templates/catalog/definitions"
-import { customerInputSchema } from "@templates/crm/definitions"
-import { db } from "@templates/db"
-import { CreationConflict, creationAttempt } from "@templates/db/creation"
+import { AuthError } from "@coredesk/auth/guards"
+import { untrackedInputSchema } from "@coredesk/catalog/definitions"
+import { customerInputSchema } from "@coredesk/crm/definitions"
+import { db } from "@coredesk/db"
+import { CreationConflict, creationAttempt } from "@coredesk/db/creation"
 import {
   auditLog,
   catalogItem,
@@ -14,9 +14,9 @@ import {
   itemClaim,
   posSettings,
   product,
-} from "@templates/db/schema"
-import { getFeatures } from "@templates/features"
-import { productInputSchema } from "@templates/inventory/definitions"
+} from "@coredesk/db/schema"
+import { getFeatures } from "@coredesk/features"
+import { productInputSchema } from "@coredesk/inventory/definitions"
 import { and, eq, inArray, or, sql } from "drizzle-orm"
 import { z } from "zod"
 import {

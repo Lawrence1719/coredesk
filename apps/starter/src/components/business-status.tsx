@@ -1,4 +1,4 @@
-import { StatusBadge, type StatusTone } from "@templates/ui/status-badge"
+import { StatusBadge, type StatusTone } from "@coredesk/ui/status-badge"
 
 // Codes shared across modules have the same visual meaning. Keep labels in
 // the domain definitions; override the tone where a code has a different meaning.

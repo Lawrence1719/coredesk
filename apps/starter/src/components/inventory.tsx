@@ -1,5 +1,5 @@
 "use client"
-import type { Address } from "@templates/db/address"
+import type { Address } from "@coredesk/db/address"
 import {
   CURRENCIES,
   formatQuantity,
@@ -11,10 +11,10 @@ import {
   REPLENISHMENT_LABELS,
   type ReceiveInput,
   type TransferInput,
-} from "@templates/inventory/definitions"
-import { Button } from "@templates/ui/button"
-import { cn } from "@templates/ui/cn"
-import { ConfirmButton, type ConfirmOptions, confirm, confirmForm } from "@templates/ui/confirm"
+} from "@coredesk/inventory/definitions"
+import { Button } from "@coredesk/ui/button"
+import { cn } from "@coredesk/ui/cn"
+import { ConfirmButton, type ConfirmOptions, confirm, confirmForm } from "@coredesk/ui/confirm"
 import {
   ActionForm,
   CancelButton,
@@ -25,10 +25,10 @@ import {
   Input,
   SubmitButton,
   Textarea,
-} from "@templates/ui/form"
-import { Dialog, DialogClose, DialogTrigger, ModalContent } from "@templates/ui/sheet"
-import { EmptyState } from "@templates/ui/states"
-import { notifyAction, toast } from "@templates/ui/toast"
+} from "@coredesk/ui/form"
+import { Dialog, DialogClose, DialogTrigger, ModalContent } from "@coredesk/ui/sheet"
+import { EmptyState } from "@coredesk/ui/states"
+import { notifyAction, toast } from "@coredesk/ui/toast"
 import { Plus, Trash2, Warehouse } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useRef, useState, useTransition } from "react"

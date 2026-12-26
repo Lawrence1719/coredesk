@@ -1,4 +1,4 @@
-import { ThemeToggle } from "@templates/shell"
+import { ThemeToggle } from "@coredesk/shell"
 import Image from "next/image"
 import Link from "next/link"
 import { NotFoundView } from "@/components/not-found-view"

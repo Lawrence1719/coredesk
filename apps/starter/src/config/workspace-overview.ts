@@ -1,4 +1,4 @@
-import type { RangePreset } from "@templates/reports"
+import type { RangePreset } from "@coredesk/reports"
 
 export const sections = ["summary", "work", "recent", "approvals", "trends"] as const
 export type Section = (typeof sections)[number]

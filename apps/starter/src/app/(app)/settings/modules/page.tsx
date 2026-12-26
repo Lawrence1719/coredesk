@@ -1,6 +1,6 @@
-import { requirePermission } from "@templates/auth/guards"
-import { getFeatures, installedModules, isOrgOwner } from "@templates/features"
-import { PageHeader } from "@templates/ui/card"
+import { requirePermission } from "@coredesk/auth/guards"
+import { getFeatures, installedModules, isOrgOwner } from "@coredesk/features"
+import { PageHeader } from "@coredesk/ui/card"
 import { redirect } from "next/navigation"
 import { ModuleInstaller } from "@/components/module-installer"
 

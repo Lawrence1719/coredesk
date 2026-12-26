@@ -1,10 +1,10 @@
 import "server-only"
 
 import { randomBytes } from "node:crypto"
-import { audit } from "@templates/audit"
-import { integrationEnabled } from "@templates/core/modules"
-import { db, tableOrder } from "@templates/db"
-import { preferredAddress } from "@templates/db/address"
+import { audit } from "@coredesk/audit"
+import { integrationEnabled } from "@coredesk/core/modules"
+import { db, tableOrder } from "@coredesk/db"
+import { preferredAddress } from "@coredesk/db/address"
 import {
   customer,
   type Invoice,
@@ -17,12 +17,12 @@ import {
   salesOrder,
   salesOrderEvent,
   user,
-} from "@templates/db/schema"
-import { emit } from "@templates/events"
-import { documentDetails, getFeatures, moduleEnabled } from "@templates/features"
-import { recordMoney } from "@templates/ledger"
-import { appUrl, membersWithRole, notify, renderEmail, sendEmail } from "@templates/notifications"
-import { announceTask, closeSourceTasks, raiseTask } from "@templates/tasks"
+} from "@coredesk/db/schema"
+import { emit } from "@coredesk/events"
+import { documentDetails, getFeatures, moduleEnabled } from "@coredesk/features"
+import { recordMoney } from "@coredesk/ledger"
+import { appUrl, membersWithRole, notify, renderEmail, sendEmail } from "@coredesk/notifications"
+import { announceTask, closeSourceTasks, raiseTask } from "@coredesk/tasks"
 import {
   and,
   asc,

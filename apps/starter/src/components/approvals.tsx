@@ -11,10 +11,10 @@ import {
   DOC_TYPE_LABELS,
   formatMoney,
   MAX_STEPS,
-} from "@templates/approvals/definitions"
-import { Button } from "@templates/ui/button"
-import { Card } from "@templates/ui/card"
-import { ConfirmButton, confirm, confirmForm } from "@templates/ui/confirm"
+} from "@coredesk/approvals/definitions"
+import { Button } from "@coredesk/ui/button"
+import { Card } from "@coredesk/ui/card"
+import { ConfirmButton, confirm, confirmForm } from "@coredesk/ui/confirm"
 import {
   ActionForm,
   CancelButton,
@@ -23,10 +23,10 @@ import {
   FormFooter,
   Input,
   SubmitButton,
-} from "@templates/ui/form"
-import { EmptyState } from "@templates/ui/states"
-import { toast } from "@templates/ui/toast"
-import { WorkflowStepper } from "@templates/ui/workflow-stepper"
+} from "@coredesk/ui/form"
+import { EmptyState } from "@coredesk/ui/states"
+import { toast } from "@coredesk/ui/toast"
+import { WorkflowStepper } from "@coredesk/ui/workflow-stepper"
 import { Plus, Trash2 } from "lucide-react"
 import Link from "next/link"
 import { useState } from "react"

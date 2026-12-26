@@ -8,12 +8,12 @@ import {
   type ModuleKey,
   POS_STOCK,
   planModules,
-} from "@templates/core/modules"
-import { Button } from "@templates/ui/button"
-import { Card } from "@templates/ui/card"
-import { ConfirmButton } from "@templates/ui/confirm"
-import { Choice, ErrorText } from "@templates/ui/form"
-import { EmptyState } from "@templates/ui/states"
+} from "@coredesk/core/modules"
+import { Button } from "@coredesk/ui/button"
+import { Card } from "@coredesk/ui/card"
+import { ConfirmButton } from "@coredesk/ui/confirm"
+import { Choice, ErrorText } from "@coredesk/ui/form"
+import { EmptyState } from "@coredesk/ui/states"
 import { ArrowLeft, ArrowRight, Check, Package, Search } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"

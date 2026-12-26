@@ -1,6 +1,6 @@
-import { getMemberCard } from "@templates/memberships"
-import { formatCardCode, STATE_LABELS } from "@templates/memberships/definitions"
-import { cn } from "@templates/ui/cn"
+import { getMemberCard } from "@coredesk/memberships"
+import { formatCardCode, STATE_LABELS } from "@coredesk/memberships/definitions"
+import { cn } from "@coredesk/ui/cn"
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 

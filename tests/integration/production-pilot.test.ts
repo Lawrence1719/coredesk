@@ -1,18 +1,18 @@
 import "@/lib/retail"
 import { randomUUID } from "node:crypto"
 import { readFileSync } from "node:fs"
-import { decide, inbox } from "@templates/approvals"
-import { planModules } from "@templates/core/modules"
-import { db } from "@templates/db"
-import { dispatchPending } from "@templates/events"
-import { setFeatures } from "@templates/features"
+import { decide, inbox } from "@coredesk/approvals"
+import { planModules } from "@coredesk/core/modules"
+import { db } from "@coredesk/db"
+import { dispatchPending } from "@coredesk/events"
+import { setFeatures } from "@coredesk/features"
 import {
   createLocation,
   createProduct,
   listLocations,
   listProducts,
   receiveStock,
-} from "@templates/inventory"
+} from "@coredesk/inventory"
 import {
   addStation,
   changeCard,
@@ -32,7 +32,7 @@ import {
   shopAccess,
   shopSetup,
   workOrderForLowStock,
-} from "@templates/production"
+} from "@coredesk/production"
 import { sql } from "drizzle-orm"
 import { expect, it, vi } from "vitest"
 import { saveSetupAction } from "@/app/actions/business-setup"

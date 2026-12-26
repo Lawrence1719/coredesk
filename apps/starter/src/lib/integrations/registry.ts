@@ -1,6 +1,6 @@
 import "server-only"
 import { createHash, randomBytes } from "node:crypto"
-import { db, type Transaction } from "@templates/db"
+import { db, type Transaction } from "@coredesk/db"
 import {
   auditLog,
   businessEvent,
@@ -8,9 +8,9 @@ import {
   integrationDelivery,
   integrationOrder,
   salesOrder,
-} from "@templates/db/schema"
-import { EVENT_TYPES } from "@templates/events/definitions"
-import { getFeatures, isOrgOwner } from "@templates/features"
+} from "@coredesk/db/schema"
+import { EVENT_TYPES } from "@coredesk/events/definitions"
+import { getFeatures, isOrgOwner } from "@coredesk/features"
 import { and, desc, eq, isNull, sql } from "drizzle-orm"
 import { z } from "zod"
 import { eventModules, fixedScopes, kinds } from "./catalog"

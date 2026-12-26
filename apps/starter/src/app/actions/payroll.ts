@@ -1,7 +1,7 @@
 "use server"
 
-import { AuthError } from "@templates/auth/guards"
-import { changePayroll, HrError, type PayrollCommand } from "@templates/hr"
+import { AuthError } from "@coredesk/auth/guards"
+import { changePayroll, HrError, type PayrollCommand } from "@coredesk/hr"
 import { isMaintenanceError, paused } from "@/lib/maintenance-error"
 import { requireModulePermission } from "@/lib/module-access"
 

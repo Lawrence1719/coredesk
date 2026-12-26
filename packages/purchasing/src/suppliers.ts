@@ -1,7 +1,7 @@
 import "server-only"
 
-import { audit } from "@templates/audit"
-import { db, type TableParams, tableWindow } from "@templates/db"
+import { audit } from "@coredesk/audit"
+import { db, type TableParams, tableWindow } from "@coredesk/db"
 import {
   customer,
   hrDepartment,
@@ -10,8 +10,8 @@ import {
   purchaseOrder,
   supplierPrice,
   supplierProfile,
-} from "@templates/db/schema"
-import { siteFilter } from "@templates/db/scope"
+} from "@coredesk/db/schema"
+import { siteFilter } from "@coredesk/db/scope"
 import { and, asc, eq, ilike, inArray, sql } from "drizzle-orm"
 
 import { type SupplierInput, supplierInputSchema, supplierPriceInputSchema } from "./definitions"

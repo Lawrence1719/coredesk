@@ -4,7 +4,7 @@ import { organization, user } from "./auth"
 
 /**
  * Which modules and options a business uses. Stored as one JSON document per
- * organization and merged over defaults in code (`@templates/features`), so
+ * organization and merged over defaults in code (`@coredesk/features`), so
  * new options can be added without a migration.
  */
 export const orgFeatures = pgTable("org_features", {

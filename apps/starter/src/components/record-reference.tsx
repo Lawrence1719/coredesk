@@ -1,6 +1,6 @@
 "use client"
 
-import { toast } from "@templates/ui/toast"
+import { toast } from "@coredesk/ui/toast"
 import { Copy } from "lucide-react"
 
 /** Legacy records may have no staff-facing code. Never fall back to their private ID. */

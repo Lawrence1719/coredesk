@@ -1,5 +1,5 @@
-import { audit, auditFilterSchema, exportAuditCsv } from "@templates/audit"
-import { AuthError, requirePermission } from "@templates/auth/guards"
+import { audit, auditFilterSchema, exportAuditCsv } from "@coredesk/audit"
+import { AuthError, requirePermission } from "@coredesk/auth/guards"
 import { spreadsheetResponse } from "@/lib/spreadsheet-export"
 
 export async function GET(request: Request) {

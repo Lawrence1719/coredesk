@@ -1,6 +1,6 @@
-import { AuthError } from "@templates/auth/guards"
-import { SOURCE_LABELS } from "@templates/ledger"
-import { parseRange } from "@templates/reports"
+import { AuthError } from "@coredesk/auth/guards"
+import { SOURCE_LABELS } from "@coredesk/ledger"
+import { parseRange } from "@coredesk/reports"
 import { spreadsheetResponse } from "@/lib/spreadsheet-export"
 import { financeExport } from "@/lib/workspace-overview"
 

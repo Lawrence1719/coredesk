@@ -37,8 +37,8 @@ Money is integer cents with exact rounding: tax is rounded once per line, so the
 ## Use the pieces
 
 ```ts
-import { computeCart, settlePayments } from "@templates/pos/definitions" // browser-safe
-import { checkout, openShift, refundSale } from "@templates/pos" // server
+import { computeCart, settlePayments } from "@coredesk/pos/definitions" // browser-safe
+import { checkout, openShift, refundSale } from "@coredesk/pos" // server
 
 await openShift(ctx, registerId, { openingFloat: "100" })
 const { sale, changeCents } = await checkout(ctx, {
@@ -66,7 +66,7 @@ const { sale, changeCents } = await checkout(ctx, {
 
 ## Setup
 
-`pnpm --filter @templates/db db:migrate` creates the tables and triggers. The starter uses Auth, Audit log and Notifications. POS can run without Inventory, CRM, HR, Tasks, Memberships or Invoicing. Use [the catalog](../catalog) for non-stock items. A host selling tracked products must install the stock connector, as in [the starter](../../apps/starter/src/lib/retail.ts). Checkout refuses tracked lines without the connector or a location. See [isolated workflows](../core).
+`pnpm --filter @coredesk/db db:migrate` creates the tables and triggers. The starter uses Auth, Audit log and Notifications. POS can run without Inventory, CRM, HR, Tasks, Memberships or Invoicing. Use [the catalog](../catalog) for non-stock items. A host selling tracked products must install the stock connector, as in [the starter](../../apps/starter/src/lib/retail.ts). Checkout refuses tracked lines without the connector or a location. See [isolated workflows](../core).
 
 ## Optional POS accounting
 

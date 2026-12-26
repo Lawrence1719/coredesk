@@ -1,5 +1,5 @@
-import { AuthError } from "@templates/auth/guards"
-import { payKinds, payLabels } from "@templates/hr/definitions"
+import { AuthError } from "@coredesk/auth/guards"
+import { payKinds, payLabels } from "@coredesk/hr/definitions"
 import { payrollReview } from "@/lib/payroll"
 import { spreadsheetResponse } from "@/lib/spreadsheet-export"
 

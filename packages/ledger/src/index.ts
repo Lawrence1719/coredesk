@@ -1,13 +1,13 @@
 import "server-only"
 
-import { db } from "@templates/db"
+import { db } from "@coredesk/db"
 import {
   MONEY_IN_SOURCES,
   MONEY_OUT_SOURCES,
   MONEY_SOURCES,
   type MoneySource,
   moneyEntry,
-} from "@templates/db/schema"
+} from "@coredesk/db/schema"
 import { and, desc, eq, inArray, sql } from "drizzle-orm"
 
 export { MONEY_IN_SOURCES, MONEY_OUT_SOURCES, MONEY_SOURCES, type MoneySource }

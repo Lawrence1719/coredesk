@@ -1,6 +1,6 @@
 "use client"
 
-import { EmptyState, ErrorState, LoadingState } from "@templates/ui/states"
+import { EmptyState, ErrorState, LoadingState } from "@coredesk/ui/states"
 import { CalendarDays } from "lucide-react"
 import { useEffect, useState } from "react"
 

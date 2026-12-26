@@ -1,8 +1,8 @@
 "use server"
 
-import { AuthError, can } from "@templates/auth/guards"
-import type { Permissions } from "@templates/auth/permissions"
-import { InvoiceError } from "@templates/invoicing"
+import { AuthError, can } from "@coredesk/auth/guards"
+import type { Permissions } from "@coredesk/auth/permissions"
+import { InvoiceError } from "@coredesk/invoicing"
 import {
   type CheckInResult,
   cancelMembership,
@@ -24,7 +24,7 @@ import {
   startMembership,
   updateMembershipSettings,
   voidCheckIn,
-} from "@templates/memberships"
+} from "@coredesk/memberships"
 import { flushEventsLater } from "@/lib/events"
 import { isMaintenanceError, paused } from "@/lib/maintenance-error"
 import { requireModulePermission } from "@/lib/module-access"

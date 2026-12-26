@@ -27,7 +27,7 @@ Uploads and downloads for any organization, stored on S3-compatible storage (or 
 Upload from any server code:
 
 ```ts
-import { uploadFile } from "@templates/files"
+import { uploadFile } from "@coredesk/files"
 
 const f = await uploadFile(ctx, {
   name: file.name,
@@ -48,5 +48,5 @@ Reuse the dropzone on any page: `<FileDropzone maxBytes={MAX_FILE_BYTES} attachT
 
 ## Setup
 
-1. `pnpm --filter @templates/db db:migrate`
+1. `pnpm --filter @coredesk/db db:migrate`
 2. For production storage, set `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` (and `S3_REGION`) in `.env`

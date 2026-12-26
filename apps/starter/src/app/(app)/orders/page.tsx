@@ -1,5 +1,5 @@
-import { can, requirePermission } from "@templates/auth/guards"
-import { moduleEnabled } from "@templates/features"
+import { can, requirePermission } from "@coredesk/auth/guards"
+import { moduleEnabled } from "@coredesk/features"
 import {
   formatMoney,
   listOrders,
@@ -7,9 +7,9 @@ import {
   orderSummary,
   STATUS_LABELS,
   today,
-} from "@templates/orders"
-import { PageHeader } from "@templates/ui/card"
-import { cn } from "@templates/ui/cn"
+} from "@coredesk/orders"
+import { PageHeader } from "@coredesk/ui/card"
+import { cn } from "@coredesk/ui/cn"
 import { Plus } from "lucide-react"
 import type { Metadata } from "next"
 import Link from "next/link"

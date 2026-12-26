@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto"
 import { readFileSync } from "node:fs"
-import { planModules } from "@templates/core/modules"
-import { db } from "@templates/db"
-import { auditLog, moneyEntry, payrollRun } from "@templates/db/schema"
-import { setFeatures } from "@templates/features"
+import { planModules } from "@coredesk/core/modules"
+import { db } from "@coredesk/db"
+import { auditLog, moneyEntry, payrollRun } from "@coredesk/db/schema"
+import { setFeatures } from "@coredesk/features"
 import {
   addTimeEntry,
   createEmployee,
@@ -11,7 +11,7 @@ import {
   today,
   updateEmployee,
   weekStart,
-} from "@templates/hr"
+} from "@coredesk/hr"
 import { eq, sql } from "drizzle-orm"
 import postgres from "postgres"
 import { expect, it } from "vitest"

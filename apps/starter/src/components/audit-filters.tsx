@@ -1,8 +1,8 @@
 "use client"
 
-import { Button } from "@templates/ui/button"
-import { DateRangePicker } from "@templates/ui/date-picker"
-import { Select } from "@templates/ui/form"
+import { Button } from "@coredesk/ui/button"
+import { DateRangePicker } from "@coredesk/ui/date-picker"
+import { Select } from "@coredesk/ui/form"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 
 const input =

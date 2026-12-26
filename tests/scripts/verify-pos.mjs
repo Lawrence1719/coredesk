@@ -1,9 +1,9 @@
 import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
-import { catalogPage, changeCatalogItem, createCatalogItem } from "@templates/catalog"
-import { db } from "@templates/db"
-import { moneyEntry, posJournal, posJournalLine } from "@templates/db/schema"
-import { setFeatures } from "@templates/features"
+import { catalogPage, changeCatalogItem, createCatalogItem } from "@coredesk/catalog"
+import { db } from "@coredesk/db"
+import { moneyEntry, posJournal, posJournalLine } from "@coredesk/db/schema"
+import { setFeatures } from "@coredesk/features"
 import {
   checkout,
   closeShift,
@@ -16,7 +16,7 @@ import {
   saveRegister,
   shiftReport,
   tillCatalog,
-} from "@templates/pos"
+} from "@coredesk/pos"
 import { context, disconnect, review } from "./fixture.mjs"
 
 const ctx = await context("pos")

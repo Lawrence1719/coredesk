@@ -7,7 +7,7 @@
 ## Evidence
 
 - Before changes: 398 tests passed in 25 files. Five new cases then reproduced the disabled receipt, disabled shift, unguarded stock write, sole-owner review and missing-step problems against the original implementation.
-- After changes: `pnpm --filter @templates/tests test` passed 409 tests in 26 files. `pnpm typecheck` passed all 29 tasks. `pnpm lint` and `pnpm --filter @templates/starter build` passed.
+- After changes: `pnpm --filter @coredesk/tests test` passed 409 tests in 26 files. `pnpm typecheck` passed all 29 tasks. `pnpm lint` and `pnpm --filter @coredesk/starter build` passed.
 - [Test bootstrap](../../tests/setup/global.ts) recreates its target database. Run only with a dedicated disposable test database. The [module action tests](../../tests/integration/module-access.test.ts) use real auth and PostgreSQL; the Next.js post-response scheduler is stubbed. These are not browser or production-permission tests.
 
 | Boundary               | Evidence and result                                                                                                                                                                                                                                                                                                                                                            |

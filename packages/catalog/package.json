@@ -1,5 +1,5 @@
 {
-  "name": "@templates/catalog",
+  "name": "@coredesk/catalog",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -11,15 +11,15 @@
     "typecheck": "tsc"
   },
   "dependencies": {
-    "@templates/audit": "workspace:*",
-    "@templates/core": "workspace:*",
-    "@templates/db": "workspace:*",
+    "@coredesk/audit": "workspace:*",
+    "@coredesk/core": "workspace:*",
+    "@coredesk/db": "workspace:*",
     "drizzle-orm": "catalog:",
     "server-only": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@templates/config": "workspace:*",
+    "@coredesk/config": "workspace:*",
     "@types/node": "catalog:",
     "typescript": "catalog:"
   }

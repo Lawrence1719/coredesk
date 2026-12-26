@@ -6,12 +6,12 @@ import {
   type FieldType,
   type FormSettings,
   fieldIdFrom,
-} from "@templates/forms/definitions"
-import { Button } from "@templates/ui/button"
-import { Card } from "@templates/ui/card"
-import { confirm } from "@templates/ui/confirm"
-import { Dropdown, DropdownContent, DropdownItem, DropdownTrigger } from "@templates/ui/dropdown"
-import { Select, Field as TextField } from "@templates/ui/form"
+} from "@coredesk/forms/definitions"
+import { Button } from "@coredesk/ui/button"
+import { Card } from "@coredesk/ui/card"
+import { confirm } from "@coredesk/ui/confirm"
+import { Dropdown, DropdownContent, DropdownItem, DropdownTrigger } from "@coredesk/ui/dropdown"
+import { Select, Field as TextField } from "@coredesk/ui/form"
 import { ArrowDown, ArrowUp, Check, Copy, ExternalLink, Plus, Trash2 } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"

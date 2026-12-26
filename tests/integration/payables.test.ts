@@ -3,13 +3,13 @@
  * two-way, three-way), holds, approval, payments into the money ledger,
  * supplier credits, and what's owed by age.
  */
-import { createRule, decide } from "@templates/approvals"
-import { db } from "@templates/db"
-import { moneyEntry, supplierBill, supplierBillLine, supplierCredit } from "@templates/db/schema"
-import { clearSubscribers, dispatchPending, subscribe } from "@templates/events"
-import { setFeatures } from "@templates/features"
-import { createLocation, createProduct } from "@templates/inventory"
-import { moneyFlow } from "@templates/ledger"
+import { createRule, decide } from "@coredesk/approvals"
+import { db } from "@coredesk/db"
+import { moneyEntry, supplierBill, supplierBillLine, supplierCredit } from "@coredesk/db/schema"
+import { clearSubscribers, dispatchPending, subscribe } from "@coredesk/events"
+import { setFeatures } from "@coredesk/features"
+import { createLocation, createProduct } from "@coredesk/inventory"
+import { moneyFlow } from "@coredesk/ledger"
 import {
   addDays,
   applyCredit,
@@ -26,7 +26,7 @@ import {
   submitBill,
   updateBill,
   voidBill,
-} from "@templates/payables"
+} from "@coredesk/payables"
 import {
   createOrder,
   createSupplier,
@@ -35,7 +35,7 @@ import {
   receiveGoods,
   returnToSupplier,
   submitOrder,
-} from "@templates/purchasing"
+} from "@coredesk/purchasing"
 import { and, eq } from "drizzle-orm"
 import { afterEach, describe, expect, it } from "vitest"
 

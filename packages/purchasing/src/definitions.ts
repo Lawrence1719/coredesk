@@ -5,8 +5,8 @@ import {
   lineAmount,
   parseMoney,
   parseStockQuantity as parseQuantity,
-} from "@templates/core"
-import { addressInput, withAddress } from "@templates/db/address"
+} from "@coredesk/core"
+import { addressInput, withAddress } from "@coredesk/db/address"
 import { z } from "zod"
 
 export { CURRENCIES, formatMoney, formatQuantity }

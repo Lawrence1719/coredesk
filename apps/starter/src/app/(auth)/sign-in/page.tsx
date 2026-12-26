@@ -1,4 +1,4 @@
-import { demoEmail, demoOrgId } from "@templates/auth"
+import { demoEmail, demoOrgId } from "@coredesk/auth"
 import { Suspense } from "react"
 
 import { AuthForm } from "@/components/auth-form"

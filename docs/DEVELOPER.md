@@ -42,7 +42,7 @@ The versions below are the **25 December 2026 baseline**, not a claim about upst
 - Resolve membership server-side. Scope reads, joins, writes, exports and background jobs by organization and applicable site. Recheck at execution, including after approval. Do not treat an enabled module, a visible link or a client-provided ID as authorization.
 - Keep money in integer minor units with the currency and quantities in the service’s declared scale. Use the business time zone for reporting days. Never sum across currencies. The cash ledger is not a double-entry general ledger.
 - Put state changes and dependent movements in the same transaction. Use conditional updates, locks or appropriate unique constraints for concurrent writers. Emit events in the originating transaction. Handlers may run more than once; recheck current policy and make effects idempotent.
-- Change the [schema exports](../packages/db/src/schema/index.ts), generate a migration with `pnpm --filter @templates/db db:generate` against development configuration, inspect the SQL and include required constraints or triggers. Preserve applied migrations. Test a clean install, an upgrade from a restored copy and a second startup. See [upgrade rules](UPGRADES.md#database-changes).
+- Change the [schema exports](../packages/db/src/schema/index.ts), generate a migration with `pnpm --filter @coredesk/db db:generate` against development configuration, inspect the SQL and include required constraints or triggers. Preserve applied migrations. Test a clean install, an upgrade from a restored copy and a second startup. See [upgrade rules](UPGRADES.md#database-changes).
 
 ## Reuse the interface
 

@@ -1,5 +1,5 @@
-import { can, requirePermission } from "@templates/auth/guards"
-import { today } from "@templates/core"
+import { can, requirePermission } from "@coredesk/auth/guards"
+import { today } from "@coredesk/core"
 import {
   due,
   formatMoney,
@@ -8,9 +8,9 @@ import {
   listCredits,
   METHOD_LABELS,
   PAYABLE,
-} from "@templates/payables"
-import { supplierOptions } from "@templates/purchasing"
-import { Card, PageHeader } from "@templates/ui/card"
+} from "@coredesk/payables"
+import { supplierOptions } from "@coredesk/purchasing"
+import { Card, PageHeader } from "@coredesk/ui/card"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound, redirect } from "next/navigation"

@@ -1,4 +1,4 @@
-import { type InvoiceState, STATE_LABELS } from "@templates/invoicing/definitions"
+import { type InvoiceState, STATE_LABELS } from "@coredesk/invoicing/definitions"
 import { BusinessStatus } from "@/components/business-status"
 
 export { formatDay } from "@/lib/documents"

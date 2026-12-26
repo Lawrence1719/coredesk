@@ -1,7 +1,7 @@
 import "server-only"
 
-import { db } from "@templates/db"
-import { auditLog } from "@templates/db/schema"
+import { db } from "@coredesk/db"
+import { auditLog } from "@coredesk/db/schema"
 import { headers } from "next/headers"
 
 export type AuditActor = { id: string; name?: string | null; email?: string | null } | null

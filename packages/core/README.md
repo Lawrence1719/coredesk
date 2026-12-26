@@ -1,6 +1,6 @@
 # Shared core
 
-Browser-safe TypeScript with no runtime dependencies. Import calculations from `@templates/core` and module metadata from `@templates/core/modules`. No database, framework, auth or business module is loaded.
+Browser-safe TypeScript with no runtime dependencies. Import calculations from `@coredesk/core` and module metadata from `@coredesk/core/modules`. No database, framework, auth or business module is loaded.
 
 ## Calculations
 
@@ -12,10 +12,10 @@ Browser-safe TypeScript with no runtime dependencies. Import calculations from `
 ## Planning an installation
 
 ```ts
-import { integrationEnabled, planModules } from "@templates/core/modules"
+import { integrationEnabled, planModules } from "@coredesk/core/modules"
 
 const shop = planModules(["pos", "inventory"])
-shop.packages // ["@templates/pos", "@templates/inventory"]
+shop.packages // ["@coredesk/pos", "@coredesk/inventory"]
 shop.modules.tasks // false
 integrationEnabled(shop.modules, "pos.stock") // true
 integrationEnabled(shop.modules, "inventory.reorders") // false
@@ -31,7 +31,7 @@ For an optional connection, follow `POS_STOCK` in the [module catalog](./src/mod
 
 ## Business presets
 
-Use `planPreset("shop")` from `@templates/core/modules` for the same deployment plan used by the host. Set **one** server setting: `TEMPLATES_PRESET` for a named plan, or `TEMPLATES_MODULES` for a custom comma-separated selection. Neither setting modifies saved tenant preferences or grants access. With neither set the full starter is available. An unknown preset fails at startup.
+Use `planPreset("shop")` from `@coredesk/core/modules` for the same deployment plan used by the host. Set **one** server setting: `TEMPLATES_PRESET` for a named plan, or `TEMPLATES_MODULES` for a custom comma-separated selection. Neither setting modifies saved tenant preferences or grants access. With neither set the full starter is available. An unknown preset fails at startup.
 
 | Preset         | Selected business modules                                         |
 | -------------- | ----------------------------------------------------------------- |
@@ -73,6 +73,6 @@ The first checks each pilot with its planned business dependencies. The second g
 node --experimental-strip-types tests/scripts/check-pilots.mjs --standalone --workflows
 ```
 
-The runner provisions randomly named databases, checks that unrelated tables are absent, runs the workflows and drops only those databases. It never resets the named test database. The [schema selector](../db/pilot-schema.mjs) exposes `pilotSchema("inventory")`, `pilotSchema("pos")` and `pilotSchema("shop")` through `@templates/db/pilot-schema`. It returns the ordered statements from the migration files for **empty pilot databases only**, not an upgrade or full-app migration runner. Use a single transaction as in the [initializer](../../scripts/standalone/init.mjs). The shared database package still ships TypeScript definitions for other modules; the pilot databases do not install those tables.
+The runner provisions randomly named databases, checks that unrelated tables are absent, runs the workflows and drops only those databases. It never resets the named test database. The [schema selector](../db/pilot-schema.mjs) exposes `pilotSchema("inventory")`, `pilotSchema("pos")` and `pilotSchema("shop")` through `@coredesk/db/pilot-schema`. It returns the ordered statements from the migration files for **empty pilot databases only**, not an upgrade or full-app migration runner. Use a single transaction as in the [initializer](../../scripts/standalone/init.mjs). The shared database package still ships TypeScript definitions for other modules; the pilot databases do not install those tables.
 
 Generated workspaces set their own preset when loading the service entry point. The starter is a full-suite host, not an independently packaged frontend. See [verified behavior and limitations](../../docs/design/VERIFICATION.md).

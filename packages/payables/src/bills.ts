@@ -5,9 +5,9 @@ import {
   cancelApproval,
   matchesDecision,
   submitForApproval,
-} from "@templates/approvals"
-import { audit } from "@templates/audit"
-import { db, type TableParams, tableWindow } from "@templates/db"
+} from "@coredesk/approvals"
+import { audit } from "@coredesk/audit"
+import { db, type TableParams, tableWindow } from "@coredesk/db"
 import {
   customer,
   product,
@@ -20,9 +20,9 @@ import {
   supplierCreditApplication,
   supplierPayment,
   user,
-} from "@templates/db/schema"
-import { emit } from "@templates/events"
-import { getFeatures } from "@templates/features"
+} from "@coredesk/db/schema"
+import { emit } from "@coredesk/events"
+import { getFeatures } from "@coredesk/features"
 import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm"
 
 import {

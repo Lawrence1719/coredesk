@@ -1,4 +1,4 @@
-import { EmptyState } from "@templates/ui/states"
+import { EmptyState } from "@coredesk/ui/states"
 
 const rtf = new Intl.RelativeTimeFormat("en", { numeric: "auto" })
 

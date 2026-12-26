@@ -61,9 +61,9 @@ jobs:
         run: pnpm check:stack
       - name: Apply migrations and verify a second startup
         run: |
-          pnpm --filter @templates/db db:migrate
-          pnpm --filter @templates/db db:migrate
-          pnpm --filter @templates/db db:verify
+          pnpm --filter @coredesk/db db:migrate
+          pnpm --filter @coredesk/db db:migrate
+          pnpm --filter @coredesk/db db:verify
       - name: Lint
         run: pnpm lint
       - name: Typecheck
@@ -71,7 +71,7 @@ jobs:
       - name: Test
         run: pnpm test
       - name: Rehearse Production upgrade and restore on disposable PostgreSQL 17
-        run: pnpm --filter @templates/tests run pilot:production
+        run: pnpm --filter @coredesk/tests run pilot:production
       - name: Standalone Inventory and POS workflows
         env:
           TEST_DATABASE_URL: postgres://templates:templates@localhost:5432/pilots_test

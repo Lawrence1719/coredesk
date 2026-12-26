@@ -37,8 +37,8 @@ pnpm check:stack
 pnpm lint
 pnpm typecheck
 # Only after configuring isolated DATABASE_URL and TEST_DATABASE_URL:
-pnpm --filter @templates/db db:migrate
-pnpm --filter @templates/db db:migrate
+pnpm --filter @coredesk/db db:migrate
+pnpm --filter @coredesk/db db:migrate
 pnpm test
 node --experimental-strip-types tests/scripts/check-pilots.mjs --standalone --workflows
 pnpm build

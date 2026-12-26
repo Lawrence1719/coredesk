@@ -1,9 +1,9 @@
 "use client"
 
-import { Button } from "@templates/ui/button"
-import { Card } from "@templates/ui/card"
-import { ActionForm, Choice, ErrorText, FormActions, Input, SubmitButton } from "@templates/ui/form"
-import { toast } from "@templates/ui/toast"
+import { Button } from "@coredesk/ui/button"
+import { Card } from "@coredesk/ui/card"
+import { ActionForm, Choice, ErrorText, FormActions, Input, SubmitButton } from "@coredesk/ui/form"
+import { toast } from "@coredesk/ui/toast"
 import { useRouter } from "next/navigation"
 import { useState, useTransition } from "react"
 import { saveCatalogFieldsAction } from "@/app/actions/custom-fields"

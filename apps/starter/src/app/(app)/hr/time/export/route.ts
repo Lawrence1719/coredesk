@@ -1,6 +1,6 @@
-import { AuthError } from "@templates/auth/guards"
-import { timesheetCsv } from "@templates/hr"
-import { isDay } from "@templates/hr/definitions"
+import { AuthError } from "@coredesk/auth/guards"
+import { timesheetCsv } from "@coredesk/hr"
+import { isDay } from "@coredesk/hr/definitions"
 import { requireModulePermission } from "@/lib/module-access"
 import { spreadsheetResponse } from "@/lib/spreadsheet-export"
 

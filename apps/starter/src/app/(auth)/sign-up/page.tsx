@@ -1,4 +1,4 @@
-import { demoOrgId } from "@templates/auth"
+import { demoOrgId } from "@coredesk/auth"
 import { redirect } from "next/navigation"
 import { Suspense } from "react"
 

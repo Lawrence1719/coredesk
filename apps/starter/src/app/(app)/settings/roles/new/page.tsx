@@ -1,7 +1,7 @@
-import { PRESET_ROLES } from "@templates/auth/catalog"
-import { requirePermission } from "@templates/auth/guards"
-import { myPermissions } from "@templates/auth/roles"
-import { Card, PageHeader } from "@templates/ui/card"
+import { PRESET_ROLES } from "@coredesk/auth/catalog"
+import { requirePermission } from "@coredesk/auth/guards"
+import { myPermissions } from "@coredesk/auth/roles"
+import { Card, PageHeader } from "@coredesk/ui/card"
 import type { Metadata } from "next"
 import { redirect } from "next/navigation"
 

@@ -2,9 +2,9 @@ import "server-only"
 
 import { createHash, randomUUID } from "node:crypto"
 
-import { audit } from "@templates/audit"
-import { db } from "@templates/db"
-import { type FileRecord, file, user } from "@templates/db/schema"
+import { audit } from "@coredesk/audit"
+import { db } from "@coredesk/db"
+import { type FileRecord, file, user } from "@coredesk/db/schema"
 import { and, desc, eq, inArray, type SQL } from "drizzle-orm"
 import { z } from "zod"
 

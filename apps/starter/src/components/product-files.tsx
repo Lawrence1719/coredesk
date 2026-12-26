@@ -1,8 +1,8 @@
 "use client"
 
-import { ACCEPT, detectType, formatBytes } from "@templates/files/client"
-import { Button } from "@templates/ui/button"
-import { FilePicker } from "@templates/ui/file-picker"
+import { ACCEPT, detectType, formatBytes } from "@coredesk/files/client"
+import { Button } from "@coredesk/ui/button"
+import { FilePicker } from "@coredesk/ui/file-picker"
 import { ImagePlus, Paperclip, X } from "lucide-react"
 import { useEffect, useState } from "react"
 import { uploadRecordFile } from "./files"

@@ -1,10 +1,10 @@
 import "@/lib/retail"
 import { randomUUID } from "node:crypto"
 import { readFileSync } from "node:fs"
-import { planModules } from "@templates/core/modules"
-import { db } from "@templates/db"
-import { setFeatures } from "@templates/features"
-import { createLocation, createProduct, receiveStock } from "@templates/inventory"
+import { planModules } from "@coredesk/core/modules"
+import { db } from "@coredesk/db"
+import { setFeatures } from "@coredesk/features"
+import { createLocation, createProduct, receiveStock } from "@coredesk/inventory"
 import {
   checkout,
   getSale,
@@ -12,8 +12,8 @@ import {
   refundSale,
   saveRegister,
   updatePosSettings,
-} from "@templates/pos"
-import { parseRange } from "@templates/reports"
+} from "@coredesk/pos"
+import { parseRange } from "@coredesk/reports"
 import { sql } from "drizzle-orm"
 import { expect, it } from "vitest"
 import { posPerformance } from "@/lib/pos-performance"

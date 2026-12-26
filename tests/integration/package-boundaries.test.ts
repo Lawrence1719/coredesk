@@ -17,7 +17,7 @@ it("keeps packages portable, acyclic and consistent with their dependency manife
     const manifest = JSON.parse(readFileSync(join(base, "package.json"), "utf8"))
     const name: string = manifest.name
     const declared = new Set(
-      Object.keys(manifest.dependencies ?? {}).filter((key) => key.startsWith("@templates/")),
+      Object.keys(manifest.dependencies ?? {}).filter((key) => key.startsWith("@coredesk/")),
     )
     const used = new Set<string>()
     graph.set(name, used)
@@ -35,7 +35,7 @@ it("keeps packages portable, acyclic and consistent with their dependency manife
         ) {
           errors.push(`${name}/src/${file}: import crosses the package boundary: ${spec}`)
         }
-        if (!spec.startsWith("@templates/")) continue
+        if (!spec.startsWith("@coredesk/")) continue
         const dep = spec.split("/").slice(0, 2).join("/")
         if (dep === name) continue
         used.add(dep)

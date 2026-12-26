@@ -1,9 +1,9 @@
-import { planModules } from "@templates/core/modules"
-import { createCustomer } from "@templates/crm"
-import { db } from "@templates/db"
-import { auditLog } from "@templates/db/schema"
-import { setFeatures } from "@templates/features"
-import { createEmployee, directory } from "@templates/hr"
+import { planModules } from "@coredesk/core/modules"
+import { createCustomer } from "@coredesk/crm"
+import { db } from "@coredesk/db"
+import { auditLog } from "@coredesk/db/schema"
+import { setFeatures } from "@coredesk/features"
+import { createEmployee, directory } from "@coredesk/hr"
 import {
   createLocation,
   createProduct,
@@ -11,8 +11,8 @@ import {
   listProducts,
   movementsCsv,
   receiveStock,
-} from "@templates/inventory"
-import { createSupplier, listSuppliers } from "@templates/purchasing"
+} from "@coredesk/inventory"
+import { createSupplier, listSuppliers } from "@coredesk/purchasing"
 import { and, eq } from "drizzle-orm"
 import { expect, it, vi } from "vitest"
 import { GET } from "@/app/(app)/customers/export/route"

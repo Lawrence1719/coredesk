@@ -1,4 +1,4 @@
-import { listDepartments, listEmployees, memberOptions } from "@templates/hr"
+import { listDepartments, listEmployees, memberOptions } from "@coredesk/hr"
 
 /** Pickers for the employee form. */
 export async function employeeFormOptions(orgId: string, selfId: string | null) {

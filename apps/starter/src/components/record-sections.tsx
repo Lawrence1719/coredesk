@@ -1,6 +1,6 @@
 "use client"
 
-import { type RecordPanels, RecordTabs } from "@templates/ui/record-tabs"
+import { type RecordPanels, RecordTabs } from "@coredesk/ui/record-tabs"
 import { useSearchParams } from "next/navigation"
 
 /** Native history keeps local form state, the current query and Back/Forward behavior. */

@@ -1,6 +1,6 @@
 import "server-only"
 
-import { can } from "@templates/auth/guards"
+import { can } from "@coredesk/auth/guards"
 
 import type { NavGroup } from "./types"
 

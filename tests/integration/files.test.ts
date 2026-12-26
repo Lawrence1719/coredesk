@@ -2,7 +2,7 @@ import { mkdtemp, readdir, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
 
-import { auditFilterSchema, listAuditLog } from "@templates/audit"
+import { auditFilterSchema, listAuditLog } from "@coredesk/audit"
 import {
   contentDisposition,
   deleteFile,
@@ -15,7 +15,7 @@ import {
   sanitizeName,
   setStorage,
   uploadFile,
-} from "@templates/files"
+} from "@coredesk/files"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 
 import { addMember, newOrgOwner } from "../setup/client"

@@ -39,4 +39,4 @@ What the business owes suppliers: supplier bills checked against purchase orders
 
 ## Setup
 
-`pnpm --filter @templates/db db:migrate` creates the tables. It needs Purchasing, the money ledger, Approvals, Business features, Business events and Audit.
+`pnpm --filter @coredesk/db db:migrate` creates the tables. It needs Purchasing, the money ledger, Approvals, Business features, Business events and Audit.

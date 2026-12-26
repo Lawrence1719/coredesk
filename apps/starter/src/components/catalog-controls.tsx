@@ -1,9 +1,9 @@
 "use client"
 
-import type { CatalogChange } from "@templates/catalog/definitions"
-import { centsToInput, formatMoney, parseMoney } from "@templates/pos/definitions"
-import { Button } from "@templates/ui/button"
-import { ConfirmButton, confirmForm } from "@templates/ui/confirm"
+import type { CatalogChange } from "@coredesk/catalog/definitions"
+import { centsToInput, formatMoney, parseMoney } from "@coredesk/pos/definitions"
+import { Button } from "@coredesk/ui/button"
+import { ConfirmButton, confirmForm } from "@coredesk/ui/confirm"
 import {
   ActionForm,
   CancelButton,
@@ -12,9 +12,9 @@ import {
   Input,
   SubmitButton,
   Textarea,
-} from "@templates/ui/form"
-import { Dialog, DialogTrigger, ModalContent } from "@templates/ui/sheet"
-import { toast } from "@templates/ui/toast"
+} from "@coredesk/ui/form"
+import { Dialog, DialogTrigger, ModalContent } from "@coredesk/ui/sheet"
+import { toast } from "@coredesk/ui/toast"
 import { Archive, Pencil, Undo2 } from "lucide-react"
 import { useState } from "react"
 import { changeCatalogItemAction, type PosResult } from "@/app/actions/pos"

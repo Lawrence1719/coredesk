@@ -1,5 +1,5 @@
 {
-  "name": "@templates/audit",
+  "name": "@coredesk/audit",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -10,14 +10,14 @@
     "typecheck": "tsc"
   },
   "dependencies": {
-    "@templates/db": "workspace:*",
+    "@coredesk/db": "workspace:*",
     "drizzle-orm": "catalog:",
     "next": "catalog:",
     "server-only": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@templates/config": "workspace:*",
+    "@coredesk/config": "workspace:*",
     "@types/node": "catalog:",
     "typescript": "catalog:"
   }

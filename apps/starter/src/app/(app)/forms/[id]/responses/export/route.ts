@@ -1,5 +1,5 @@
-import { AuthError } from "@templates/auth/guards"
-import { FormError, submissionsCsv } from "@templates/forms"
+import { AuthError } from "@coredesk/auth/guards"
+import { FormError, submissionsCsv } from "@coredesk/forms"
 import { requireModulePermission } from "@/lib/module-access"
 import { spreadsheetResponse } from "@/lib/spreadsheet-export"
 

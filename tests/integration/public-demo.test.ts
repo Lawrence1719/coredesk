@@ -1,14 +1,7 @@
-import { demoEmail, demoPermissions, demoRole } from "@templates/auth/demo-policy"
-import { can, getSession } from "@templates/auth/guards"
-import { db } from "@templates/db"
-import {
-  account,
-  member,
-  organization,
-  organizationRole,
-  session,
-  user,
-} from "@templates/db/schema"
+import { demoEmail, demoPermissions, demoRole } from "@coredesk/auth/demo-policy"
+import { can, getSession } from "@coredesk/auth/guards"
+import { db } from "@coredesk/db"
+import { account, member, organization, organizationRole, session, user } from "@coredesk/db/schema"
 import { eq } from "drizzle-orm"
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 import { TestClient } from "../setup/client"

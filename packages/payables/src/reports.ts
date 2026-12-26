@@ -1,7 +1,7 @@
 import "server-only"
 
-import { db } from "@templates/db"
-import { customer, supplierBill } from "@templates/db/schema"
+import { db } from "@coredesk/db"
+import { customer, supplierBill } from "@coredesk/db/schema"
 import { and, asc, eq, inArray, sql } from "drizzle-orm"
 
 import { AGING_BUCKETS, addDays, agingBucket, due, OWED } from "./definitions"

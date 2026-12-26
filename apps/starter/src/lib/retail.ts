@@ -1,7 +1,7 @@
 import "server-only"
 import "./stock-connector"
-import { connectReorders, formatQuantity } from "@templates/inventory"
-import { announceTask, closeSourceTasks, raiseTask } from "@templates/tasks"
+import { connectReorders, formatQuantity } from "@coredesk/inventory"
+import { announceTask, closeSourceTasks, raiseTask } from "@coredesk/tasks"
 
 connectReorders(async (ctx, p, after) => {
   if (p.reorderPointMilli > 0 && after <= p.reorderPointMilli) {

@@ -1,6 +1,6 @@
 "use client"
 
-import type { Field } from "@templates/forms/definitions"
+import type { Field } from "@coredesk/forms/definitions"
 import { CheckCircle2 } from "lucide-react"
 import { useState } from "react"
 

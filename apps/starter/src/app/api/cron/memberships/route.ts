@@ -1,6 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto"
 
-import { runMembershipJobs } from "@templates/memberships"
+import { runMembershipJobs } from "@coredesk/memberships"
 
 /**
  * Renews auto-renew memberships and emails renewal reminders. Call it from a

@@ -1,5 +1,5 @@
-import { db } from "@templates/db"
-import * as schema from "@templates/db/schema"
+import { db } from "@coredesk/db"
+import * as schema from "@coredesk/db/schema"
 import { betterAuth } from "better-auth"
 import { drizzleAdapter } from "better-auth/adapters/drizzle"
 import { APIError } from "better-auth/api"

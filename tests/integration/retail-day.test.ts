@@ -1,8 +1,8 @@
 import "@/lib/retail"
 import { randomUUID } from "node:crypto"
-import { catalogPage, changeCatalogItem, createCatalogItem } from "@templates/catalog"
-import { planModules } from "@templates/core/modules"
-import { setFeatures } from "@templates/features"
+import { catalogPage, changeCatalogItem, createCatalogItem } from "@coredesk/catalog"
+import { planModules } from "@coredesk/core/modules"
+import { setFeatures } from "@coredesk/features"
 import {
   countStock,
   createLocation,
@@ -10,8 +10,8 @@ import {
   getProduct,
   issueStock,
   receiveStock,
-} from "@templates/inventory"
-import { checkout, getSale, listSales, openShift, saveRegister, tillCatalog } from "@templates/pos"
+} from "@coredesk/inventory"
+import { checkout, getSale, listSales, openShift, saveRegister, tillCatalog } from "@coredesk/pos"
 import { expect, it, vi } from "vitest"
 import { changeCatalogItemAction } from "@/app/actions/pos"
 import { addMember, newOrgOwner } from "../setup/client"

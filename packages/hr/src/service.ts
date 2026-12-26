@@ -1,7 +1,7 @@
 import "server-only"
 
-import { audit } from "@templates/audit"
-import { db, type TableParams, tableWindow } from "@templates/db"
+import { audit } from "@coredesk/audit"
+import { db, type TableParams, tableWindow } from "@coredesk/db"
 import {
   type Employee,
   employee,
@@ -14,9 +14,9 @@ import {
   member,
   timeEntry,
   user,
-} from "@templates/db/schema"
-import { emit } from "@templates/events"
-import { membersWithRole, notify } from "@templates/notifications"
+} from "@coredesk/db/schema"
+import { emit } from "@coredesk/events"
+import { membersWithRole, notify } from "@coredesk/notifications"
 import {
   and,
   asc,

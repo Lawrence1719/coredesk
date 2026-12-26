@@ -1,9 +1,9 @@
 import "server-only"
 
-import { can } from "@templates/auth/guards"
-import { db } from "@templates/db"
-import { file } from "@templates/db/schema"
-import { MAX_FILE_BYTES } from "@templates/files"
+import { can } from "@coredesk/auth/guards"
+import { db } from "@coredesk/db"
+import { file } from "@coredesk/db/schema"
+import { MAX_FILE_BYTES } from "@coredesk/files"
 import { and, desc, eq, inArray } from "drizzle-orm"
 import { deskAccess } from "./desk-access"
 

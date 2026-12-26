@@ -1,14 +1,14 @@
 "use server"
-import { CreationConflict } from "@templates/db/creation"
+import { CreationConflict } from "@coredesk/db/creation"
 import { FieldError, type FieldInput } from "@/lib/custom-fields"
 import { fieldWriter } from "@/lib/custom-record"
 import { isMaintenanceError, paused } from "@/lib/maintenance-error"
 
 import "@/lib/retail"
-import { ApprovalError, ReviewPending } from "@templates/approvals"
+import { ApprovalError, ReviewPending } from "@coredesk/approvals"
 
-import { AuthError } from "@templates/auth/guards"
-import type { Permissions } from "@templates/auth/permissions"
+import { AuthError } from "@coredesk/auth/guards"
+import type { Permissions } from "@coredesk/auth/permissions"
 import {
   type CountInput,
   changeProductStatuses,
@@ -29,7 +29,7 @@ import {
   transferStock,
   updateLocation,
   updateProduct,
-} from "@templates/inventory"
+} from "@coredesk/inventory"
 import { redirect } from "next/navigation"
 import { flushEventsLater } from "@/lib/events"
 import { requireModulePermission } from "@/lib/module-access"

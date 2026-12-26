@@ -1,6 +1,6 @@
 "use client"
 
-import { Button } from "@templates/ui/button"
+import { Button } from "@coredesk/ui/button"
 import { Moon, Sun } from "lucide-react"
 import { ThemeProvider as NextThemes, useTheme } from "next-themes"
 

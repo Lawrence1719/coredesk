@@ -12,14 +12,14 @@ KPI tiles, trend charts, ranked breakdowns and an activity feed — driven by sm
 - **CSV export**: one row per day, one column per metric, formula-safe cells
 - **Built-in metrics** from the auth and audit modules: members (running total), new members, invitations sent, activity, activity by type, most active people
 - **Accessible color**: one validated accent for single-series charts (≥ 3:1 on both themes), separate light and dark steps
-- **Demo data**: `pnpm --filter @templates/starter seed:demo -- you@example.com` creates an org with 90 days of history
+- **Demo data**: `pnpm --filter @coredesk/starter seed:demo -- you@example.com` creates an org with 90 days of history
 
 ## Define a metric
 
 Count rows of any org-scoped table:
 
 ```ts
-import { countMetric } from "@templates/reports/server"
+import { countMetric } from "@coredesk/reports/server"
 
 export const newCustomersMetric = countMetric({
   id: "new-customers",
@@ -33,7 +33,7 @@ export const newCustomersMetric = countMetric({
 Or write `compute` yourself — return the value, the previous period's value and a daily series:
 
 ```ts
-import type { Metric } from "@templates/reports"
+import type { Metric } from "@coredesk/reports"
 
 export const revenueMetric: Metric = {
   id: "revenue",
@@ -59,7 +59,7 @@ add("expenses", "My expenses", expense, eq(expense.submittedBy, ctx.user.id))
 
 The optional `filter` on `countMetric` is ANDed with the organization check for **both** periods. Use a site predicate on the actual register or location column for retail metrics. A visible module alone does not grant access to every row. The [server loader](../../apps/starter/src/lib/dashboard.ts) selects metrics for the page and CSV; do not add a client-only permission filter.
 
-Widgets (`@templates/reports/widgets`): `StatTile`, `TrendChart`, `BarList`, `ActivityFeed`, `RangePicker`.
+Widgets (`@coredesk/reports/widgets`): `StatTile`, `TrendChart`, `BarList`, `ActivityFeed`, `RangePicker`.
 
 ## Access
 

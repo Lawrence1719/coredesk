@@ -1,4 +1,4 @@
-import { getSession } from "@templates/auth/guards"
+import { getSession } from "@coredesk/auth/guards"
 import { redirect } from "next/navigation"
 
 export default async function Home() {

@@ -1,4 +1,4 @@
-import { TABLE_PAGE_SIZE, type TableParams } from "@templates/db"
+import { TABLE_PAGE_SIZE, type TableParams } from "@coredesk/db"
 
 export function tableParams(input: Record<string, string | string[] | undefined>): TableParams {
   const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)

@@ -1,6 +1,6 @@
 "use client"
 
-import { AppShell, type RecordSearch } from "@templates/shell"
+import { AppShell, type RecordSearch } from "@coredesk/shell"
 import { type ComponentProps, useMemo } from "react"
 
 import { nav } from "@/config/nav"

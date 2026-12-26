@@ -1,4 +1,4 @@
-import { isDay } from "@templates/core"
+import { isDay } from "@coredesk/core"
 import { z } from "zod"
 
 export const fieldTargets = ["customer", "product", "catalog_item"] as const

@@ -1,5 +1,5 @@
-import type { Permissions } from "@templates/auth/permissions"
-import type { Features } from "@templates/features"
+import type { Permissions } from "@coredesk/auth/permissions"
+import type { Features } from "@coredesk/features"
 
 import { operatingWorkflows } from "./operating-workflows"
 

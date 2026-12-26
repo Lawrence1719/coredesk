@@ -1,7 +1,7 @@
 import "server-only"
 
-import { audit } from "@templates/audit"
-import { db, type TableParams, tableWindow } from "@templates/db"
+import { audit } from "@coredesk/audit"
+import { db, type TableParams, tableWindow } from "@coredesk/db"
 import {
   customer,
   purchaseReturn,
@@ -10,9 +10,9 @@ import {
   supplierCredit,
   supplierCreditApplication,
   supplierPayment,
-} from "@templates/db/schema"
-import { emit } from "@templates/events"
-import { recordMoney } from "@templates/ledger"
+} from "@coredesk/db/schema"
+import { emit } from "@coredesk/events"
+import { recordMoney } from "@coredesk/ledger"
 import { and, asc, desc, eq, sql } from "drizzle-orm"
 
 import {

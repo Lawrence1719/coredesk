@@ -14,4 +14,4 @@ Approval rules can target a category ("equipment" needs the owner) or a departme
 
 ## Setup
 
-`pnpm --filter @templates/db db:migrate` creates the `expense` table. It needs Approvals, the money ledger, Staff & HR (departments) and Business events.
+`pnpm --filter @coredesk/db db:migrate` creates the `expense` table. It needs Approvals, the money ledger, Staff & HR (departments) and Business events.

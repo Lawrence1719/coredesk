@@ -1,7 +1,7 @@
-import { EmptyState } from "@templates/ui/states"
+import { EmptyState } from "@coredesk/ui/states"
 import "@/lib/retail"
 
-import { can, requirePermission } from "@templates/auth/guards"
+import { can, requirePermission } from "@coredesk/auth/guards"
 import {
   formatMoney,
   formatQuantity,
@@ -9,8 +9,8 @@ import {
   listSales,
   salesSummary,
   TENDER_LABELS,
-} from "@templates/pos"
-import { Card, PageHeader } from "@templates/ui/card"
+} from "@coredesk/pos"
+import { Card, PageHeader } from "@coredesk/ui/card"
 import { Store } from "lucide-react"
 import type { Metadata } from "next"
 import Link from "next/link"

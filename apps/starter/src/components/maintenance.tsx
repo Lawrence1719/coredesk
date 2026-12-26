@@ -1,5 +1,5 @@
 "use client"
-import { Button } from "@templates/ui/button"
+import { Button } from "@coredesk/ui/button"
 import {
   ActionForm,
   CancelButton,
@@ -7,9 +7,9 @@ import {
   Field,
   FormFooter,
   SubmitButton,
-} from "@templates/ui/form"
-import { Dialog, DialogClose, DialogTrigger, ModalContent } from "@templates/ui/sheet"
-import { toast } from "@templates/ui/toast"
+} from "@coredesk/ui/form"
+import { Dialog, DialogClose, DialogTrigger, ModalContent } from "@coredesk/ui/sheet"
+import { toast } from "@coredesk/ui/toast"
 import { RefreshCw } from "lucide-react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"

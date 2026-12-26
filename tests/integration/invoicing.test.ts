@@ -1,13 +1,8 @@
-import { listAuditLog } from "@templates/audit"
-import { createCustomer, deleteCustomer } from "@templates/crm"
-import { db } from "@templates/db"
-import {
-  INVOICE_STATUSES as DB_STATUSES,
-  invoice,
-  invoiceLine,
-  payment,
-} from "@templates/db/schema"
-import { setFeatures } from "@templates/features"
+import { listAuditLog } from "@coredesk/audit"
+import { createCustomer, deleteCustomer } from "@coredesk/crm"
+import { db } from "@coredesk/db"
+import { INVOICE_STATUSES as DB_STATUSES, invoice, invoiceLine, payment } from "@coredesk/db/schema"
+import { setFeatures } from "@coredesk/features"
 import {
   computeTotals,
   convertQuote,
@@ -36,8 +31,8 @@ import {
   updateDraft,
   updateSettings,
   voidInvoice,
-} from "@templates/invoicing"
-import { devOutbox, listNotifications } from "@templates/notifications"
+} from "@coredesk/invoicing"
+import { devOutbox, listNotifications } from "@coredesk/notifications"
 import { eq } from "drizzle-orm"
 import { describe, expect, it } from "vitest"
 

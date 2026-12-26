@@ -1,5 +1,5 @@
 {
-  "name": "@templates/shell",
+  "name": "@coredesk/shell",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -11,8 +11,8 @@
     "typecheck": "tsc"
   },
   "dependencies": {
-    "@templates/auth": "workspace:*",
-    "@templates/ui": "workspace:*",
+    "@coredesk/auth": "workspace:*",
+    "@coredesk/ui": "workspace:*",
     "cmdk": "catalog:",
     "lucide-react": "catalog:",
     "next-themes": "catalog:"
@@ -22,7 +22,7 @@
     "react": "^19"
   },
   "devDependencies": {
-    "@templates/config": "workspace:*",
+    "@coredesk/config": "workspace:*",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "next": "catalog:",

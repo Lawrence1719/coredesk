@@ -3,11 +3,11 @@ import { isMaintenanceError, paused } from "@/lib/maintenance-error"
 
 import "@/lib/retail"
 
-import { AuthError, can } from "@templates/auth/guards"
-import type { Permissions } from "@templates/auth/permissions"
-import { moduleEnabled } from "@templates/features"
-import { InventoryError } from "@templates/inventory"
-import { InvoiceError } from "@templates/invoicing"
+import { AuthError, can } from "@coredesk/auth/guards"
+import type { Permissions } from "@coredesk/auth/permissions"
+import { moduleEnabled } from "@coredesk/features"
+import { InventoryError } from "@coredesk/inventory"
+import { InvoiceError } from "@coredesk/invoicing"
 import {
   addOtherCost,
   advanceStage,
@@ -29,7 +29,7 @@ import {
   startJob,
   updateJob,
   useMaterial,
-} from "@templates/jobs"
+} from "@coredesk/jobs"
 import { redirect } from "next/navigation"
 import { flushEventsLater } from "@/lib/events"
 import { requireModulePermission } from "@/lib/module-access"

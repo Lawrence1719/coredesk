@@ -10,7 +10,7 @@ The signed-in layout every module plugs into: sidebar, top bar, organization swi
 - **Command palette** (⌘K / Ctrl+K): jump to any page, switch theme, sign out; matches titles and keywords
 - **Permission-aware nav**: links the user's role can't access are hidden
 - **Theme**: system / light / dark via `next-themes`, no flash on load
-- **Design tokens** in [`@templates/ui/styles.css`](../ui/src/styles.css) — change a few CSS variables to rebrand everything
+- **Design tokens** in [`@coredesk/ui/styles.css`](../ui/src/styles.css) — change a few CSS variables to rebrand everything
 
 ## Optional record search
 
@@ -21,7 +21,7 @@ Pass a [RecordSearch](./src/types.ts) provider from a client wrapper, as in the 
 **1. Define your nav** (`src/config/nav.ts`):
 
 ```ts
-import type { NavGroup } from "@templates/shell"
+import type { NavGroup } from "@coredesk/shell"
 import { LayoutDashboard, Users } from "lucide-react"
 
 export const nav: NavGroup[] = [
@@ -45,7 +45,7 @@ export const nav: NavGroup[] = [
 
 ```tsx
 "use client"
-import { AppShell } from "@templates/shell"
+import { AppShell } from "@coredesk/shell"
 import { nav } from "@/config/nav"
 
 export const Shell = (props) => <AppShell nav={nav} {...props} />
@@ -57,7 +57,7 @@ export const Shell = (props) => <AppShell nav={nav} {...props} />
 const { user, orgId } = await requireOrg()
 const [orgs, allowed] = await Promise.all([
   auth.api.listOrganizations({ headers: await headers() }),
-  allowedHrefs(nav), // from "@templates/shell/server"
+  allowedHrefs(nav), // from "@coredesk/shell/server"
 ])
 
 return (
@@ -71,7 +71,7 @@ return (
 
 ```css
 @import "tailwindcss";
-@import "@templates/ui/styles.css";
+@import "@coredesk/ui/styles.css";
 @source "../";
 @source "../../../../packages"; /* so Tailwind sees classes inside modules */
 ```

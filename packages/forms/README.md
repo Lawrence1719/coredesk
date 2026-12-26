@@ -32,8 +32,8 @@ Build intake forms, surveys and requests; share a link; collect and export respo
 ## Use the pieces
 
 ```ts
-import { answerSchema, fieldErrors } from "@templates/forms/definitions" // browser-safe
-import { submitForm, listSubmissions } from "@templates/forms" // server
+import { answerSchema, fieldErrors } from "@coredesk/forms/definitions" // browser-safe
+import { submitForm, listSubmissions } from "@coredesk/forms" // server
 
 const result = answerSchema(fields).safeParse(answers)
 if (!result.success) showErrors(fieldErrors(result.error))
@@ -43,4 +43,4 @@ Render any form with `<FormRenderer fields={fields} onSubmit={…} />` from the 
 
 ## Setup
 
-`pnpm --filter @templates/db db:migrate` — creates `form` and `form_submission`.
+`pnpm --filter @coredesk/db db:migrate` — creates `form` and `form_submission`.

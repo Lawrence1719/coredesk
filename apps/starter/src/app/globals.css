@@ -1,5 +1,5 @@
 @import "tailwindcss";
-@import "@templates/ui/styles.css";
+@import "@coredesk/ui/styles.css";
 
 /* Scan this app and every module (packages folder) for class names. */
 @source "../";

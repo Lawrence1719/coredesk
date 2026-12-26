@@ -3,10 +3,10 @@ import { isMaintenanceError, paused } from "@/lib/maintenance-error"
 
 import "@/lib/retail"
 
-import { ApprovalError } from "@templates/approvals"
-import { AuthError } from "@templates/auth/guards"
-import type { Permissions } from "@templates/auth/permissions"
-import { InventoryError } from "@templates/inventory"
+import { ApprovalError } from "@coredesk/approvals"
+import { AuthError } from "@coredesk/auth/guards"
+import type { Permissions } from "@coredesk/auth/permissions"
+import { InventoryError } from "@coredesk/inventory"
 import {
   addStation,
   archiveBom,
@@ -40,8 +40,8 @@ import {
   saveShopPolicy,
   updateWorkOrder,
   type WorkOrderInput,
-} from "@templates/production"
-import { PurchasingError } from "@templates/purchasing"
+} from "@coredesk/production"
+import { PurchasingError } from "@coredesk/purchasing"
 import { redirect } from "next/navigation"
 import { flushEvents, flushEventsLater } from "@/lib/events"
 import { requireModulePermission } from "@/lib/module-access"

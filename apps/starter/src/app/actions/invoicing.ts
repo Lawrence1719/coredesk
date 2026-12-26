@@ -1,7 +1,7 @@
 "use server"
 
-import { AuthError } from "@templates/auth/guards"
-import type { Permissions } from "@templates/auth/permissions"
+import { AuthError } from "@coredesk/auth/guards"
+import type { Permissions } from "@coredesk/auth/permissions"
 import {
   convertQuote,
   createDraft,
@@ -20,7 +20,7 @@ import {
   updateDraft,
   updateSettings,
   voidInvoice,
-} from "@templates/invoicing"
+} from "@coredesk/invoicing"
 import { redirect } from "next/navigation"
 import { z } from "zod"
 import { flushEventsLater } from "@/lib/events"

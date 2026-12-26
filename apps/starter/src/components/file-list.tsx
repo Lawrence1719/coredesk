@@ -1,4 +1,4 @@
-import { type FileListItem, formatBytes } from "@templates/files"
+import { type FileListItem, formatBytes } from "@coredesk/files"
 import { FileArchive, File as FileIcon, FileImage, FileSpreadsheet, FileText } from "lucide-react"
 import { DeleteFileButton } from "@/components/files"
 import { RecordReference } from "@/components/record-reference"

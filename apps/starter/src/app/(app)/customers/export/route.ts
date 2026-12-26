@@ -1,5 +1,5 @@
-import { AuthError, can } from "@templates/auth/guards"
-import { customerFilterSchema, customersCsv } from "@templates/crm"
+import { AuthError, can } from "@coredesk/auth/guards"
+import { customerFilterSchema, customersCsv } from "@coredesk/crm"
 import { fieldColumns } from "@/lib/custom-record"
 import { requireModulePermission } from "@/lib/module-access"
 import { exportSelection, spreadsheetResponse, templateResponse } from "@/lib/spreadsheet-export"

@@ -1,7 +1,7 @@
 import "server-only"
 
-import { AuthError } from "@templates/auth/guards"
-import { db } from "@templates/db"
+import { AuthError } from "@coredesk/auth/guards"
+import { db } from "@coredesk/db"
 import {
   employee,
   member,
@@ -9,11 +9,11 @@ import {
   stockMovement,
   timeEntry,
   workspacePreference,
-} from "@templates/db/schema"
-import { siteFilter } from "@templates/db/scope"
-import { KIND_LABELS } from "@templates/inventory"
-import { parseRange } from "@templates/reports"
-import { computeMetrics, countMetric } from "@templates/reports/server"
+} from "@coredesk/db/schema"
+import { siteFilter } from "@coredesk/db/scope"
+import { KIND_LABELS } from "@coredesk/inventory"
+import { parseRange } from "@coredesk/reports"
+import { computeMetrics, countMetric } from "@coredesk/reports/server"
 import { and, eq, inArray } from "drizzle-orm"
 import { z } from "zod"
 import { moduleMetrics } from "@/config/dashboard"

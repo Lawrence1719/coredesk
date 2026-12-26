@@ -7,12 +7,12 @@
  * `FEATURE_DEFAULTS`. Nothing to migrate.
  */
 
-import { isValidTimeZone } from "@templates/core"
-import { MODULES, type ModuleKey, planModules } from "@templates/core/modules"
-import { addressBookSchema, preferredAddress } from "@templates/db/address"
+import { isValidTimeZone } from "@coredesk/core"
+import { MODULES, type ModuleKey, planModules } from "@coredesk/core/modules"
+import { addressBookSchema, preferredAddress } from "@coredesk/db/address"
 import { z } from "zod"
 
-export { MODULE_LABELS, MODULES, type ModuleKey } from "@templates/core/modules"
+export { MODULE_LABELS, MODULES, type ModuleKey } from "@coredesk/core/modules"
 
 const modulesSchema = z.object(
   Object.fromEntries(MODULES.map((m) => [m, z.boolean()])) as Record<ModuleKey, z.ZodBoolean>,

@@ -1,5 +1,5 @@
-import { auth } from "@templates/auth"
-import { requirePermission } from "@templates/auth/guards"
+import { auth } from "@coredesk/auth"
+import { requirePermission } from "@coredesk/auth/guards"
 import {
   formatDate,
   formatMoney,
@@ -8,10 +8,10 @@ import {
   listResources,
   listServices,
   listTimeOff,
-} from "@templates/bookings"
-import { appUrl } from "@templates/notifications"
-import { Card, PageHeader } from "@templates/ui/card"
-import { cn } from "@templates/ui/cn"
+} from "@coredesk/bookings"
+import { appUrl } from "@coredesk/notifications"
+import { Card, PageHeader } from "@coredesk/ui/card"
+import { cn } from "@coredesk/ui/cn"
 import type { Metadata } from "next"
 import { headers } from "next/headers"
 import { redirect } from "next/navigation"

@@ -68,7 +68,7 @@ Rules on top of Better Auth's dynamic access control:
 - Creating, editing and deleting roles is in the audit log.
 
 ```ts
-import { createRole, grantableRoles, listRoles } from "@templates/auth/roles"
+import { createRole, grantableRoles, listRoles } from "@coredesk/auth/roles"
 
 await createRole({
   name: "Shift lead",
@@ -84,7 +84,7 @@ When you add a module permission to `statements`, add its label to `PERMISSION_G
 **Pages** — redirect when not allowed:
 
 ```ts
-import { requireOrg } from "@templates/auth/guards"
+import { requireOrg } from "@coredesk/auth/guards"
 
 const { user, orgId } = await requireOrg() // signed in + has an active org
 ```
@@ -92,7 +92,7 @@ const { user, orgId } = await requireOrg() // signed in + has an active org
 **Server actions** — the one path to tenant data:
 
 ```ts
-import { protectedAction } from "@templates/auth/guards"
+import { protectedAction } from "@coredesk/auth/guards"
 
 export const deleteCustomer = protectedAction(
   { permission: { customer: ["delete"] } },
@@ -104,17 +104,17 @@ export const deleteCustomer = protectedAction(
 **Client** — UI only; the server re-checks everything:
 
 ```ts
-import { organization, signIn, useSession } from "@templates/auth/client"
+import { organization, signIn, useSession } from "@coredesk/auth/client"
 ```
 
 ## Setup
 
 1. Set `BETTER_AUTH_SECRET` (`openssl rand -hex 32`) and `BETTER_AUTH_URL` in `.env`
-2. `pnpm --filter @templates/db db:migrate`
+2. `pnpm --filter @coredesk/db db:migrate`
 3. Mount the handler at `app/api/auth/[...all]/route.ts`:
 
 ```ts
-import { auth } from "@templates/auth"
+import { auth } from "@coredesk/auth"
 import { toNextJsHandler } from "better-auth/next-js"
 
 export const { GET, POST } = toNextJsHandler(auth)

@@ -1,6 +1,6 @@
 "use client"
 
-import { Select } from "@templates/ui/form"
+import { Select } from "@coredesk/ui/form"
 import { useRouter } from "next/navigation"
 import { useTransition } from "react"
 

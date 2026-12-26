@@ -1,11 +1,11 @@
 "use client"
 
-import { answerSchema, type Field, fieldErrors } from "@templates/forms/definitions"
-import { cn } from "@templates/ui/cn"
-import { confirmForm } from "@templates/ui/confirm"
-import { DatePicker } from "@templates/ui/date-picker"
-import { friendlyError } from "@templates/ui/errors"
-import { ActionForm, Select, SubmitButton } from "@templates/ui/form"
+import { answerSchema, type Field, fieldErrors } from "@coredesk/forms/definitions"
+import { cn } from "@coredesk/ui/cn"
+import { confirmForm } from "@coredesk/ui/confirm"
+import { DatePicker } from "@coredesk/ui/date-picker"
+import { friendlyError } from "@coredesk/ui/errors"
+import { ActionForm, Select, SubmitButton } from "@coredesk/ui/form"
 import { useState } from "react"
 
 type Props = {

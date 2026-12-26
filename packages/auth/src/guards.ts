@@ -1,6 +1,6 @@
 import "server-only"
 
-import { scopedAccess } from "@templates/db/scope"
+import { scopedAccess } from "@coredesk/db/scope"
 import { headers } from "next/headers"
 import { redirect } from "next/navigation"
 

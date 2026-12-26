@@ -1,5 +1,5 @@
-import { AuthError } from "@templates/auth/guards"
-import { movementsCsv } from "@templates/inventory"
+import { AuthError } from "@coredesk/auth/guards"
+import { movementsCsv } from "@coredesk/inventory"
 import { requireModulePermission } from "@/lib/module-access"
 import { spreadsheetResponse } from "@/lib/spreadsheet-export"
 

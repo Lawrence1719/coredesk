@@ -1,8 +1,8 @@
-import { scopedAccess } from "@templates/db/scope"
+import { scopedAccess } from "@coredesk/db/scope"
 import "server-only"
 
-import { audit } from "@templates/audit"
-import { db, type TableParams, tableWindow } from "@templates/db"
+import { audit } from "@coredesk/audit"
+import { db, type TableParams, tableWindow } from "@coredesk/db"
 import {
   customer,
   invoice,
@@ -17,11 +17,11 @@ import {
   product,
   stockMovement,
   user,
-} from "@templates/db/schema"
-import { emit } from "@templates/events"
-import { getFeatures } from "@templates/features"
-import { issueMany, receiveMany, sendLowStockAlerts, syncReorderTasks } from "@templates/inventory"
-import { createDraft as createInvoiceDraft } from "@templates/invoicing"
+} from "@coredesk/db/schema"
+import { emit } from "@coredesk/events"
+import { getFeatures } from "@coredesk/features"
+import { issueMany, receiveMany, sendLowStockAlerts, syncReorderTasks } from "@coredesk/inventory"
+import { createDraft as createInvoiceDraft } from "@coredesk/invoicing"
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm"
 import { z } from "zod"
 

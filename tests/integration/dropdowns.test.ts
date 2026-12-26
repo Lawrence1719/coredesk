@@ -42,7 +42,7 @@ it("keeps dropdowns, calendars, confirmations and notifications in the shared UI
         if (
           /\b(?:window|globalThis)\.(?:confirm|prompt)\s*\(|role="alertdialog"/.test(source) ||
           (/\b(?:confirm|prompt|confirmForm)\s*\(|<ConfirmButton\b/.test(source) &&
-            !source.includes('from "@templates/ui/confirm"')) ||
+            !source.includes('from "@coredesk/ui/confirm"')) ||
           /<(select|datalist)\b|@radix-ui\/react-dropdown-menu|role="(listbox|menu)"/.test(
             source,
           ) ||

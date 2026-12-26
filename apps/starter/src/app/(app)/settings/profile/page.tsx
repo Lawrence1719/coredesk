@@ -1,6 +1,6 @@
-import { demoEmail } from "@templates/auth"
-import { requireUser } from "@templates/auth/guards"
-import { Card, PageHeader } from "@templates/ui/card"
+import { demoEmail } from "@coredesk/auth"
+import { requireUser } from "@coredesk/auth/guards"
+import { Card, PageHeader } from "@coredesk/ui/card"
 import type { Metadata } from "next"
 import { redirect } from "next/navigation"
 

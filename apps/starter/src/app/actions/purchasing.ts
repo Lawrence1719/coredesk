@@ -3,10 +3,10 @@ import { isMaintenanceError, paused } from "@/lib/maintenance-error"
 
 import "@/lib/retail"
 
-import { ApprovalError } from "@templates/approvals"
-import { AuthError, can } from "@templates/auth/guards"
-import type { Permissions } from "@templates/auth/permissions"
-import { InventoryError } from "@templates/inventory"
+import { ApprovalError } from "@coredesk/approvals"
+import { AuthError, can } from "@coredesk/auth/guards"
+import type { Permissions } from "@coredesk/auth/permissions"
+import { InventoryError } from "@coredesk/inventory"
 import {
   addQuote,
   cancelOrder,
@@ -38,7 +38,7 @@ import {
   updateOrder,
   updateRequest,
   updateSupplier,
-} from "@templates/purchasing"
+} from "@coredesk/purchasing"
 import { redirect } from "next/navigation"
 import { flushEvents, flushEventsLater } from "@/lib/events"
 import { requireModulePermission } from "@/lib/module-access"

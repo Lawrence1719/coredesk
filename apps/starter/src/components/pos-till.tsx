@@ -15,10 +15,10 @@ import {
   TENDER_LABELS,
   TENDERS,
   type Tender,
-} from "@templates/pos/definitions"
-import { Button } from "@templates/ui/button"
-import { cn } from "@templates/ui/cn"
-import { ConfirmButton, confirmForm } from "@templates/ui/confirm"
+} from "@coredesk/pos/definitions"
+import { Button } from "@coredesk/ui/button"
+import { cn } from "@coredesk/ui/cn"
+import { ConfirmButton, confirmForm } from "@coredesk/ui/confirm"
 import {
   ActionForm,
   CancelButton,
@@ -27,10 +27,10 @@ import {
   Input,
   Select,
   SubmitButton,
-} from "@templates/ui/form"
-import { Dialog, ModalContent } from "@templates/ui/sheet"
-import { EmptyState } from "@templates/ui/states"
-import { toast } from "@templates/ui/toast"
+} from "@coredesk/ui/form"
+import { Dialog, ModalContent } from "@coredesk/ui/sheet"
+import { EmptyState } from "@coredesk/ui/states"
+import { toast } from "@coredesk/ui/toast"
 import { Banknote, Minus, PackagePlus, Plus, ScanLine, Trash2, X } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"

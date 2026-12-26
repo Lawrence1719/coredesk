@@ -1,7 +1,7 @@
 import "server-only"
 
 import { isDeepStrictEqual } from "node:util"
-import { db } from "@templates/db"
+import { db } from "@coredesk/db"
 import {
   type ApprovalRequest,
   type ApprovalStepSnapshot,
@@ -13,11 +13,11 @@ import {
   hrDepartment,
   member,
   user,
-} from "@templates/db/schema"
-import { reviewFilter } from "@templates/db/scope"
-import { emit } from "@templates/events"
-import { getFeatures, type ModuleKey } from "@templates/features"
-import { notify } from "@templates/notifications"
+} from "@coredesk/db/schema"
+import { reviewFilter } from "@coredesk/db/scope"
+import { emit } from "@coredesk/events"
+import { getFeatures, type ModuleKey } from "@coredesk/features"
+import { notify } from "@coredesk/notifications"
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm"
 import { z } from "zod"
 

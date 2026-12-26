@@ -6,9 +6,9 @@ import {
   type ExpenseStatus,
   PAID_VIA_LABELS,
   STATUS_LABELS,
-} from "@templates/expenses/definitions"
-import { ConfirmButton, confirmForm } from "@templates/ui/confirm"
-import { ActionForm, Choice, ErrorText, FormFooter, Input, SubmitButton } from "@templates/ui/form"
+} from "@coredesk/expenses/definitions"
+import { ConfirmButton, confirmForm } from "@coredesk/ui/confirm"
+import { ActionForm, Choice, ErrorText, FormFooter, Input, SubmitButton } from "@coredesk/ui/form"
 import { useRouter } from "next/navigation"
 import { useState, useTransition } from "react"
 import {

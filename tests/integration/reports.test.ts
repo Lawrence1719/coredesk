@@ -1,6 +1,6 @@
-import { db } from "@templates/db"
-import { auditLog, member } from "@templates/db/schema"
-import { delta, formatValue, parseRange, rangeDays } from "@templates/reports"
+import { db } from "@coredesk/db"
+import { auditLog, member } from "@coredesk/db/schema"
+import { delta, formatValue, parseRange, rangeDays } from "@coredesk/reports"
 import {
   activityByAction,
   activityMetric,
@@ -8,7 +8,7 @@ import {
   membersMetric,
   metricsToCsv,
   mostActivePeople,
-} from "@templates/reports/server"
+} from "@coredesk/reports/server"
 import { eq } from "drizzle-orm"
 import { describe, expect, it } from "vitest"
 

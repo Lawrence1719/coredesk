@@ -1,5 +1,5 @@
-import { db } from "@templates/db"
-import { account, member, organization, organizationRole, user } from "@templates/db/schema"
+import { db } from "@coredesk/db"
+import { account, member, organization, organizationRole, user } from "@coredesk/db/schema"
 import {
   APIError,
   createAuthEndpoint,

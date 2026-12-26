@@ -14,11 +14,11 @@ import {
   type TaskPriority,
   type TaskStatus,
   today,
-} from "@templates/tasks/definitions"
-import { Button } from "@templates/ui/button"
-import { cn } from "@templates/ui/cn"
-import { ConfirmButton, type ConfirmOptions, confirm, confirmForm } from "@templates/ui/confirm"
-import { DatePicker } from "@templates/ui/date-picker"
+} from "@coredesk/tasks/definitions"
+import { Button } from "@coredesk/ui/button"
+import { cn } from "@coredesk/ui/cn"
+import { ConfirmButton, type ConfirmOptions, confirm, confirmForm } from "@coredesk/ui/confirm"
+import { DatePicker } from "@coredesk/ui/date-picker"
 import {
   ActionForm,
   CancelButton,
@@ -30,10 +30,10 @@ import {
   Select,
   SubmitButton,
   Textarea,
-} from "@templates/ui/form"
-import { Dialog, DialogClose, DialogTrigger, ModalContent } from "@templates/ui/sheet"
-import { EmptyState } from "@templates/ui/states"
-import { notifyAction } from "@templates/ui/toast"
+} from "@coredesk/ui/form"
+import { Dialog, DialogClose, DialogTrigger, ModalContent } from "@coredesk/ui/sheet"
+import { EmptyState } from "@coredesk/ui/states"
+import { notifyAction } from "@coredesk/ui/toast"
 import { CheckSquare, FolderKanban, MessageSquare, Plus, Repeat, Trash2, X } from "lucide-react"
 import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"

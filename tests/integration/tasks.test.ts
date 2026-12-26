@@ -1,7 +1,7 @@
-import { listAuditLog } from "@templates/audit"
-import { db } from "@templates/db"
-import { TASK_STATUSES as DB_STATUSES, taskChecklistItem, taskComment } from "@templates/db/schema"
-import { listNotifications } from "@templates/notifications"
+import { listAuditLog } from "@coredesk/audit"
+import { db } from "@coredesk/db"
+import { TASK_STATUSES as DB_STATUSES, taskChecklistItem, taskComment } from "@coredesk/db/schema"
+import { listNotifications } from "@coredesk/notifications"
 import {
   addChecklistItem,
   addComment,
@@ -28,7 +28,7 @@ import {
   taskInputSchema,
   today,
   updateTask,
-} from "@templates/tasks"
+} from "@coredesk/tasks"
 import { eq } from "drizzle-orm"
 import { describe, expect, it } from "vitest"
 

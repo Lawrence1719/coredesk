@@ -2,8 +2,8 @@
  * CRM constants and validation. Safe to import in the browser:
  * forms use the same schemas the server enforces.
  */
-import { CURRENCIES, formatMoney, parseMoney } from "@templates/core"
-import { addressInput, withAddress } from "@templates/db/address"
+import { CURRENCIES, formatMoney, parseMoney } from "@coredesk/core"
+import { addressInput, withAddress } from "@coredesk/db/address"
 import { z } from "zod"
 
 export { CURRENCIES, formatMoney, parseMoney }

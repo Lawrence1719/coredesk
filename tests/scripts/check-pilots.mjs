@@ -73,7 +73,7 @@ for (const pilot of standalone || workflows ? ["inventory", "pos", "shop"] : ["i
     }
     const run = (...args) => execFileSync("pnpm", args, { cwd: dir, stdio: "inherit" })
     run("install", installMode, "--ignore-scripts", "--no-frozen-lockfile")
-    run("--filter", `@templates/${pilot}...`, "typecheck")
+    run("--filter", `@coredesk/${pilot}...`, "typecheck")
   } catch (error) {
     console.error(`${pilot}: ${error.message}`, error.cause ?? "")
     process.exitCode = 1

@@ -1,5 +1,5 @@
-import { getSession } from "@templates/auth/guards"
-import { getFillableForm } from "@templates/forms"
+import { getSession } from "@coredesk/auth/guards"
+import { getFillableForm } from "@coredesk/forms"
 import type { Metadata } from "next"
 import Link from "next/link"
 

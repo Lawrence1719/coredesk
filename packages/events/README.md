@@ -25,7 +25,7 @@ The compatibility helper `retryDelivery()` returns whether an attempt ran, **not
 ## Using it
 
 ```ts
-import { emit, subscribe } from "@templates/events"
+import { emit, subscribe } from "@coredesk/events"
 
 // In a module, inside its transaction:
 await emit(tx, {
@@ -68,4 +68,4 @@ Event types and payloads are typed in `src/definitions.ts` (`EventMap`).
 
 ## Setup
 
-`pnpm --filter @templates/db db:migrate` creates `business_event` and `business_event_delivery`. It needs the Auth module.
+`pnpm --filter @coredesk/db db:migrate` creates `business_event` and `business_event_delivery`. It needs the Auth module.

@@ -1,6 +1,6 @@
 import "server-only"
-import { AuthError, can } from "@templates/auth/guards"
-import { db } from "@templates/db"
+import { AuthError, can } from "@coredesk/auth/guards"
+import { db } from "@coredesk/db"
 import {
   bom,
   booking,
@@ -34,8 +34,8 @@ import {
   supplierPayment,
   task,
   workOrder,
-} from "@templates/db/schema"
-import { siteFilter } from "@templates/db/scope"
+} from "@coredesk/db/schema"
+import { siteFilter } from "@coredesk/db/scope"
 import { and, eq, type SQL, type SQLWrapper, sql } from "drizzle-orm"
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core"
 import { z } from "zod"

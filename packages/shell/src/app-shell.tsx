@@ -1,9 +1,9 @@
 "use client"
 
-import { organization } from "@templates/auth/client"
-import { Button } from "@templates/ui/button"
-import { cn } from "@templates/ui/cn"
-import { confirm } from "@templates/ui/confirm"
+import { organization } from "@coredesk/auth/client"
+import { Button } from "@coredesk/ui/button"
+import { cn } from "@coredesk/ui/cn"
+import { confirm } from "@coredesk/ui/confirm"
 import {
   Dropdown,
   DropdownContent,
@@ -11,8 +11,8 @@ import {
   DropdownLabel,
   DropdownSeparator,
   DropdownTrigger,
-} from "@templates/ui/dropdown"
-import { Sheet, SheetContent, SheetTrigger } from "@templates/ui/sheet"
+} from "@coredesk/ui/dropdown"
+import { Sheet, SheetContent, SheetTrigger } from "@coredesk/ui/sheet"
 import {
   Check,
   ChevronsUpDown,

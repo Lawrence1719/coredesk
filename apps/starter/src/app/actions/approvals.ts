@@ -12,12 +12,12 @@ import {
   retailRequest,
   updateRule,
   withdrawRetail,
-} from "@templates/approvals"
-import { AuthError, requireOrg, requirePermission } from "@templates/auth/guards"
-import type { Permissions } from "@templates/auth/permissions"
-import { scopedAccess } from "@templates/db/scope"
-import { countStock, InventoryError } from "@templates/inventory"
-import { PosError, refundSale, TENDERS } from "@templates/pos"
+} from "@coredesk/approvals"
+import { AuthError, requireOrg, requirePermission } from "@coredesk/auth/guards"
+import type { Permissions } from "@coredesk/auth/permissions"
+import { scopedAccess } from "@coredesk/db/scope"
+import { countStock, InventoryError } from "@coredesk/inventory"
+import { PosError, refundSale, TENDERS } from "@coredesk/pos"
 import { z } from "zod"
 import { flushEventsLater } from "@/lib/events"
 import { requireModulePermission } from "@/lib/module-access"

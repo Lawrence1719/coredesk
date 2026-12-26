@@ -1,9 +1,9 @@
-import { scopedAccess, siteFilter } from "@templates/db/scope"
+import { scopedAccess, siteFilter } from "@coredesk/db/scope"
 import "server-only"
 
-import { audit } from "@templates/audit"
-import { mulDivRound } from "@templates/core"
-import { db, type TableParams, tableWindow } from "@templates/db"
+import { audit } from "@coredesk/audit"
+import { mulDivRound } from "@coredesk/core"
+import { db, type TableParams, tableWindow } from "@coredesk/db"
 import {
   auditLog,
   bom,
@@ -20,23 +20,23 @@ import {
   workOrder,
   workOrderCompletion,
   workOrderMaterial,
-} from "@templates/db/schema"
-import { emit } from "@templates/events"
-import { getFeatures } from "@templates/features"
+} from "@coredesk/db/schema"
+import { emit } from "@coredesk/events"
+import { getFeatures } from "@coredesk/features"
 import {
   issueMany,
   lockStockProducts,
   receiveMany,
   sendLowStockAlerts,
   syncReorderTasks,
-} from "@templates/inventory"
-import { suggestedOrder } from "@templates/inventory/definitions"
+} from "@coredesk/inventory"
+import { suggestedOrder } from "@coredesk/inventory/definitions"
 import {
   createRequest,
   lockReplenishment,
   submitRequest,
   supplyForProducts,
-} from "@templates/purchasing"
+} from "@coredesk/purchasing"
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm"
 import {
   type CompletionInput,

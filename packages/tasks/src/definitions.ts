@@ -1,7 +1,7 @@
 /**
  * Task constants, validation and date helpers. Safe to import in the browser.
  */
-import { addDays, addMonths, isDay, today } from "@templates/core"
+import { addDays, addMonths, isDay, today } from "@coredesk/core"
 import { z } from "zod"
 
 export { addDays, addMonths, isDay, today }

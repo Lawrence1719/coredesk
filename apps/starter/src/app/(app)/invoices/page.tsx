@@ -1,4 +1,4 @@
-import { can, requirePermission } from "@templates/auth/guards"
+import { can, requirePermission } from "@coredesk/auth/guards"
 import {
   formatMoney,
   INVOICE_FILTER_STATES,
@@ -10,9 +10,9 @@ import {
   QUOTE_FILTER_STATES,
   STATE_LABELS,
   today,
-} from "@templates/invoicing"
-import { PageHeader } from "@templates/ui/card"
-import { cn } from "@templates/ui/cn"
+} from "@coredesk/invoicing"
+import { PageHeader } from "@coredesk/ui/card"
+import { cn } from "@coredesk/ui/cn"
 import { Plus } from "lucide-react"
 import type { Metadata } from "next"
 import Link from "next/link"

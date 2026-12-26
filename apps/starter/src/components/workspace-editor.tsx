@@ -1,6 +1,6 @@
 "use client"
-import { Button } from "@templates/ui/button"
-import { DrawerContent, Sheet, SheetClose, SheetTrigger } from "@templates/ui/sheet"
+import { Button } from "@coredesk/ui/button"
+import { DrawerContent, Sheet, SheetClose, SheetTrigger } from "@coredesk/ui/sheet"
 import { ArrowDown, ArrowUp, RotateCcw, SlidersHorizontal } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useState, useTransition } from "react"

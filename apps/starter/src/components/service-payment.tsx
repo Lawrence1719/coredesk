@@ -1,8 +1,8 @@
 "use client"
 
-import { centsToInput, formatMoney } from "@templates/core"
-import { Button } from "@templates/ui/button"
-import { confirmForm } from "@templates/ui/confirm"
+import { centsToInput, formatMoney } from "@coredesk/core"
+import { Button } from "@coredesk/ui/button"
+import { confirmForm } from "@coredesk/ui/confirm"
 import {
   ActionForm,
   CancelButton,
@@ -11,8 +11,8 @@ import {
   FormActions,
   Input,
   SubmitButton,
-} from "@templates/ui/form"
-import { Dialog, DialogClose, DialogTrigger, ModalContent } from "@templates/ui/sheet"
+} from "@coredesk/ui/form"
+import { Dialog, DialogClose, DialogTrigger, ModalContent } from "@coredesk/ui/sheet"
 import { Receipt } from "lucide-react"
 import { useState } from "react"
 import { collectServicePayment } from "@/app/actions/service-collections"

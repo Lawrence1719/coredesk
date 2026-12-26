@@ -1,6 +1,6 @@
 "use server"
 
-import { auth } from "@templates/auth"
+import { auth } from "@coredesk/auth"
 import {
   createForm,
   deleteForm,
@@ -8,7 +8,7 @@ import {
   saveForm,
   setFormStatus,
   submitForm,
-} from "@templates/forms"
+} from "@coredesk/forms"
 import { headers } from "next/headers"
 import { redirect } from "next/navigation"
 import { z } from "zod"

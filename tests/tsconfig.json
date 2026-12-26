@@ -1,5 +1,5 @@
 {
-  "extends": "@templates/config/tsconfig/base.json",
+  "extends": "@coredesk/config/tsconfig/base.json",
   "compilerOptions": {
     "jsx": "preserve",
     "types": ["node"],

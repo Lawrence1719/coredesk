@@ -38,7 +38,7 @@ Shipping stock requires Inventory and an assigned location for scoped staff. The
 ## Use the pieces
 
 ```ts
-import { confirmOrder, createOrder, fulfillOrder, invoiceOrder } from "@templates/orders"
+import { confirmOrder, createOrder, fulfillOrder, invoiceOrder } from "@coredesk/orders"
 
 const order = await createOrder(ctx, {
   customerId,
@@ -66,4 +66,4 @@ const invoice = await invoiceOrder(ctx, order.id) // draft invoice, same totals
 
 ## Setup
 
-`pnpm --filter @templates/db db:migrate` creates `order_settings`, `sales_order`, `sales_order_line` and `sales_order_event`, plus the locking triggers. It needs the CRM, Inventory, Invoicing, Auth and Notifications modules.
+`pnpm --filter @coredesk/db db:migrate` creates `order_settings`, `sales_order`, `sales_order_line` and `sales_order_event`, plus the locking triggers. It needs the CRM, Inventory, Invoicing, Auth and Notifications modules.

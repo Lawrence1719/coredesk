@@ -1,7 +1,7 @@
 "use server"
 
-import { AuthError, can } from "@templates/auth/guards"
-import type { Permissions } from "@templates/auth/permissions"
+import { AuthError, can } from "@coredesk/auth/guards"
+import type { Permissions } from "@coredesk/auth/permissions"
 import {
   addChecklistItem,
   addComment,
@@ -21,7 +21,7 @@ import {
   type TaskInput,
   updateProject,
   updateTask,
-} from "@templates/tasks"
+} from "@coredesk/tasks"
 import { redirect } from "next/navigation"
 import { z } from "zod"
 import { flushEventsLater } from "@/lib/events"

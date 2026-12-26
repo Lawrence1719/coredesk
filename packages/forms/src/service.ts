@@ -1,11 +1,11 @@
 import "server-only"
 
 import { createHmac, randomBytes } from "node:crypto"
-import { audit } from "@templates/audit"
-import { db, type TableParams, tableWindow } from "@templates/db"
-import { type FormRecord, form, formSubmission, member, user } from "@templates/db/schema"
-import { moduleEnabled } from "@templates/features"
-import { membersWithRole, notify } from "@templates/notifications"
+import { audit } from "@coredesk/audit"
+import { db, type TableParams, tableWindow } from "@coredesk/db"
+import { type FormRecord, form, formSubmission, member, user } from "@coredesk/db/schema"
+import { moduleEnabled } from "@coredesk/features"
+import { membersWithRole, notify } from "@coredesk/notifications"
 import { and, count, desc, eq, gte, sql } from "drizzle-orm"
 import { z } from "zod"
 

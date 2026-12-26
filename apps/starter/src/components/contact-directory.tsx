@@ -1,7 +1,7 @@
-import { can } from "@templates/auth/guards"
-import { addressKinds } from "@templates/db/address"
-import { PageHeader } from "@templates/ui/card"
-import { ExportMenu } from "@templates/ui/export-menu"
+import { can } from "@coredesk/auth/guards"
+import { addressKinds } from "@coredesk/db/address"
+import { PageHeader } from "@coredesk/ui/card"
+import { ExportMenu } from "@coredesk/ui/export-menu"
 import { Building2, Plus, UserRound } from "lucide-react"
 import Link from "next/link"
 import {

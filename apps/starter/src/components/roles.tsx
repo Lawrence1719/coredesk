@@ -1,9 +1,9 @@
 "use client"
 
-import type { PermissionGroup } from "@templates/auth/catalog"
-import type { Permissions } from "@templates/auth/permissions"
-import { Button } from "@templates/ui/button"
-import { ConfirmButton, confirm, confirmForm } from "@templates/ui/confirm"
+import type { PermissionGroup } from "@coredesk/auth/catalog"
+import type { Permissions } from "@coredesk/auth/permissions"
+import { Button } from "@coredesk/ui/button"
+import { ConfirmButton, confirm, confirmForm } from "@coredesk/ui/confirm"
 import {
   ActionForm,
   CancelButton,
@@ -12,8 +12,8 @@ import {
   FormActions,
   Select,
   SubmitButton,
-} from "@templates/ui/form"
-import { toast } from "@templates/ui/toast"
+} from "@coredesk/ui/form"
+import { toast } from "@coredesk/ui/toast"
 import { Check, Lock } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useEffect, useRef, useState, useTransition } from "react"

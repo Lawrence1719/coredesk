@@ -1,18 +1,18 @@
 import "@/lib/retail"
 import { randomUUID } from "node:crypto"
-import { planModules } from "@templates/core/modules"
-import { db } from "@templates/db"
+import { planModules } from "@coredesk/core/modules"
+import { db } from "@coredesk/db"
 import {
   moneyEntry,
   product,
   purchaseOrder,
   purchaseRequisition,
   purchaseRequisitionLine,
-} from "@templates/db/schema"
-import { setFeatures } from "@templates/features"
-import { createLocation, createProduct, getProduct, receiveStock } from "@templates/inventory"
-import { checkout, getSale, openShift, refundSale, saveRegister } from "@templates/pos"
-import { parseRange } from "@templates/reports"
+} from "@coredesk/db/schema"
+import { setFeatures } from "@coredesk/features"
+import { createLocation, createProduct, getProduct, receiveStock } from "@coredesk/inventory"
+import { checkout, getSale, openShift, refundSale, saveRegister } from "@coredesk/pos"
+import { parseRange } from "@coredesk/reports"
 import { eq } from "drizzle-orm"
 import { expect, it } from "vitest"
 import { GET } from "@/app/(app)/dashboard/pos-performance/export/route"

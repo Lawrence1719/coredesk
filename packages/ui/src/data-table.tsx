@@ -1,6 +1,6 @@
 "use client"
 
-import { EmptyState, LoadingState } from "@templates/ui/states"
+import { EmptyState, LoadingState } from "@coredesk/ui/states"
 import {
   ArrowDown,
   ArrowUp,

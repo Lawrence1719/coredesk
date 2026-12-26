@@ -1,4 +1,4 @@
-import { can, requirePermission } from "@templates/auth/guards"
+import { can, requirePermission } from "@coredesk/auth/guards"
 import {
   BILL_STATUS_LABELS,
   BILL_STATUSES,
@@ -7,8 +7,8 @@ import {
   formatMoney,
   listBills,
   PAYABLE,
-} from "@templates/payables"
-import { PageHeader } from "@templates/ui/card"
+} from "@coredesk/payables"
+import { PageHeader } from "@coredesk/ui/card"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { redirect } from "next/navigation"

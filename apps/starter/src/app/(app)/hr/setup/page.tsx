@@ -1,13 +1,13 @@
-import { requirePermission } from "@templates/auth/guards"
+import { requirePermission } from "@coredesk/auth/guards"
 import {
   getHrSettings,
   listDepartments,
   listEmployees,
   listHolidays,
   listLeaveTypes,
-} from "@templates/hr"
-import { addDays, today } from "@templates/hr/definitions"
-import { Card, PageHeader } from "@templates/ui/card"
+} from "@coredesk/hr"
+import { addDays, today } from "@coredesk/hr/definitions"
+import { Card, PageHeader } from "@coredesk/ui/card"
 import type { Metadata } from "next"
 import { redirect } from "next/navigation"
 

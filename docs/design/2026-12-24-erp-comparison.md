@@ -22,7 +22,7 @@
 
 **Recommendation:** keep the existing switches. Extend the [catalog tests](../../tests/integration/core.test.ts#L156) with an import check and make one integration declaration identify its required switches, owning service and what happens when it is off. Start with POS and stock, not a marketplace or a new plugin runtime.
 
-A local TypeScript import scan found 122 distinct package-to-package import pairs under package source directories. No undeclared direct `@templates` imports were found in that scan. Three dependency declarations had no matching source import: Expenses → Features, Orders → Audit and Production → Approvals. Review these before removal; the scan does not prove that build, packaging or runtime entry points never need them.
+A local TypeScript import scan found 122 distinct package-to-package import pairs under package source directories. No undeclared direct workspace package imports were found in that scan. Three dependency declarations had no matching source import: Expenses → Features, Orders → Audit and Production → Approvals. Review these before removal; the scan does not prove that build, packaging or runtime entry points never need them.
 
 **Acceptance:** run Inventory only, untracked POS only and the combined shop. In each profile check the same business through navigation, direct requests, exports, background events and a browser tab left open across a module change. Existing [pilot checks](../../tests/scripts/check-pilots.mjs) and [module access tests](../../tests/integration/module-access.test.ts) provide a starting point.
 

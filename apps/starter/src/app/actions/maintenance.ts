@@ -1,8 +1,8 @@
 "use server"
-import { requireOrg } from "@templates/auth/guards"
-import { db } from "@templates/db"
-import { businessMaintenance } from "@templates/db/schema"
-import { isOrgOwner } from "@templates/features"
+import { requireOrg } from "@coredesk/auth/guards"
+import { db } from "@coredesk/db"
+import { businessMaintenance } from "@coredesk/db/schema"
+import { isOrgOwner } from "@coredesk/features"
 import { and, eq, sql } from "drizzle-orm"
 import { z } from "zod"
 

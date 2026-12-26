@@ -1,9 +1,9 @@
 "use client"
 
-import { organization } from "@templates/auth/client"
-import { Button } from "@templates/ui/button"
-import { ConfirmButton, confirmForm } from "@templates/ui/confirm"
-import { friendlyError } from "@templates/ui/errors"
+import { organization } from "@coredesk/auth/client"
+import { Button } from "@coredesk/ui/button"
+import { ConfirmButton, confirmForm } from "@coredesk/ui/confirm"
+import { friendlyError } from "@coredesk/ui/errors"
 import {
   ActionForm,
   CancelButton,
@@ -11,9 +11,9 @@ import {
   Field,
   FormFooter,
   SubmitButton,
-} from "@templates/ui/form"
-import { Dialog, DialogClose, DialogTrigger, ModalContent } from "@templates/ui/sheet"
-import { toast } from "@templates/ui/toast"
+} from "@coredesk/ui/form"
+import { Dialog, DialogClose, DialogTrigger, ModalContent } from "@coredesk/ui/sheet"
+import { toast } from "@coredesk/ui/toast"
 import { Pencil, UserPlus } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useState } from "react"

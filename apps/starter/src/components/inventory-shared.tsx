@@ -1,4 +1,4 @@
-import { type StockStatus, stockStatus } from "@templates/inventory/definitions"
+import { type StockStatus, stockStatus } from "@coredesk/inventory/definitions"
 import { BusinessStatus } from "@/components/business-status"
 
 export function StockBadge({ onHand, reorderPoint }: { onHand: number; reorderPoint: number }) {

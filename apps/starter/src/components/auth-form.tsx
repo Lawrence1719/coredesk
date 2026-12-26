@@ -1,9 +1,9 @@
 "use client"
 
-import { signIn, signUp } from "@templates/auth/client"
-import { Button } from "@templates/ui/button"
-import { friendlyError } from "@templates/ui/errors"
-import { ActionForm, ErrorText, SubmitButton } from "@templates/ui/form"
+import { signIn, signUp } from "@coredesk/auth/client"
+import { Button } from "@coredesk/ui/button"
+import { friendlyError } from "@coredesk/ui/errors"
+import { ActionForm, ErrorText, SubmitButton } from "@coredesk/ui/form"
 import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail, UserRound } from "lucide-react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"

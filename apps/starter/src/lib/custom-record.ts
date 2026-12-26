@@ -1,15 +1,15 @@
 import "server-only"
 import { randomUUID } from "node:crypto"
-import { requirePermission } from "@templates/auth/guards"
-import { db, type RecordExtension, type Transaction } from "@templates/db"
+import { requirePermission } from "@coredesk/auth/guards"
+import { db, type RecordExtension, type Transaction } from "@coredesk/db"
 import {
   auditLog,
   catalogItemFields,
   customerFields,
   customFieldSet,
   productFields,
-} from "@templates/db/schema"
-import { moduleEnabled } from "@templates/features"
+} from "@coredesk/db/schema"
+import { moduleEnabled } from "@coredesk/features"
 import { and, eq, inArray, sql } from "drizzle-orm"
 import { z } from "zod"
 import {

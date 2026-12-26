@@ -1,20 +1,20 @@
-import { createCatalogItem } from "@templates/catalog"
-import { setFeatures } from "@templates/features"
+import { createCatalogItem } from "@coredesk/catalog"
+import { setFeatures } from "@coredesk/features"
 import "@/lib/retail"
 
 import { randomUUID } from "node:crypto"
 
-import { createCustomer } from "@templates/crm"
-import { db } from "@templates/db"
-import { organization, posPayment, posSale, posSaleLine, posShift } from "@templates/db/schema"
+import { createCustomer } from "@coredesk/crm"
+import { db } from "@coredesk/db"
+import { organization, posPayment, posSale, posSaleLine, posShift } from "@coredesk/db/schema"
 import {
   createLocation,
   createProduct,
   getProduct,
   receiveStock,
   setProductStatus,
-} from "@templates/inventory"
-import { listNotifications } from "@templates/notifications"
+} from "@coredesk/inventory"
+import { listNotifications } from "@coredesk/notifications"
 import {
   type CheckoutInput,
   checkout,
@@ -33,7 +33,7 @@ import {
   shiftReport,
   tillCatalog,
   updatePosSettings,
-} from "@templates/pos"
+} from "@coredesk/pos"
 import { eq } from "drizzle-orm"
 import { describe, expect, it } from "vitest"
 

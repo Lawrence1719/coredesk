@@ -81,7 +81,7 @@ describe("authentication", () => {
 
   describe("cross-site request forgery", () => {
     async function rawCall(headers: Headers, path: string, body: unknown) {
-      const { auth } = await import("@templates/auth")
+      const { auth } = await import("@coredesk/auth")
       return auth.handler(
         new Request(`http://localhost:3000/api/auth${path}`, {
           method: "POST",

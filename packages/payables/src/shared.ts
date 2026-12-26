@@ -1,7 +1,7 @@
 import "server-only"
 
-import { db } from "@templates/db"
-import { customer, payableSettings, supplierProfile } from "@templates/db/schema"
+import { db } from "@coredesk/db"
+import { customer, payableSettings, supplierProfile } from "@coredesk/db/schema"
 import { and, eq, sql } from "drizzle-orm"
 import { z } from "zod"
 

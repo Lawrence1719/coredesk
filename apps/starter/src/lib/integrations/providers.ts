@@ -1,12 +1,12 @@
 import "server-only"
-import { db } from "@templates/db"
+import { db } from "@coredesk/db"
 import {
   connectedApp as a,
   booking as b,
   customer as c,
   bookingService as s,
   integrationExport as x,
-} from "@templates/db/schema"
+} from "@coredesk/db/schema"
 import { and, asc, desc, eq, gte, ilike, isNull, sql } from "drizzle-orm"
 import { z } from "zod"
 import { destinations } from "./config"

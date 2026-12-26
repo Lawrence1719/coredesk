@@ -1,10 +1,10 @@
 import "server-only"
 
-import { db } from "@templates/db"
-import { booking, bookingService, posSale, salesOrder } from "@templates/db/schema"
-import { siteFilter } from "@templates/db/scope"
-import { customerMoney } from "@templates/ledger"
-import { customerMemberships } from "@templates/memberships"
+import { db } from "@coredesk/db"
+import { booking, bookingService, posSale, salesOrder } from "@coredesk/db/schema"
+import { siteFilter } from "@coredesk/db/scope"
+import { customerMoney } from "@coredesk/ledger"
+import { customerMemberships } from "@coredesk/memberships"
 import { and, desc, eq } from "drizzle-orm"
 
 /**

@@ -9,11 +9,11 @@ import {
   SLOT_STEPS,
   type StaffBookingInput,
   WEEKDAY_LABELS,
-} from "@templates/bookings/definitions"
-import { Button } from "@templates/ui/button"
-import { cn } from "@templates/ui/cn"
-import { ConfirmButton, confirm, confirmForm, prompt } from "@templates/ui/confirm"
-import { DatePicker } from "@templates/ui/date-picker"
+} from "@coredesk/bookings/definitions"
+import { Button } from "@coredesk/ui/button"
+import { cn } from "@coredesk/ui/cn"
+import { ConfirmButton, confirm, confirmForm, prompt } from "@coredesk/ui/confirm"
+import { DatePicker } from "@coredesk/ui/date-picker"
 import {
   ActionForm,
   CancelButton,
@@ -26,7 +26,7 @@ import {
   Labeled,
   SubmitButton,
   Textarea,
-} from "@templates/ui/form"
+} from "@coredesk/ui/form"
 import { Check, Copy, Plus, X } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useCallback, useEffect, useState, useTransition } from "react"

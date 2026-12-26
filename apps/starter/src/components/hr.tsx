@@ -1,5 +1,5 @@
 "use client"
-import type { Address } from "@templates/db/address"
+import type { Address } from "@coredesk/db/address"
 import {
   CURRENCIES,
   EMPLOYMENT_LABELS,
@@ -9,10 +9,10 @@ import {
   PAY_TYPES,
   WEEKDAY_LABELS,
   WEEKDAYS,
-} from "@templates/hr/definitions"
-import { Button } from "@templates/ui/button"
-import { cn } from "@templates/ui/cn"
-import { ConfirmButton, confirm, confirmForm } from "@templates/ui/confirm"
+} from "@coredesk/hr/definitions"
+import { Button } from "@coredesk/ui/button"
+import { cn } from "@coredesk/ui/cn"
+import { ConfirmButton, confirm, confirmForm } from "@coredesk/ui/confirm"
 import {
   ActionForm,
   Choice,
@@ -21,8 +21,8 @@ import {
   Input,
   Select,
   SubmitButton,
-} from "@templates/ui/form"
-import { EmptyState } from "@templates/ui/states"
+} from "@coredesk/ui/form"
+import { EmptyState } from "@coredesk/ui/states"
 import { Clock, Trash2 } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useEffect, useState } from "react"

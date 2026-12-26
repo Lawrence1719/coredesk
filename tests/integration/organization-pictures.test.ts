@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs"
-import { organizationPicture, organizationPictures } from "@templates/auth/organization-pictures"
+import { organizationPicture, organizationPictures } from "@coredesk/auth/organization-pictures"
 import { expect, it } from "vitest"
 import { addMember, isDenied, newOrgOwner } from "../setup/client"
 

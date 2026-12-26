@@ -1,5 +1,5 @@
 {
-  "name": "@templates/orders",
+  "name": "@coredesk/orders",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -11,19 +11,19 @@
     "typecheck": "tsc"
   },
   "dependencies": {
-    "@templates/core": "workspace:*",
-    "@templates/db": "workspace:*",
-    "@templates/events": "workspace:*",
-    "@templates/features": "workspace:*",
-    "@templates/inventory": "workspace:*",
-    "@templates/invoicing": "workspace:*",
-    "@templates/notifications": "workspace:*",
+    "@coredesk/core": "workspace:*",
+    "@coredesk/db": "workspace:*",
+    "@coredesk/events": "workspace:*",
+    "@coredesk/features": "workspace:*",
+    "@coredesk/inventory": "workspace:*",
+    "@coredesk/invoicing": "workspace:*",
+    "@coredesk/notifications": "workspace:*",
     "drizzle-orm": "catalog:",
     "server-only": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@templates/config": "workspace:*",
+    "@coredesk/config": "workspace:*",
     "@types/node": "catalog:",
     "typescript": "catalog:"
   }

@@ -86,12 +86,12 @@ Phase 3 passed **613 tests in 61 files** locally, all 31 type checks, lint, the 
 Use an isolated local PostgreSQL database with a unique name ending in `_test` for `TEST_DATABASE_URL`. The test harness drops and recreates that database. See [test setup](../../tests/README.md).
 
 ```sh
-pnpm --filter @templates/tests exec vitest run
+pnpm --filter @coredesk/tests exec vitest run
 node --experimental-strip-types tests/scripts/check-pilots.mjs --standalone --workflows
 pnpm typecheck
 pnpm lint
 # Use the starter’s local build environment, not production credentials.
-pnpm --filter @templates/starter build
+pnpm --filter @coredesk/starter build
 ```
 
 Standalone pilots exercise Inventory only, POS only and the combined shop without unrelated business packages. Production browser sessions, email delivery, third-party banking and live scheduling are outside this run.

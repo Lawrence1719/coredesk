@@ -1,7 +1,7 @@
 import "server-only"
 
-import { requireOrg } from "@templates/auth/guards"
-import { getFeatures, type ModuleKey } from "@templates/features"
+import { requireOrg } from "@coredesk/auth/guards"
+import { getFeatures, type ModuleKey } from "@coredesk/features"
 import { notFound } from "next/navigation"
 import { cache } from "react"
 

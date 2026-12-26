@@ -35,8 +35,8 @@ Plans, sign-ups, renewals and a front-desk check-in for gyms, studios, clubs and
 ## Use the pieces
 
 ```ts
-import { formatCardCode, periodEndFor } from "@templates/memberships/definitions" // browser-safe
-import { checkIn, renewMembership, startMembership } from "@templates/memberships" // server
+import { formatCardCode, periodEndFor } from "@coredesk/memberships/definitions" // browser-safe
+import { checkIn, renewMembership, startMembership } from "@coredesk/memberships" // server
 
 const m = await startMembership(ctx, {
   customerId,
@@ -64,5 +64,5 @@ if (!r.ok) console.log(r.reason) // "Already checked in at 9:02."
 
 ## Setup
 
-1. `pnpm --filter @templates/db db:migrate` creates the tables and triggers. It needs the Auth, Audit log, Notifications, CRM and Invoicing modules.
+1. `pnpm --filter @coredesk/db db:migrate` creates the tables and triggers. It needs the Auth, Audit log, Notifications, CRM and Invoicing modules.
 2. Set `CRON_SECRET` and call `GET /api/cron/memberships` hourly with `Authorization: Bearer $CRON_SECRET` (Vercel Cron, GitHub Actions or plain cron).

@@ -1,4 +1,4 @@
-import { requireOrg } from "@templates/auth/guards"
+import { requireOrg } from "@coredesk/auth/guards"
 import { notFound } from "next/navigation"
 import { Integrations } from "@/components/integrations"
 import { aiPanel } from "@/lib/ai/settings"

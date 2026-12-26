@@ -1,7 +1,7 @@
 import "server-only"
 
-import { db, type TableParams, tableWindow } from "@templates/db"
-import { type BusinessEvent, businessEvent, businessEventDelivery } from "@templates/db/schema"
+import { db, type TableParams, tableWindow } from "@coredesk/db"
+import { type BusinessEvent, businessEvent, businessEventDelivery } from "@coredesk/db/schema"
 import { and, desc, eq, getTableColumns, inArray, sql } from "drizzle-orm"
 
 import { type EventMap, type EventType, MAX_ATTEMPTS, retryDelayMs } from "./definitions"

@@ -1,7 +1,7 @@
 "use client"
 
-import { Button } from "@templates/ui/button"
-import { cn } from "@templates/ui/cn"
+import { Button } from "@coredesk/ui/button"
+import { cn } from "@coredesk/ui/cn"
 import { PanelLeft } from "lucide-react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"

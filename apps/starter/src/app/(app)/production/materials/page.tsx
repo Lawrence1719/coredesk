@@ -1,14 +1,9 @@
-import { can } from "@templates/auth/guards"
-import {
-  datedMaterials,
-  formatMoney,
-  formatQuantity,
-  materialRegister,
-} from "@templates/production"
-import { Button } from "@templates/ui/button"
-import { Card, PageHeader } from "@templates/ui/card"
-import { DatePicker } from "@templates/ui/date-picker"
-import { EmptyState } from "@templates/ui/states"
+import { can } from "@coredesk/auth/guards"
+import { datedMaterials, formatMoney, formatQuantity, materialRegister } from "@coredesk/production"
+import { Button } from "@coredesk/ui/button"
+import { Card, PageHeader } from "@coredesk/ui/card"
+import { DatePicker } from "@coredesk/ui/date-picker"
+import { EmptyState } from "@coredesk/ui/states"
 import Link from "next/link"
 import { redirect } from "next/navigation"
 import { z } from "zod"

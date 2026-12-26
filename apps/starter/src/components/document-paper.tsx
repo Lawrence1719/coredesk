@@ -1,4 +1,4 @@
-import { cn } from "@templates/ui/cn"
+import { cn } from "@coredesk/ui/cn"
 import type { BusinessDocument } from "@/lib/documents"
 import { DocumentControls } from "./print-button"
 

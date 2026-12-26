@@ -1,7 +1,7 @@
-import { requirePermission } from "@templates/auth/guards"
-import { getHrSettings } from "@templates/hr"
-import { today } from "@templates/hr/definitions"
-import { PageHeader } from "@templates/ui/card"
+import { requirePermission } from "@coredesk/auth/guards"
+import { getHrSettings } from "@coredesk/hr"
+import { today } from "@coredesk/hr/definitions"
+import { PageHeader } from "@coredesk/ui/card"
 import type { Metadata } from "next"
 import { redirect } from "next/navigation"
 

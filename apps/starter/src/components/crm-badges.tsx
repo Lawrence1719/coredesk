@@ -3,7 +3,7 @@ import {
   type DealStage,
   STAGE_LABELS,
   STATUS_LABELS,
-} from "@templates/crm/definitions"
+} from "@coredesk/crm/definitions"
 import { BusinessStatus } from "@/components/business-status"
 
 export function StatusBadge({ status }: { status: CustomerStatus }) {

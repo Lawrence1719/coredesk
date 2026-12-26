@@ -1,8 +1,8 @@
 "use client"
 
-import { Button } from "@templates/ui/button"
-import { cn } from "@templates/ui/cn"
-import { Select } from "@templates/ui/form"
+import { Button } from "@coredesk/ui/button"
+import { cn } from "@coredesk/ui/cn"
+import { Select } from "@coredesk/ui/form"
 import { useRouter } from "next/navigation"
 import { useState, useTransition } from "react"
 import { changeReminder, markNotificationsRead } from "@/app/actions/notifications"

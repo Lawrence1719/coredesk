@@ -1,9 +1,9 @@
-import { db } from "@templates/db"
+import { db } from "@coredesk/db"
 import {
   connectedApp as a,
   integrationDelivery as d,
   businessEvent as e,
-} from "@templates/db/schema"
+} from "@coredesk/db/schema"
 import { and, eq, gt, inArray, isNull, sql } from "drizzle-orm"
 import { authenticate, envelope, response } from "@/lib/integrations/api"
 import { available } from "@/lib/integrations/registry"

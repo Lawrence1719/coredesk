@@ -1,6 +1,6 @@
 "use client"
 
-import { emptyAddress, formatAddress } from "@templates/db/address"
+import { emptyAddress, formatAddress } from "@coredesk/db/address"
 import { ArrowLeft } from "lucide-react"
 import Link from "next/link"
 import { useState } from "react"

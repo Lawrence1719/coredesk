@@ -1,4 +1,4 @@
-import { listAuditLog } from "@templates/audit"
+import { listAuditLog } from "@coredesk/audit"
 import {
   activityInputSchema,
   addContact,
@@ -20,10 +20,10 @@ import {
   pipelineSummary,
   updateCustomer,
   updateDeal,
-} from "@templates/crm"
-import { db } from "@templates/db"
-import { crmActivity, customerContact, DEAL_STAGES as DB_STAGES, deal } from "@templates/db/schema"
-import { listNotifications } from "@templates/notifications"
+} from "@coredesk/crm"
+import { db } from "@coredesk/db"
+import { crmActivity, customerContact, DEAL_STAGES as DB_STAGES, deal } from "@coredesk/db/schema"
+import { listNotifications } from "@coredesk/notifications"
 import { eq } from "drizzle-orm"
 import { describe, expect, it } from "vitest"
 

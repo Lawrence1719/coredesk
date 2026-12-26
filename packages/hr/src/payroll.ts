@@ -1,12 +1,12 @@
 import "server-only"
-import { db, type Transaction } from "@templates/db"
+import { db, type Transaction } from "@coredesk/db"
 import {
   employee,
   hrHoliday,
   leaveRequest,
   leaveType,
   payrollAdjustment,
-} from "@templates/db/schema"
+} from "@coredesk/db/schema"
 import { and, asc, eq, gte, inArray, isNull, lte, or } from "drizzle-orm"
 import {
   addDays,

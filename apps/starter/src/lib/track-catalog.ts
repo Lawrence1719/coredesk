@@ -1,7 +1,7 @@
 import "server-only"
-import { audit } from "@templates/audit"
-import { parseMoney, parseStockQuantity } from "@templates/core"
-import { db } from "@templates/db"
+import { audit } from "@coredesk/audit"
+import { parseMoney, parseStockQuantity } from "@coredesk/core"
+import { db } from "@coredesk/db"
 import {
   catalogItem,
   location,
@@ -10,10 +10,10 @@ import {
   product,
   stockLevel,
   stockMovement,
-} from "@templates/db/schema"
-import { getFeatures } from "@templates/features"
-import { receiveMany } from "@templates/inventory"
-import { type PosContext, PosError } from "@templates/pos"
+} from "@coredesk/db/schema"
+import { getFeatures } from "@coredesk/features"
+import { receiveMany } from "@coredesk/inventory"
+import { type PosContext, PosError } from "@coredesk/pos"
 import { and, eq, sql } from "drizzle-orm"
 import { z } from "zod"
 import type { FieldInput } from "./custom-fields"

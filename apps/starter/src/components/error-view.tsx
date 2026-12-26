@@ -1,7 +1,7 @@
 "use client"
 
-import { friendlyError } from "@templates/ui/errors"
-import { ErrorState } from "@templates/ui/states"
+import { friendlyError } from "@coredesk/ui/errors"
+import { ErrorState } from "@coredesk/ui/states"
 import Link from "next/link"
 import { useEffect } from "react"
 

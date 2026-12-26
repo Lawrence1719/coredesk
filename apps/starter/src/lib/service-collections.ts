@@ -1,5 +1,5 @@
 import "server-only"
-import { db } from "@templates/db"
+import { db } from "@coredesk/db"
 import { sql } from "drizzle-orm"
 
 export type ServiceSource = "booking" | "membership"

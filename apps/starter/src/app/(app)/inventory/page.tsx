@@ -1,4 +1,4 @@
-import { can, requirePermission } from "@templates/auth/guards"
+import { can, requirePermission } from "@coredesk/auth/guards"
 import {
   formatMoney,
   formatQuantity,
@@ -9,10 +9,10 @@ import {
   reorderList,
   stockStatus,
   suggestedOrder,
-} from "@templates/inventory"
-import { Card, PageHeader } from "@templates/ui/card"
-import { cn } from "@templates/ui/cn"
-import { ExportMenu } from "@templates/ui/export-menu"
+} from "@coredesk/inventory"
+import { Card, PageHeader } from "@coredesk/ui/card"
+import { cn } from "@coredesk/ui/cn"
+import { ExportMenu } from "@coredesk/ui/export-menu"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { redirect } from "next/navigation"

@@ -1,4 +1,4 @@
-import { cn } from "@templates/ui/cn"
+import { cn } from "@coredesk/ui/cn"
 import Link from "next/link"
 
 import { RANGE_PRESETS, type RangePreset } from "../range"

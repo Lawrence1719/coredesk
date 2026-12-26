@@ -12,9 +12,9 @@ import {
   pickRule,
   submitForApproval,
   updateRule,
-} from "@templates/approvals"
-import { createCustomer, createDeal, moveDeal } from "@templates/crm"
-import { db } from "@templates/db"
+} from "@coredesk/approvals"
+import { createCustomer, createDeal, moveDeal } from "@coredesk/crm"
+import { db } from "@coredesk/db"
 import {
   approvalDecision,
   approvalRuleStep,
@@ -23,7 +23,7 @@ import {
   moneyEntry,
   orgFeatures,
   salesOrder,
-} from "@templates/db/schema"
+} from "@coredesk/db/schema"
 import {
   clearSubscribers,
   dispatchPending,
@@ -31,13 +31,13 @@ import {
   MAX_ATTEMPTS,
   retryDelivery,
   subscribe,
-} from "@templates/events"
-import { cancelExpense, getExpense, settleExpense, submitExpense } from "@templates/expenses"
-import { FEATURE_DEFAULTS, getFeatures, mergeFeatures, setFeatures } from "@templates/features"
-import { createEmployee, saveDepartment } from "@templates/hr"
-import { createDraft, recordPayment, sendInvoice } from "@templates/invoicing"
-import { moneyFlow } from "@templates/ledger"
-import { orderFromDeal } from "@templates/orders"
+} from "@coredesk/events"
+import { cancelExpense, getExpense, settleExpense, submitExpense } from "@coredesk/expenses"
+import { FEATURE_DEFAULTS, getFeatures, mergeFeatures, setFeatures } from "@coredesk/features"
+import { createEmployee, saveDepartment } from "@coredesk/hr"
+import { createDraft, recordPayment, sendInvoice } from "@coredesk/invoicing"
+import { moneyFlow } from "@coredesk/ledger"
+import { orderFromDeal } from "@coredesk/orders"
 import { and, eq, sql } from "drizzle-orm"
 import { afterEach, describe, expect, it } from "vitest"
 

@@ -4,8 +4,8 @@ import "@/lib/retail"
  * materials and labour against the job, estimate vs actual, and billing at a
  * fixed price (with a deposit) or cost plus markup.
  */
-import { createCustomer } from "@templates/crm"
-import { db } from "@templates/db"
+import { createCustomer } from "@coredesk/crm"
+import { db } from "@coredesk/db"
 import {
   invoice,
   invoiceLine,
@@ -15,10 +15,10 @@ import {
   stockLevel,
   stockMovement,
   task,
-} from "@templates/db/schema"
-import { setFeatures } from "@templates/features"
-import { createLocation, createProduct, receiveStock } from "@templates/inventory"
-import { createDraft, sendInvoice } from "@templates/invoicing"
+} from "@coredesk/db/schema"
+import { setFeatures } from "@coredesk/features"
+import { createLocation, createProduct, receiveStock } from "@coredesk/inventory"
+import { createDraft, sendInvoice } from "@coredesk/invoicing"
 import {
   addOtherCost,
   advanceStage,
@@ -34,7 +34,7 @@ import {
   startJob,
   updateJob,
   useMaterial,
-} from "@templates/jobs"
+} from "@coredesk/jobs"
 import { asc, eq, sql } from "drizzle-orm"
 import { describe, expect, it, vi } from "vitest"
 

@@ -1,7 +1,7 @@
 "use client"
 
-import { signOut } from "@templates/auth/client"
-import { confirm } from "@templates/ui/confirm"
+import { signOut } from "@coredesk/auth/client"
+import { confirm } from "@coredesk/ui/confirm"
 import { useRouter } from "next/navigation"
 
 /** The account menu and command palette must make the same decision. */

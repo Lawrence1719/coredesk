@@ -1,5 +1,5 @@
-import { addressKinds } from "@templates/db/address"
-import { Card, PageHeader } from "@templates/ui/card"
+import { addressKinds } from "@coredesk/db/address"
+import { Card, PageHeader } from "@coredesk/ui/card"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { z } from "zod"

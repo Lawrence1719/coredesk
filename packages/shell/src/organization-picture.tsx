@@ -1,5 +1,5 @@
-import { organizationPicture } from "@templates/auth/organization-pictures"
-import { cn } from "@templates/ui/cn"
+import { organizationPicture } from "@coredesk/auth/organization-pictures"
+import { cn } from "@coredesk/ui/cn"
 import Image from "next/image"
 import type { ShellOrg } from "./types"
 

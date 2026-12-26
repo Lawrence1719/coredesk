@@ -1,6 +1,6 @@
 import "server-only"
-import { can } from "@templates/auth/guards"
-import { db } from "@templates/db"
+import { can } from "@coredesk/auth/guards"
+import { db } from "@coredesk/db"
 import {
   booking,
   catalogItem,
@@ -22,8 +22,8 @@ import {
   supplierBill,
   task,
   workOrder,
-} from "@templates/db/schema"
-import { siteFilter } from "@templates/db/scope"
+} from "@coredesk/db/schema"
+import { siteFilter } from "@coredesk/db/scope"
 import { and, eq, isNull, or, type SQLWrapper, sql } from "drizzle-orm"
 import { z } from "zod"
 import { deskAccess } from "./desk-access"

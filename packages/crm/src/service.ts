@@ -1,7 +1,7 @@
 import "server-only"
 
-import { audit } from "@templates/audit"
-import { db, type RecordExtension, tableOrder, writeRecord } from "@templates/db"
+import { audit } from "@coredesk/audit"
+import { db, type RecordExtension, tableOrder, writeRecord } from "@coredesk/db"
 import {
   type Customer,
   crmActivity,
@@ -11,9 +11,9 @@ import {
   deal,
   member,
   user,
-} from "@templates/db/schema"
-import { emit } from "@templates/events"
-import { membersWithRole, notify } from "@templates/notifications"
+} from "@coredesk/db/schema"
+import { emit } from "@coredesk/events"
+import { membersWithRole, notify } from "@coredesk/notifications"
 import {
   and,
   arrayContains,

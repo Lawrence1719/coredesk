@@ -1,4 +1,4 @@
-import { can, requirePermission } from "@templates/auth/guards"
+import { can, requirePermission } from "@coredesk/auth/guards"
 import {
   formatMoney,
   JOB_STATUSES,
@@ -6,8 +6,8 @@ import {
   jobsSummary,
   listJobs,
   STATUS_LABELS,
-} from "@templates/jobs"
-import { PageHeader } from "@templates/ui/card"
+} from "@coredesk/jobs"
+import { PageHeader } from "@coredesk/ui/card"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { redirect } from "next/navigation"

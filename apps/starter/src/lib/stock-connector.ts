@@ -6,8 +6,8 @@ import {
   restockMany,
   sendLowStockAlerts,
   syncReorderTasks,
-} from "@templates/inventory"
-import { connectStock } from "@templates/pos"
+} from "@coredesk/inventory"
+import { connectStock } from "@coredesk/pos"
 
 connectStock({
   async issue(ctx, input, tx) {

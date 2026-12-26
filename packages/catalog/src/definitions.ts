@@ -1,4 +1,4 @@
-import { CURRENCIES, parseMoney } from "@templates/core"
+import { CURRENCIES, parseMoney } from "@coredesk/core"
 import { z } from "zod"
 
 const text = (max: number) =>

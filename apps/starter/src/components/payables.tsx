@@ -8,9 +8,9 @@ import {
   lineTotal,
   METHOD_LABELS,
   PAYMENT_METHODS,
-} from "@templates/payables/definitions"
-import { Button } from "@templates/ui/button"
-import { ConfirmButton, confirm, confirmForm, prompt } from "@templates/ui/confirm"
+} from "@coredesk/payables/definitions"
+import { Button } from "@coredesk/ui/button"
+import { ConfirmButton, confirm, confirmForm, prompt } from "@coredesk/ui/confirm"
 import {
   ActionForm,
   Choice,
@@ -19,8 +19,8 @@ import {
   FormFooter,
   Input,
   SubmitButton,
-} from "@templates/ui/form"
-import { toast } from "@templates/ui/toast"
+} from "@coredesk/ui/form"
+import { toast } from "@coredesk/ui/toast"
 import { Plus, Trash2 } from "lucide-react"
 import { useState } from "react"
 import {

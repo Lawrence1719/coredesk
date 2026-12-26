@@ -8,7 +8,7 @@ import {
   receiveStock,
   reorderList,
   transferStock,
-} from "@templates/inventory"
+} from "@coredesk/inventory"
 import { context, disconnect, review } from "./fixture.mjs"
 
 const ctx = await context("inventory")

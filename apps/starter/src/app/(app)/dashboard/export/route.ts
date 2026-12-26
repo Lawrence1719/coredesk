@@ -1,5 +1,5 @@
-import { parseRange } from "@templates/reports"
-import { metricsToCsv } from "@templates/reports/server"
+import { parseRange } from "@coredesk/reports"
+import { metricsToCsv } from "@coredesk/reports/server"
 import { dashboardMetrics } from "@/lib/dashboard"
 import { spreadsheetResponse } from "@/lib/spreadsheet-export"
 

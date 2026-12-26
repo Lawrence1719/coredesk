@@ -1,4 +1,4 @@
-import { Labeled } from "@templates/ui/form"
+import { Labeled } from "@coredesk/ui/form"
 import type { LucideIcon } from "lucide-react"
 import type { ComponentProps } from "react"
 

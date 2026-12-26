@@ -1,4 +1,4 @@
-import type { Permissions } from "@templates/auth/permissions"
+import type { Permissions } from "@coredesk/auth/permissions"
 import type { LucideIcon } from "lucide-react"
 
 export type NavItem = {

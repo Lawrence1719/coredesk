@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto"
-import { createRule, decide } from "@templates/approvals"
-import { planModules } from "@templates/core/modules"
-import { db } from "@templates/db"
-import { moneyEntry } from "@templates/db/schema"
-import { setFeatures } from "@templates/features"
-import { createLocation, createProduct, getProduct } from "@templates/inventory"
+import { createRule, decide } from "@coredesk/approvals"
+import { planModules } from "@coredesk/core/modules"
+import { db } from "@coredesk/db"
+import { moneyEntry } from "@coredesk/db/schema"
+import { setFeatures } from "@coredesk/features"
+import { createLocation, createProduct, getProduct } from "@coredesk/inventory"
 import {
   billFromOrder,
   createBill,
@@ -15,7 +15,7 @@ import {
   releaseHold,
   submitBill,
   voidBill,
-} from "@templates/payables"
+} from "@coredesk/payables"
 import {
   cancelOrder,
   createOrder,
@@ -26,7 +26,7 @@ import {
   receiveGoods,
   returnToSupplier,
   submitOrder,
-} from "@templates/purchasing"
+} from "@coredesk/purchasing"
 import { eq } from "drizzle-orm"
 import { expect, it, vi } from "vitest"
 import { createBillAction, payBillAction } from "@/app/actions/payables"

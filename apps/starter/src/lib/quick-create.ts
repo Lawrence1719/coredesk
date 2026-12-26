@@ -1,7 +1,7 @@
 import "server-only"
 
-import { can } from "@templates/auth/guards"
-import type { Permissions } from "@templates/auth/permissions"
+import { can } from "@coredesk/auth/guards"
+import type { Permissions } from "@coredesk/auth/permissions"
 import { deskAccess } from "./desk-access"
 
 // A readable workspace is not permission to add records. Keep this list in

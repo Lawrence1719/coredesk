@@ -1,11 +1,11 @@
 import "server-only"
-import { inbox } from "@templates/approvals"
-import { can } from "@templates/auth/guards"
-import { formatMoney } from "@templates/core"
-import { db } from "@templates/db"
-import { employee, hrSettings, leaveRequest, payrollRun, timeEntry } from "@templates/db/schema"
-import { payrollFrequency } from "@templates/hr"
-import { LEAVE_STATUS_LABELS } from "@templates/hr/definitions"
+import { inbox } from "@coredesk/approvals"
+import { can } from "@coredesk/auth/guards"
+import { formatMoney } from "@coredesk/core"
+import { db } from "@coredesk/db"
+import { employee, hrSettings, leaveRequest, payrollRun, timeEntry } from "@coredesk/db/schema"
+import { payrollFrequency } from "@coredesk/hr"
+import { LEAVE_STATUS_LABELS } from "@coredesk/hr/definitions"
 import {
   listOrders,
   listRequests,
@@ -13,7 +13,7 @@ import {
   purchasingSummary,
   RECEIVABLE,
   REQUEST_STATUS_LABELS,
-} from "@templates/purchasing"
+} from "@coredesk/purchasing"
 import { and, count, desc, eq, inArray, isNull, sql } from "drizzle-orm"
 import type { Desk, Panels } from "./types"
 

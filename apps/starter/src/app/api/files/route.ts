@@ -1,4 +1,4 @@
-import { FileError, uploadFromRequest } from "@templates/files"
+import { FileError, uploadFromRequest } from "@coredesk/files"
 
 import { filesContext } from "@/lib/files-context"
 

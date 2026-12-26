@@ -1,13 +1,13 @@
 "use server"
-import { CreationConflict } from "@templates/db/creation"
+import { CreationConflict } from "@coredesk/db/creation"
 import { FieldError, type FieldInput } from "@/lib/custom-fields"
 import { fieldWriter } from "@/lib/custom-record"
 import { isMaintenanceError, paused } from "@/lib/maintenance-error"
 
 import "@/lib/retail"
-import { ApprovalError, ReviewPending } from "@templates/approvals"
-import { AuthError, can } from "@templates/auth/guards"
-import type { Permissions } from "@templates/auth/permissions"
+import { ApprovalError, ReviewPending } from "@coredesk/approvals"
+import { AuthError, can } from "@coredesk/auth/guards"
+import type { Permissions } from "@coredesk/auth/permissions"
 import {
   type CatalogChange,
   CatalogConflict,
@@ -16,8 +16,8 @@ import {
   createCatalogItem,
   type UntrackedInput,
   untrackedInputSchema,
-} from "@templates/catalog"
-import { InventoryError } from "@templates/inventory"
+} from "@coredesk/catalog"
+import { InventoryError } from "@coredesk/inventory"
 import {
   type CashMovementInput,
   type CheckoutInput,
@@ -36,7 +36,7 @@ import {
   saveRegister,
   setRegisterStatus,
   updatePosSettings,
-} from "@templates/pos"
+} from "@coredesk/pos"
 import { flushEventsLater } from "@/lib/events"
 import { requireModulePermission } from "@/lib/module-access"
 import { startTracking, type TrackingInput } from "@/lib/track-catalog"

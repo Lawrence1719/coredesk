@@ -1,12 +1,12 @@
-import { can, requirePermission } from "@templates/auth/guards"
+import { can, requirePermission } from "@coredesk/auth/guards"
 import {
   getTaskRouting,
   listProjects,
   listTasks,
   taskFilterSchema,
   taskMembers,
-} from "@templates/tasks"
-import { PageHeader } from "@templates/ui/card"
+} from "@coredesk/tasks"
+import { PageHeader } from "@coredesk/ui/card"
 import type { Metadata } from "next"
 import { redirect } from "next/navigation"
 

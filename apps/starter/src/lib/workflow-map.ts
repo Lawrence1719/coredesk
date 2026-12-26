@@ -1,6 +1,6 @@
 import "server-only"
-import { can } from "@templates/auth/guards"
-import { scopedAccess } from "@templates/db/scope"
+import { can } from "@coredesk/auth/guards"
+import { scopedAccess } from "@coredesk/db/scope"
 import { type Step, workflows } from "@/config/workflows"
 import { deskAccess } from "./desk-access"
 import { canViewPosPerformance } from "./pos-performance"

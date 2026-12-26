@@ -1,8 +1,8 @@
 "use server"
 
-import { ApprovalError } from "@templates/approvals"
-import { AuthError } from "@templates/auth/guards"
-import type { Permissions } from "@templates/auth/permissions"
+import { ApprovalError } from "@coredesk/approvals"
+import { AuthError } from "@coredesk/auth/guards"
+import type { Permissions } from "@coredesk/auth/permissions"
 import {
   applyCredit,
   type BillInput,
@@ -18,7 +18,7 @@ import {
   submitBill,
   updateBill,
   voidBill,
-} from "@templates/payables"
+} from "@coredesk/payables"
 import { redirect } from "next/navigation"
 import { flushEventsLater } from "@/lib/events"
 import { isMaintenanceError, paused } from "@/lib/maintenance-error"

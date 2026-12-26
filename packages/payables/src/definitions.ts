@@ -6,7 +6,7 @@ import {
   lineAmount,
   parseMoney,
   parseStockQuantity as parseQuantity,
-} from "@templates/core"
+} from "@coredesk/core"
 import { z } from "zod"
 
 export { addDays, CURRENCIES, formatMoney, formatQuantity }

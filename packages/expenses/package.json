@@ -1,5 +1,5 @@
 {
-  "name": "@templates/expenses",
+  "name": "@coredesk/expenses",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -11,17 +11,17 @@
     "typecheck": "tsc"
   },
   "dependencies": {
-    "@templates/approvals": "workspace:*",
-    "@templates/core": "workspace:*",
-    "@templates/db": "workspace:*",
-    "@templates/events": "workspace:*",
-    "@templates/ledger": "workspace:*",
+    "@coredesk/approvals": "workspace:*",
+    "@coredesk/core": "workspace:*",
+    "@coredesk/db": "workspace:*",
+    "@coredesk/events": "workspace:*",
+    "@coredesk/ledger": "workspace:*",
     "drizzle-orm": "catalog:",
     "server-only": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@templates/config": "workspace:*",
+    "@coredesk/config": "workspace:*",
     "@types/node": "catalog:",
     "typescript": "catalog:"
   }

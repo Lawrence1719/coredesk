@@ -1,4 +1,4 @@
-import { can, requirePermission } from "@templates/auth/guards"
+import { can, requirePermission } from "@coredesk/auth/guards"
 import {
   formatQuantity,
   listWorkOrders,
@@ -6,8 +6,8 @@ import {
   STATUS_LABELS,
   WORK_ORDER_STATUSES,
   type WorkOrderStatus,
-} from "@templates/production"
-import { PageHeader } from "@templates/ui/card"
+} from "@coredesk/production"
+import { PageHeader } from "@coredesk/ui/card"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { redirect } from "next/navigation"

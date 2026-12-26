@@ -38,7 +38,7 @@ In-app notifications (bell + inbox) and email, with per-user preferences. Built-
 2. Call `notify()` from your server code:
 
 ```ts
-import { notify, membersWithRole } from "@templates/notifications"
+import { notify, membersWithRole } from "@coredesk/notifications"
 
 await notify({
   orgId: ctx.orgId,
@@ -58,6 +58,6 @@ Inbox functions take the session's `userId` **and** `orgId` and filter by both, 
 
 ## Setup
 
-1. `pnpm --filter @templates/db db:migrate`
+1. `pnpm --filter @coredesk/db db:migrate`
 2. Optional: set `RESEND_API_KEY` and `EMAIL_FROM` in `.env`
 3. Pass `<NotificationBell initialUnread={…} />` to the shell's `topbarActions` (see `apps/starter/src/app/(app)/layout.tsx`)

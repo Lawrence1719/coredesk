@@ -1,9 +1,9 @@
 "use client"
 
-import type { PayrollCommand } from "@templates/hr"
-import { Button } from "@templates/ui/button"
-import { confirm, prompt } from "@templates/ui/confirm"
-import { ErrorText } from "@templates/ui/form"
+import type { PayrollCommand } from "@coredesk/hr"
+import { Button } from "@coredesk/ui/button"
+import { confirm, prompt } from "@coredesk/ui/confirm"
+import { ErrorText } from "@coredesk/ui/form"
 import { payrollAction } from "@/app/actions/payroll"
 import { useModuleAction } from "./use-module-action"
 

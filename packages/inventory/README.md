@@ -37,8 +37,8 @@ Products, the locations you keep them in, and an append-only ledger of every sto
 ## Use the pieces
 
 ```ts
-import { formatQuantity, stockStatus } from "@templates/inventory/definitions" // browser-safe
-import { issueStock, receiveStock, transferStock } from "@templates/inventory" // server
+import { formatQuantity, stockStatus } from "@coredesk/inventory/definitions" // browser-safe
+import { issueStock, receiveStock, transferStock } from "@coredesk/inventory" // server
 
 await receiveStock(ctx, productId, {
   locationId,
@@ -73,7 +73,7 @@ A downward crossing of a positive reorder point is recorded with the stock movem
 
 ## Setup
 
-`pnpm --filter @templates/db db:migrate` creates `product`, `location`, `stock_level` and `stock_movement`, plus the ledger trigger. The starter uses Auth, Audit log and Notifications. Inventory works without Tasks. The [starter](../../apps/starter/src/lib/retail.ts) connects a reorder handler for organizations using both. A standalone host can omit it; low-stock alerts and the reorder list still work. Money and quantities come from [shared core](../core), not CRM. Supplier references still use the shared customer schema.
+`pnpm --filter @coredesk/db db:migrate` creates `product`, `location`, `stock_level` and `stock_movement`, plus the ledger trigger. The starter uses Auth, Audit log and Notifications. Inventory works without Tasks. The [starter](../../apps/starter/src/lib/retail.ts) connects a reorder handler for organizations using both. A standalone host can omit it; low-stock alerts and the reorder list still work. Money and quantities come from [shared core](../core), not CRM. Supplier references still use the shared customer schema.
 
 ## Counting while the shop is open
 

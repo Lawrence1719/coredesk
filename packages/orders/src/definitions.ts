@@ -2,8 +2,8 @@
  * Order constants and validation. Safe to import in the browser.
  * Money math comes from the shared core, so an order and its invoice always agree.
  */
-import { addDays, CURRENCIES, computeTotals, formatMoney, isDay, today } from "@templates/core"
-import { lineInputSchema } from "@templates/invoicing/definitions"
+import { addDays, CURRENCIES, computeTotals, formatMoney, isDay, today } from "@coredesk/core"
+import { lineInputSchema } from "@coredesk/invoicing/definitions"
 import { z } from "zod"
 
 export { addDays, CURRENCIES, computeTotals, formatMoney, today }

@@ -1,7 +1,7 @@
 import { createHmac, randomUUID } from "node:crypto"
 import { readFileSync } from "node:fs"
-import { createCustomer } from "@templates/crm"
-import { db } from "@templates/db"
+import { createCustomer } from "@coredesk/crm"
+import { db } from "@coredesk/db"
 import {
   auditLog,
   booking,
@@ -9,9 +9,9 @@ import {
   bookingService,
   connectedApp,
   salesOrder,
-} from "@templates/db/schema"
-import { emit } from "@templates/events"
-import { setFeatures } from "@templates/features"
+} from "@coredesk/db/schema"
+import { emit } from "@coredesk/events"
+import { setFeatures } from "@coredesk/features"
 import { eq } from "drizzle-orm"
 import { afterEach, expect, it, vi } from "vitest"
 import { connectAction } from "@/app/actions/integrations"

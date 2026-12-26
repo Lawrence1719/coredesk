@@ -1,5 +1,5 @@
-import { shopSetup } from "@templates/production"
-import { PageHeader } from "@templates/ui/card"
+import { shopSetup } from "@coredesk/production"
+import { PageHeader } from "@coredesk/ui/card"
 import { redirect } from "next/navigation"
 import { ProductionSetup } from "@/components/shop-floor"
 import { deskAccess } from "@/lib/desk-access"

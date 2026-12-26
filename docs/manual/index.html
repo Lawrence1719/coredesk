@@ -875,12 +875,12 @@
       <h2>Start the application</h2>
       <pre><code>docker compose up -d --wait postgres
     pnpm install --frozen-lockfile
-    pnpm --filter @templates/db db:migrate
+    pnpm --filter @coredesk/db db:migrate
     pnpm dev</code></pre>
       <p>Skip Compose if using a separate database. Wait for PostgreSQL to accept connections before migrating. Open the printed local address, sign up, create an organization and <a href="#modules">choose modules</a>. Verify the dashboard loads after signing back in.</p>
       <h2>Optional demo business</h2>
       <p>After creating a local account, run the following in a second terminal with that account’s email. Each run creates another demo organization with sample history. Select the demo organization before practicing.</p>
-      <pre><code>pnpm --filter @templates/starter seed:demo -- you@example.test</code></pre>
+      <pre><code>pnpm --filter @coredesk/starter seed:demo -- you@example.test</code></pre>
       <aside><strong>Keep demo and test data separate.</strong> Do not seed real businesses. The automated test suite recreates its own database. Read <a href="#testing">Testing and release checks</a> before running it.</aside>
     </article>
 
@@ -1030,8 +1030,8 @@
       </ol>
       <h2>Release sequence</h2>
       <p>Use the tested build and the host’s release procedure. Pause affected writes and scheduled work where necessary. With the intended database confirmed, run migrations once from the matching revision before serving code requiring the new schema.</p>
-      <pre><code>pnpm --filter @templates/db db:migrate</code></pre>
-      <p>For a self-hosted Node installation, the repository build command is <code>pnpm build</code> and the production start command is <code>pnpm --filter @templates/starter start</code>. Do not run the development server, tests or demo seed in production.</p>
+      <pre><code>pnpm --filter @coredesk/db db:migrate</code></pre>
+      <p>For a self-hosted Node installation, the repository build command is <code>pnpm build</code> and the production start command is <code>pnpm --filter @coredesk/starter start</code>. Do not run the development server, tests or demo seed in production.</p>
       <p>Check sign-in, organization switching, restricted access, a known record, print preview and a file download. Resume one scheduler and monitor responses, event failures and application errors. Reconcile the totals from before cutover. Record sign-off and the release time.</p>
       <h2>If the release fails</h2>
       <p>Stop affected writes and jobs. Preserve logs, the failed version and a snapshot of any new transactions. Identify the last known good version. Roll back application code only if compatible with the current schema. Do not blindly reverse migrations.</p>

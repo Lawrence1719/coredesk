@@ -55,8 +55,8 @@ All actions require `hr: manage` in the current business. The shared audit summa
 ## Use the pieces
 
 ```ts
-import { countLeave, formatDays } from "@templates/hr/definitions" // browser-safe
-import { clockIn, requestLeave, timesheet } from "@templates/hr" // server
+import { countLeave, formatDays } from "@coredesk/hr/definitions" // browser-safe
+import { clockIn, requestLeave, timesheet } from "@coredesk/hr" // server
 
 await clockIn(ctx, "Opening")
 await requestLeave(ctx, { leaveTypeId, startDay: "2027-01-04", endDay: "2027-01-08" })
@@ -77,4 +77,4 @@ const week = await timesheet(ctx, { week: "2027-01-04" })
 
 ## Setup
 
-`pnpm --filter @templates/db db:migrate` applies the [payroll workflow](../db/drizzle/0043_payroll_runs.sql) and [periods and adjustments](../db/drizzle/0046_payroll_periods.sql) and creates the tables, the `btree_gist` extension and the overlap constraints. It needs the Auth, Audit log and Notifications modules.
+`pnpm --filter @coredesk/db db:migrate` applies the [payroll workflow](../db/drizzle/0043_payroll_runs.sql) and [periods and adjustments](../db/drizzle/0046_payroll_periods.sql) and creates the tables, the `btree_gist` extension and the overlap constraints. It needs the Auth, Audit log and Notifications modules.

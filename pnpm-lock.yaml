@@ -130,91 +130,91 @@ importers:
 
   apps/starter:
     dependencies:
-      '@templates/approvals':
+      '@coredesk/approvals':
         specifier: workspace:*
         version: link:../../packages/approvals
-      '@templates/audit':
+      '@coredesk/audit':
         specifier: workspace:*
         version: link:../../packages/audit
-      '@templates/auth':
+      '@coredesk/auth':
         specifier: workspace:*
         version: link:../../packages/auth
-      '@templates/bookings':
+      '@coredesk/bookings':
         specifier: workspace:*
         version: link:../../packages/bookings
-      '@templates/catalog':
+      '@coredesk/catalog':
         specifier: workspace:*
         version: link:../../packages/catalog
-      '@templates/core':
+      '@coredesk/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@templates/crm':
+      '@coredesk/crm':
         specifier: workspace:*
         version: link:../../packages/crm
-      '@templates/db':
+      '@coredesk/db':
         specifier: workspace:*
         version: link:../../packages/db
-      '@templates/events':
+      '@coredesk/events':
         specifier: workspace:*
         version: link:../../packages/events
-      '@templates/expenses':
+      '@coredesk/expenses':
         specifier: workspace:*
         version: link:../../packages/expenses
-      '@templates/features':
+      '@coredesk/features':
         specifier: workspace:*
         version: link:../../packages/features
-      '@templates/files':
+      '@coredesk/files':
         specifier: workspace:*
         version: link:../../packages/files
-      '@templates/forms':
+      '@coredesk/forms':
         specifier: workspace:*
         version: link:../../packages/forms
-      '@templates/hr':
+      '@coredesk/hr':
         specifier: workspace:*
         version: link:../../packages/hr
-      '@templates/inventory':
+      '@coredesk/inventory':
         specifier: workspace:*
         version: link:../../packages/inventory
-      '@templates/invoicing':
+      '@coredesk/invoicing':
         specifier: workspace:*
         version: link:../../packages/invoicing
-      '@templates/jobs':
+      '@coredesk/jobs':
         specifier: workspace:*
         version: link:../../packages/jobs
-      '@templates/ledger':
+      '@coredesk/ledger':
         specifier: workspace:*
         version: link:../../packages/ledger
-      '@templates/memberships':
+      '@coredesk/memberships':
         specifier: workspace:*
         version: link:../../packages/memberships
-      '@templates/notifications':
+      '@coredesk/notifications':
         specifier: workspace:*
         version: link:../../packages/notifications
-      '@templates/orders':
+      '@coredesk/orders':
         specifier: workspace:*
         version: link:../../packages/orders
-      '@templates/payables':
+      '@coredesk/payables':
         specifier: workspace:*
         version: link:../../packages/payables
-      '@templates/pos':
+      '@coredesk/pos':
         specifier: workspace:*
         version: link:../../packages/pos
-      '@templates/production':
+      '@coredesk/production':
         specifier: workspace:*
         version: link:../../packages/production
-      '@templates/purchasing':
+      '@coredesk/purchasing':
         specifier: workspace:*
         version: link:../../packages/purchasing
-      '@templates/reports':
+      '@coredesk/reports':
         specifier: workspace:*
         version: link:../../packages/reports
-      '@templates/shell':
+      '@coredesk/shell':
         specifier: workspace:*
         version: link:../../packages/shell
-      '@templates/tasks':
+      '@coredesk/tasks':
         specifier: workspace:*
         version: link:../../packages/tasks
-      '@templates/ui':
+      '@coredesk/ui':
         specifier: workspace:*
         version: link:../../packages/ui
       better-auth:
@@ -254,7 +254,7 @@ importers:
       '@tailwindcss/postcss':
         specifier: 'catalog:'
         version: 4.3.5
-      '@templates/config':
+      '@coredesk/config':
         specifier: workspace:*
         version: link:../../packages/config
       '@types/node':
@@ -284,19 +284,19 @@ importers:
 
   packages/approvals:
     dependencies:
-      '@templates/core':
+      '@coredesk/core':
         specifier: workspace:*
         version: link:../core
-      '@templates/db':
+      '@coredesk/db':
         specifier: workspace:*
         version: link:../db
-      '@templates/events':
+      '@coredesk/events':
         specifier: workspace:*
         version: link:../events
-      '@templates/features':
+      '@coredesk/features':
         specifier: workspace:*
         version: link:../features
-      '@templates/notifications':
+      '@coredesk/notifications':
         specifier: workspace:*
         version: link:../notifications
       drizzle-orm:
@@ -309,7 +309,7 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
-      '@templates/config':
+      '@coredesk/config':
         specifier: workspace:*
         version: link:../config
       '@types/node':
@@ -321,7 +321,7 @@ importers:
 
   packages/audit:
     dependencies:
-      '@templates/db':
+      '@coredesk/db':
         specifier: workspace:*
         version: link:../db
       drizzle-orm:
@@ -337,7 +337,7 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
-      '@templates/config':
+      '@coredesk/config':
         specifier: workspace:*
         version: link:../config
       '@types/node':
@@ -349,13 +349,13 @@ importers:
 
   packages/auth:
     dependencies:
-      '@templates/audit':
+      '@coredesk/audit':
         specifier: workspace:*
         version: link:../audit
-      '@templates/db':
+      '@coredesk/db':
         specifier: workspace:*
         version: link:../db
-      '@templates/notifications':
+      '@coredesk/notifications':
         specifier: workspace:*
         version: link:../notifications
       better-auth:
@@ -374,7 +374,7 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
-      '@templates/config':
+      '@coredesk/config':
         specifier: workspace:*
         version: link:../config
       '@types/node':
@@ -386,25 +386,25 @@ importers:
 
   packages/bookings:
     dependencies:
-      '@templates/audit':
+      '@coredesk/audit':
         specifier: workspace:*
         version: link:../audit
-      '@templates/core':
+      '@coredesk/core':
         specifier: workspace:*
         version: link:../core
-      '@templates/db':
+      '@coredesk/db':
         specifier: workspace:*
         version: link:../db
-      '@templates/events':
+      '@coredesk/events':
         specifier: workspace:*
         version: link:../events
-      '@templates/features':
+      '@coredesk/features':
         specifier: workspace:*
         version: link:../features
-      '@templates/invoicing':
+      '@coredesk/invoicing':
         specifier: workspace:*
         version: link:../invoicing
-      '@templates/notifications':
+      '@coredesk/notifications':
         specifier: workspace:*
         version: link:../notifications
       drizzle-orm:
@@ -417,7 +417,7 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
-      '@templates/config':
+      '@coredesk/config':
         specifier: workspace:*
         version: link:../config
       '@types/node':
@@ -429,13 +429,13 @@ importers:
 
   packages/catalog:
     dependencies:
-      '@templates/audit':
+      '@coredesk/audit':
         specifier: workspace:*
         version: link:../audit
-      '@templates/core':
+      '@coredesk/core':
         specifier: workspace:*
         version: link:../core
-      '@templates/db':
+      '@coredesk/db':
         specifier: workspace:*
         version: link:../db
       drizzle-orm:
@@ -448,7 +448,7 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
-      '@templates/config':
+      '@coredesk/config':
         specifier: workspace:*
         version: link:../config
       '@types/node':
@@ -462,7 +462,7 @@ importers:
 
   packages/core:
     devDependencies:
-      '@templates/config':
+      '@coredesk/config':
         specifier: workspace:*
         version: link:../config
       typescript:
@@ -471,19 +471,19 @@ importers:
 
   packages/crm:
     dependencies:
-      '@templates/audit':
+      '@coredesk/audit':
         specifier: workspace:*
         version: link:../audit
-      '@templates/core':
+      '@coredesk/core':
         specifier: workspace:*
         version: link:../core
-      '@templates/db':
+      '@coredesk/db':
         specifier: workspace:*
         version: link:../db
-      '@templates/events':
+      '@coredesk/events':
         specifier: workspace:*
         version: link:../events
-      '@templates/notifications':
+      '@coredesk/notifications':
         specifier: workspace:*
         version: link:../notifications
       drizzle-orm:
@@ -496,7 +496,7 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
-      '@templates/config':
+      '@coredesk/config':
         specifier: workspace:*
         version: link:../config
       '@types/node':
@@ -518,7 +518,7 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
-      '@templates/config':
+      '@coredesk/config':
         specifier: workspace:*
         version: link:../config
       '@types/node':
@@ -533,7 +533,7 @@ importers:
 
   packages/events:
     dependencies:
-      '@templates/db':
+      '@coredesk/db':
         specifier: workspace:*
         version: link:../db
       drizzle-orm:
@@ -543,7 +543,7 @@ importers:
         specifier: 'catalog:'
         version: 0.0.1
     devDependencies:
-      '@templates/config':
+      '@coredesk/config':
         specifier: workspace:*
         version: link:../config
       '@types/node':
@@ -555,19 +555,19 @@ importers:
 
   packages/expenses:
     dependencies:
-      '@templates/approvals':
+      '@coredesk/approvals':
         specifier: workspace:*
         version: link:../approvals
-      '@templates/core':
+      '@coredesk/core':
         specifier: workspace:*
         version: link:../core
-      '@templates/db':
+      '@coredesk/db':
         specifier: workspace:*
         version: link:../db
-      '@templates/events':
+      '@coredesk/events':
         specifier: workspace:*
         version: link:../events
-      '@templates/ledger':
+      '@coredesk/ledger':
         specifier: workspace:*
         version: link:../ledger
       drizzle-orm:
@@ -580,7 +580,7 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
-      '@templates/config':
+      '@coredesk/config':
         specifier: workspace:*
         version: link:../config
       '@types/node':
@@ -592,10 +592,10 @@ importers:
 
   packages/features:
     dependencies:
-      '@templates/core':
+      '@coredesk/core':
         specifier: workspace:*
         version: link:../core
-      '@templates/db':
+      '@coredesk/db':
         specifier: workspace:*
         version: link:../db
       drizzle-orm:
@@ -608,7 +608,7 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
-      '@templates/config':
+      '@coredesk/config':
         specifier: workspace:*
         version: link:../config
       '@types/node':
@@ -620,10 +620,10 @@ importers:
 
   packages/files:
     dependencies:
-      '@templates/audit':
+      '@coredesk/audit':
         specifier: workspace:*
         version: link:../audit
-      '@templates/db':
+      '@coredesk/db':
         specifier: workspace:*
         version: link:../db
       aws4fetch:
@@ -639,7 +639,7 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
-      '@templates/config':
+      '@coredesk/config':
         specifier: workspace:*
         version: link:../config
       '@types/node':
@@ -651,16 +651,16 @@ importers:
 
   packages/forms:
     dependencies:
-      '@templates/audit':
+      '@coredesk/audit':
         specifier: workspace:*
         version: link:../audit
-      '@templates/db':
+      '@coredesk/db':
         specifier: workspace:*
         version: link:../db
-      '@templates/features':
+      '@coredesk/features':
         specifier: workspace:*
         version: link:../features
-      '@templates/notifications':
+      '@coredesk/notifications':
         specifier: workspace:*
         version: link:../notifications
       drizzle-orm:
@@ -673,7 +673,7 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
-      '@templates/config':
+      '@coredesk/config':
         specifier: workspace:*
         version: link:../config
       '@types/node':
@@ -685,19 +685,19 @@ importers:
 
   packages/hr:
     dependencies:
-      '@templates/audit':
+      '@coredesk/audit':
         specifier: workspace:*
         version: link:../audit
-      '@templates/core':
+      '@coredesk/core':
         specifier: workspace:*
         version: link:../core
-      '@templates/db':
+      '@coredesk/db':
         specifier: workspace:*
         version: link:../db
-      '@templates/events':
+      '@coredesk/events':
         specifier: workspace:*
         version: link:../events
-      '@templates/notifications':
+      '@coredesk/notifications':
         specifier: workspace:*
         version: link:../notifications
       drizzle-orm:
@@ -710,7 +710,7 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
-      '@templates/config':
+      '@coredesk/config':
         specifier: workspace:*
         version: link:../config
       '@types/node':
@@ -722,28 +722,28 @@ importers:
 
   packages/inventory:
     dependencies:
-      '@templates/approvals':
+      '@coredesk/approvals':
         specifier: workspace:*
         version: link:../approvals
-      '@templates/audit':
+      '@coredesk/audit':
         specifier: workspace:*
         version: link:../audit
-      '@templates/catalog':
+      '@coredesk/catalog':
         specifier: workspace:*
         version: link:../catalog
-      '@templates/core':
+      '@coredesk/core':
         specifier: workspace:*
         version: link:../core
-      '@templates/db':
+      '@coredesk/db':
         specifier: workspace:*
         version: link:../db
-      '@templates/events':
+      '@coredesk/events':
         specifier: workspace:*
         version: link:../events
-      '@templates/features':
+      '@coredesk/features':
         specifier: workspace:*
         version: link:../features
-      '@templates/notifications':
+      '@coredesk/notifications':
         specifier: workspace:*
         version: link:../notifications
       drizzle-orm:
@@ -756,7 +756,7 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
-      '@templates/config':
+      '@coredesk/config':
         specifier: workspace:*
         version: link:../config
       '@types/node':
@@ -768,28 +768,28 @@ importers:
 
   packages/invoicing:
     dependencies:
-      '@templates/audit':
+      '@coredesk/audit':
         specifier: workspace:*
         version: link:../audit
-      '@templates/core':
+      '@coredesk/core':
         specifier: workspace:*
         version: link:../core
-      '@templates/db':
+      '@coredesk/db':
         specifier: workspace:*
         version: link:../db
-      '@templates/events':
+      '@coredesk/events':
         specifier: workspace:*
         version: link:../events
-      '@templates/features':
+      '@coredesk/features':
         specifier: workspace:*
         version: link:../features
-      '@templates/ledger':
+      '@coredesk/ledger':
         specifier: workspace:*
         version: link:../ledger
-      '@templates/notifications':
+      '@coredesk/notifications':
         specifier: workspace:*
         version: link:../notifications
-      '@templates/tasks':
+      '@coredesk/tasks':
         specifier: workspace:*
         version: link:../tasks
       drizzle-orm:
@@ -802,7 +802,7 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
-      '@templates/config':
+      '@coredesk/config':
         specifier: workspace:*
         version: link:../config
       '@types/node':
@@ -814,25 +814,25 @@ importers:
 
   packages/jobs:
     dependencies:
-      '@templates/audit':
+      '@coredesk/audit':
         specifier: workspace:*
         version: link:../audit
-      '@templates/core':
+      '@coredesk/core':
         specifier: workspace:*
         version: link:../core
-      '@templates/db':
+      '@coredesk/db':
         specifier: workspace:*
         version: link:../db
-      '@templates/events':
+      '@coredesk/events':
         specifier: workspace:*
         version: link:../events
-      '@templates/features':
+      '@coredesk/features':
         specifier: workspace:*
         version: link:../features
-      '@templates/inventory':
+      '@coredesk/inventory':
         specifier: workspace:*
         version: link:../inventory
-      '@templates/invoicing':
+      '@coredesk/invoicing':
         specifier: workspace:*
         version: link:../invoicing
       drizzle-orm:
@@ -845,7 +845,7 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
-      '@templates/config':
+      '@coredesk/config':
         specifier: workspace:*
         version: link:../config
       '@types/node':
@@ -857,7 +857,7 @@ importers:
 
   packages/ledger:
     dependencies:
-      '@templates/db':
+      '@coredesk/db':
         specifier: workspace:*
         version: link:../db
       drizzle-orm:
@@ -867,7 +867,7 @@ importers:
         specifier: 'catalog:'
         version: 0.0.1
     devDependencies:
-      '@templates/config':
+      '@coredesk/config':
         specifier: workspace:*
         version: link:../config
       '@types/node':
@@ -879,28 +879,28 @@ importers:
 
   packages/memberships:
     dependencies:
-      '@templates/audit':
+      '@coredesk/audit':
         specifier: workspace:*
         version: link:../audit
-      '@templates/core':
+      '@coredesk/core':
         specifier: workspace:*
         version: link:../core
-      '@templates/db':
+      '@coredesk/db':
         specifier: workspace:*
         version: link:../db
-      '@templates/events':
+      '@coredesk/events':
         specifier: workspace:*
         version: link:../events
-      '@templates/features':
+      '@coredesk/features':
         specifier: workspace:*
         version: link:../features
-      '@templates/invoicing':
+      '@coredesk/invoicing':
         specifier: workspace:*
         version: link:../invoicing
-      '@templates/ledger':
+      '@coredesk/ledger':
         specifier: workspace:*
         version: link:../ledger
-      '@templates/notifications':
+      '@coredesk/notifications':
         specifier: workspace:*
         version: link:../notifications
       drizzle-orm:
@@ -913,7 +913,7 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
-      '@templates/config':
+      '@coredesk/config':
         specifier: workspace:*
         version: link:../config
       '@types/node':
@@ -925,7 +925,7 @@ importers:
 
   packages/notifications:
     dependencies:
-      '@templates/db':
+      '@coredesk/db':
         specifier: workspace:*
         version: link:../db
       drizzle-orm:
@@ -938,7 +938,7 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
-      '@templates/config':
+      '@coredesk/config':
         specifier: workspace:*
         version: link:../config
       '@types/node':
@@ -950,25 +950,25 @@ importers:
 
   packages/orders:
     dependencies:
-      '@templates/core':
+      '@coredesk/core':
         specifier: workspace:*
         version: link:../core
-      '@templates/db':
+      '@coredesk/db':
         specifier: workspace:*
         version: link:../db
-      '@templates/events':
+      '@coredesk/events':
         specifier: workspace:*
         version: link:../events
-      '@templates/features':
+      '@coredesk/features':
         specifier: workspace:*
         version: link:../features
-      '@templates/inventory':
+      '@coredesk/inventory':
         specifier: workspace:*
         version: link:../inventory
-      '@templates/invoicing':
+      '@coredesk/invoicing':
         specifier: workspace:*
         version: link:../invoicing
-      '@templates/notifications':
+      '@coredesk/notifications':
         specifier: workspace:*
         version: link:../notifications
       drizzle-orm:
@@ -981,7 +981,7 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
-      '@templates/config':
+      '@coredesk/config':
         specifier: workspace:*
         version: link:../config
       '@types/node':
@@ -993,25 +993,25 @@ importers:
 
   packages/payables:
     dependencies:
-      '@templates/approvals':
+      '@coredesk/approvals':
         specifier: workspace:*
         version: link:../approvals
-      '@templates/audit':
+      '@coredesk/audit':
         specifier: workspace:*
         version: link:../audit
-      '@templates/core':
+      '@coredesk/core':
         specifier: workspace:*
         version: link:../core
-      '@templates/db':
+      '@coredesk/db':
         specifier: workspace:*
         version: link:../db
-      '@templates/events':
+      '@coredesk/events':
         specifier: workspace:*
         version: link:../events
-      '@templates/features':
+      '@coredesk/features':
         specifier: workspace:*
         version: link:../features
-      '@templates/ledger':
+      '@coredesk/ledger':
         specifier: workspace:*
         version: link:../ledger
       drizzle-orm:
@@ -1024,7 +1024,7 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
-      '@templates/config':
+      '@coredesk/config':
         specifier: workspace:*
         version: link:../config
       '@types/node':
@@ -1036,31 +1036,31 @@ importers:
 
   packages/pos:
     dependencies:
-      '@templates/approvals':
+      '@coredesk/approvals':
         specifier: workspace:*
         version: link:../approvals
-      '@templates/audit':
+      '@coredesk/audit':
         specifier: workspace:*
         version: link:../audit
-      '@templates/catalog':
+      '@coredesk/catalog':
         specifier: workspace:*
         version: link:../catalog
-      '@templates/core':
+      '@coredesk/core':
         specifier: workspace:*
         version: link:../core
-      '@templates/db':
+      '@coredesk/db':
         specifier: workspace:*
         version: link:../db
-      '@templates/events':
+      '@coredesk/events':
         specifier: workspace:*
         version: link:../events
-      '@templates/features':
+      '@coredesk/features':
         specifier: workspace:*
         version: link:../features
-      '@templates/ledger':
+      '@coredesk/ledger':
         specifier: workspace:*
         version: link:../ledger
-      '@templates/notifications':
+      '@coredesk/notifications':
         specifier: workspace:*
         version: link:../notifications
       drizzle-orm:
@@ -1073,7 +1073,7 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
-      '@templates/config':
+      '@coredesk/config':
         specifier: workspace:*
         version: link:../config
       '@types/node':
@@ -1085,25 +1085,25 @@ importers:
 
   packages/production:
     dependencies:
-      '@templates/audit':
+      '@coredesk/audit':
         specifier: workspace:*
         version: link:../audit
-      '@templates/core':
+      '@coredesk/core':
         specifier: workspace:*
         version: link:../core
-      '@templates/db':
+      '@coredesk/db':
         specifier: workspace:*
         version: link:../db
-      '@templates/events':
+      '@coredesk/events':
         specifier: workspace:*
         version: link:../events
-      '@templates/features':
+      '@coredesk/features':
         specifier: workspace:*
         version: link:../features
-      '@templates/inventory':
+      '@coredesk/inventory':
         specifier: workspace:*
         version: link:../inventory
-      '@templates/purchasing':
+      '@coredesk/purchasing':
         specifier: workspace:*
         version: link:../purchasing
       drizzle-orm:
@@ -1116,7 +1116,7 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
-      '@templates/config':
+      '@coredesk/config':
         specifier: workspace:*
         version: link:../config
       '@types/node':
@@ -1128,25 +1128,25 @@ importers:
 
   packages/purchasing:
     dependencies:
-      '@templates/approvals':
+      '@coredesk/approvals':
         specifier: workspace:*
         version: link:../approvals
-      '@templates/audit':
+      '@coredesk/audit':
         specifier: workspace:*
         version: link:../audit
-      '@templates/core':
+      '@coredesk/core':
         specifier: workspace:*
         version: link:../core
-      '@templates/db':
+      '@coredesk/db':
         specifier: workspace:*
         version: link:../db
-      '@templates/events':
+      '@coredesk/events':
         specifier: workspace:*
         version: link:../events
-      '@templates/features':
+      '@coredesk/features':
         specifier: workspace:*
         version: link:../features
-      '@templates/inventory':
+      '@coredesk/inventory':
         specifier: workspace:*
         version: link:../inventory
       drizzle-orm:
@@ -1159,7 +1159,7 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
-      '@templates/config':
+      '@coredesk/config':
         specifier: workspace:*
         version: link:../config
       '@types/node':
@@ -1171,10 +1171,10 @@ importers:
 
   packages/reports:
     dependencies:
-      '@templates/db':
+      '@coredesk/db':
         specifier: workspace:*
         version: link:../db
-      '@templates/ui':
+      '@coredesk/ui':
         specifier: workspace:*
         version: link:../ui
       drizzle-orm:
@@ -1193,7 +1193,7 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
-      '@templates/config':
+      '@coredesk/config':
         specifier: workspace:*
         version: link:../config
       '@types/node':
@@ -1214,10 +1214,10 @@ importers:
 
   packages/shell:
     dependencies:
-      '@templates/auth':
+      '@coredesk/auth':
         specifier: workspace:*
         version: link:../auth
-      '@templates/ui':
+      '@coredesk/ui':
         specifier: workspace:*
         version: link:../ui
       cmdk:
@@ -1230,7 +1230,7 @@ importers:
         specifier: 'catalog:'
         version: 0.4.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
     devDependencies:
-      '@templates/config':
+      '@coredesk/config':
         specifier: workspace:*
         version: link:../config
       '@types/node':
@@ -1251,16 +1251,16 @@ importers:
 
   packages/tasks:
     dependencies:
-      '@templates/audit':
+      '@coredesk/audit':
         specifier: workspace:*
         version: link:../audit
-      '@templates/core':
+      '@coredesk/core':
         specifier: workspace:*
         version: link:../core
-      '@templates/db':
+      '@coredesk/db':
         specifier: workspace:*
         version: link:../db
-      '@templates/notifications':
+      '@coredesk/notifications':
         specifier: workspace:*
         version: link:../notifications
       drizzle-orm:
@@ -1273,7 +1273,7 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
-      '@templates/config':
+      '@coredesk/config':
         specifier: workspace:*
         version: link:../config
       '@types/node':
@@ -1301,7 +1301,7 @@ importers:
         specifier: 'catalog:'
         version: 3.7.0
     devDependencies:
-      '@templates/config':
+      '@coredesk/config':
         specifier: workspace:*
         version: link:../config
       '@types/react':
@@ -1322,91 +1322,91 @@ importers:
 
   tests:
     devDependencies:
-      '@templates/approvals':
+      '@coredesk/approvals':
         specifier: workspace:*
         version: link:../packages/approvals
-      '@templates/audit':
+      '@coredesk/audit':
         specifier: workspace:*
         version: link:../packages/audit
-      '@templates/auth':
+      '@coredesk/auth':
         specifier: workspace:*
         version: link:../packages/auth
-      '@templates/bookings':
+      '@coredesk/bookings':
         specifier: workspace:*
         version: link:../packages/bookings
-      '@templates/catalog':
+      '@coredesk/catalog':
         specifier: workspace:*
         version: link:../packages/catalog
-      '@templates/config':
+      '@coredesk/config':
         specifier: workspace:*
         version: link:../packages/config
-      '@templates/core':
+      '@coredesk/core':
         specifier: workspace:*
         version: link:../packages/core
-      '@templates/crm':
+      '@coredesk/crm':
         specifier: workspace:*
         version: link:../packages/crm
-      '@templates/db':
+      '@coredesk/db':
         specifier: workspace:*
         version: link:../packages/db
-      '@templates/events':
+      '@coredesk/events':
         specifier: workspace:*
         version: link:../packages/events
-      '@templates/expenses':
+      '@coredesk/expenses':
         specifier: workspace:*
         version: link:../packages/expenses
-      '@templates/features':
+      '@coredesk/features':
         specifier: workspace:*
         version: link:../packages/features
-      '@templates/files':
+      '@coredesk/files':
         specifier: workspace:*
         version: link:../packages/files
-      '@templates/forms':
+      '@coredesk/forms':
         specifier: workspace:*
         version: link:../packages/forms
-      '@templates/hr':
+      '@coredesk/hr':
         specifier: workspace:*
         version: link:../packages/hr
-      '@templates/inventory':
+      '@coredesk/inventory':
         specifier: workspace:*
         version: link:../packages/inventory
-      '@templates/invoicing':
+      '@coredesk/invoicing':
         specifier: workspace:*
         version: link:../packages/invoicing
-      '@templates/jobs':
+      '@coredesk/jobs':
         specifier: workspace:*
         version: link:../packages/jobs
-      '@templates/ledger':
+      '@coredesk/ledger':
         specifier: workspace:*
         version: link:../packages/ledger
-      '@templates/memberships':
+      '@coredesk/memberships':
         specifier: workspace:*
         version: link:../packages/memberships
-      '@templates/notifications':
+      '@coredesk/notifications':
         specifier: workspace:*
         version: link:../packages/notifications
-      '@templates/orders':
+      '@coredesk/orders':
         specifier: workspace:*
         version: link:../packages/orders
-      '@templates/payables':
+      '@coredesk/payables':
         specifier: workspace:*
         version: link:../packages/payables
-      '@templates/pos':
+      '@coredesk/pos':
         specifier: workspace:*
         version: link:../packages/pos
-      '@templates/production':
+      '@coredesk/production':
         specifier: workspace:*
         version: link:../packages/production
-      '@templates/purchasing':
+      '@coredesk/purchasing':
         specifier: workspace:*
         version: link:../packages/purchasing
-      '@templates/reports':
+      '@coredesk/reports':
         specifier: workspace:*
         version: link:../packages/reports
-      '@templates/tasks':
+      '@coredesk/tasks':
         specifier: workspace:*
         version: link:../packages/tasks
-      '@templates/ui':
+      '@coredesk/ui':
         specifier: workspace:*
         version: link:../packages/ui
       '@types/node':

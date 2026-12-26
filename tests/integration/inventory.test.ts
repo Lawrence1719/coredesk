@@ -1,6 +1,6 @@
 import "@/lib/retail"
-import { listAuditLog } from "@templates/audit"
-import { db } from "@templates/db"
+import { listAuditLog } from "@coredesk/audit"
+import { db } from "@coredesk/db"
 import {
   businessEvent,
   businessEventDelivery,
@@ -9,9 +9,9 @@ import {
   stockLevel,
   stockMovement,
   task,
-} from "@templates/db/schema"
-import { retryDeliveryNow } from "@templates/events"
-import { setFeatures } from "@templates/features"
+} from "@coredesk/db/schema"
+import { retryDeliveryNow } from "@coredesk/events"
+import { setFeatures } from "@coredesk/features"
 import {
   countStock,
   createLocation,
@@ -37,8 +37,8 @@ import {
   suggestedOrder,
   transferStock,
   updateProduct,
-} from "@templates/inventory"
-import { listNotifications, markRead } from "@templates/notifications"
+} from "@coredesk/inventory"
+import { listNotifications, markRead } from "@coredesk/notifications"
 import { and, eq } from "drizzle-orm"
 import { describe, expect, it } from "vitest"
 import { flushEvents } from "@/lib/events"

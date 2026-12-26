@@ -1,7 +1,7 @@
 import "server-only"
 
-import { db, tableOrder } from "@templates/db"
-import { auditLog } from "@templates/db/schema"
+import { db, tableOrder } from "@coredesk/db"
+import { auditLog } from "@coredesk/db/schema"
 import { and, count, desc, eq, gte, ilike, lt, or, type SQL } from "drizzle-orm"
 import { z } from "zod"
 

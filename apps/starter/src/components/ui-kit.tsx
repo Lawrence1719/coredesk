@@ -1,12 +1,12 @@
 "use client"
 
-import { Button } from "@templates/ui/button"
-import { useCalendarDay } from "@templates/ui/calendar-context"
-import { Card } from "@templates/ui/card"
-import { ConfirmButton, confirm, prompt } from "@templates/ui/confirm"
-import { DatePicker, DateRangePicker } from "@templates/ui/date-picker"
-import { DateTimePicker } from "@templates/ui/date-time-picker"
-import { friendlyError } from "@templates/ui/errors"
+import { Button } from "@coredesk/ui/button"
+import { useCalendarDay } from "@coredesk/ui/calendar-context"
+import { Card } from "@coredesk/ui/card"
+import { ConfirmButton, confirm, prompt } from "@coredesk/ui/confirm"
+import { DatePicker, DateRangePicker } from "@coredesk/ui/date-picker"
+import { DateTimePicker } from "@coredesk/ui/date-time-picker"
+import { friendlyError } from "@coredesk/ui/errors"
 import {
   ActionForm,
   CancelButton,
@@ -15,7 +15,7 @@ import {
   Input,
   Select,
   SubmitButton,
-} from "@templates/ui/form"
+} from "@coredesk/ui/form"
 import {
   Dialog,
   DialogClose,
@@ -24,9 +24,9 @@ import {
   ModalContent,
   Sheet,
   SheetTrigger,
-} from "@templates/ui/sheet"
-import { EmptyState, ErrorState, LoadingState } from "@templates/ui/states"
-import { toast } from "@templates/ui/toast"
+} from "@coredesk/ui/sheet"
+import { EmptyState, ErrorState, LoadingState } from "@coredesk/ui/states"
+import { toast } from "@coredesk/ui/toast"
 import { type ReactNode, useState } from "react"
 
 const COUNTRIES = [

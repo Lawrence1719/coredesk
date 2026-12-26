@@ -1,5 +1,5 @@
-import { db } from "@templates/db"
-import { notification } from "@templates/db/schema"
+import { db } from "@coredesk/db"
+import { notification } from "@coredesk/db/schema"
 import {
   devOutbox,
   getPreferences,
@@ -9,7 +9,7 @@ import {
   renderEmail,
   setPreference,
   unreadCount,
-} from "@templates/notifications"
+} from "@coredesk/notifications"
 import { eq } from "drizzle-orm"
 import { beforeEach, describe, expect, it } from "vitest"
 

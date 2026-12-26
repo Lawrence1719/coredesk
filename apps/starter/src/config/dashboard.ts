@@ -1,6 +1,6 @@
 import "server-only"
-import { MODULE_PAGES } from "@templates/core/modules"
-import { db } from "@templates/db"
+import { MODULE_PAGES } from "@coredesk/core/modules"
+import { db } from "@coredesk/db"
 import {
   booking,
   customer,
@@ -22,10 +22,10 @@ import {
   supplierBill,
   task,
   workOrder,
-} from "@templates/db/schema"
-import { siteFilter } from "@templates/db/scope"
-import type { Metric } from "@templates/reports"
-import { countMetric } from "@templates/reports/server"
+} from "@coredesk/db/schema"
+import { siteFilter } from "@coredesk/db/scope"
+import type { Metric } from "@coredesk/reports"
+import { countMetric } from "@coredesk/reports/server"
 import { and, eq, inArray, type SQL } from "drizzle-orm"
 import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core"
 

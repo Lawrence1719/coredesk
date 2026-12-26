@@ -1,17 +1,17 @@
 "use client"
 
-import { Button } from "@templates/ui/button"
-import { cn } from "@templates/ui/cn"
+import { Button } from "@coredesk/ui/button"
+import { cn } from "@coredesk/ui/cn"
 import {
   Dropdown,
   DropdownContent,
   DropdownItem,
   DropdownLabel,
   DropdownTrigger,
-} from "@templates/ui/dropdown"
-import { Dialog, ModalContent } from "@templates/ui/sheet"
-import { EmptyState, ErrorState, LoadingState } from "@templates/ui/states"
-import { toast } from "@templates/ui/toast"
+} from "@coredesk/ui/dropdown"
+import { Dialog, ModalContent } from "@coredesk/ui/sheet"
+import { EmptyState, ErrorState, LoadingState } from "@coredesk/ui/states"
+import { toast } from "@coredesk/ui/toast"
 import {
   ChevronDown,
   CircleCheck,

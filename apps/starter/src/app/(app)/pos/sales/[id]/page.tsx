@@ -4,7 +4,7 @@ import { RecordDetail } from "@/components/record-detail"
 import { saleFlow } from "@/lib/record-workflows"
 import "@/lib/retail"
 
-import { can, requirePermission } from "@templates/auth/guards"
+import { can, requirePermission } from "@coredesk/auth/guards"
 import {
   formatMoney,
   formatQuantity,
@@ -14,8 +14,8 @@ import {
   SALE_STATE_LABELS,
   saleState,
   TENDER_LABELS,
-} from "@templates/pos"
-import { Card } from "@templates/ui/card"
+} from "@coredesk/pos"
+import { Card } from "@coredesk/ui/card"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound, redirect } from "next/navigation"

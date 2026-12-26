@@ -7,10 +7,10 @@ import {
   emptyAddress,
   formatAddress,
   preferredAddress,
-} from "@templates/db/address"
-import { Button } from "@templates/ui/button"
-import { confirm } from "@templates/ui/confirm"
-import { Choice, ErrorText, Input, Textarea } from "@templates/ui/form"
+} from "@coredesk/db/address"
+import { Button } from "@coredesk/ui/button"
+import { confirm } from "@coredesk/ui/confirm"
+import { Choice, ErrorText, Input, Textarea } from "@coredesk/ui/form"
 import { ChevronDown, MapPin, Plus, Trash2 } from "lucide-react"
 import { useEffect, useState } from "react"
 import { published, regions } from "@/lib/ph-regions"

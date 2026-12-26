@@ -1,12 +1,12 @@
 import "server-only"
 import { createHmac } from "node:crypto"
-import { db } from "@templates/db"
+import { db } from "@coredesk/db"
 import {
   connectedApp as a,
   integrationDelivery as d,
   businessEvent as e,
-} from "@templates/db/schema"
-import { MAX_ATTEMPTS, retryDelayMs } from "@templates/events/definitions"
+} from "@coredesk/db/schema"
+import { MAX_ATTEMPTS, retryDelayMs } from "@coredesk/events/definitions"
 import { and, eq, isNull, sql } from "drizzle-orm"
 import { envelope } from "./api"
 import { label } from "./catalog"

@@ -1,9 +1,9 @@
 import "server-only"
 
-import { audit } from "@templates/audit"
-import { db, type RecordExtension, type TableParams, tableWindow } from "@templates/db"
-import { type CreationKey, createItemOnce } from "@templates/db/creation"
-import { auditLog, catalogItem } from "@templates/db/schema"
+import { audit } from "@coredesk/audit"
+import { db, type RecordExtension, type TableParams, tableWindow } from "@coredesk/db"
+import { type CreationKey, createItemOnce } from "@coredesk/db/creation"
+import { auditLog, catalogItem } from "@coredesk/db/schema"
 import { and, asc, eq, inArray, sql } from "drizzle-orm"
 import {
   type CatalogChange,

@@ -1,4 +1,4 @@
-import { CURRENCIES, formatMoney, parseMoney } from "@templates/core"
+import { CURRENCIES, formatMoney, parseMoney } from "@coredesk/core"
 import { z } from "zod"
 
 export { CURRENCIES, formatMoney }

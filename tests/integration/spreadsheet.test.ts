@@ -1,5 +1,5 @@
-import { planModules } from "@templates/core/modules"
-import { db } from "@templates/db"
+import { planModules } from "@coredesk/core/modules"
+import { db } from "@coredesk/db"
 import {
   auditLog,
   catalogItem,
@@ -7,8 +7,8 @@ import {
   customer,
   product,
   stockMovement,
-} from "@templates/db/schema"
-import { setFeatures } from "@templates/features"
+} from "@coredesk/db/schema"
+import { setFeatures } from "@coredesk/features"
 import { eq } from "drizzle-orm"
 import { expect, it } from "vitest"
 import { GET as customers } from "@/app/(app)/customers/export/route"

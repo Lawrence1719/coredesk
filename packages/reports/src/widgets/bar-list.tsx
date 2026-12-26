@@ -1,4 +1,4 @@
-import { EmptyState } from "@templates/ui/states"
+import { EmptyState } from "@coredesk/ui/states"
 import type { BreakdownRow } from "../types"
 
 /**

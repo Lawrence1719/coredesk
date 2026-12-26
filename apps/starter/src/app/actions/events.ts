@@ -1,8 +1,8 @@
 "use server"
 
-import { audit } from "@templates/audit"
-import { AuthError, requirePermission } from "@templates/auth/guards"
-import { retryDeliveryNow } from "@templates/events"
+import { audit } from "@coredesk/audit"
+import { AuthError, requirePermission } from "@coredesk/auth/guards"
+import { retryDeliveryNow } from "@coredesk/events"
 import { z } from "zod"
 
 import { registerSubscribers } from "@/lib/events"

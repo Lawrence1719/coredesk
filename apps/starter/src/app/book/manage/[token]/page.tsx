@@ -1,4 +1,4 @@
-import { formatDate, formatTime, getBookingByToken, STATUS_LABELS } from "@templates/bookings"
+import { formatDate, formatTime, getBookingByToken, STATUS_LABELS } from "@coredesk/bookings"
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 

@@ -1,10 +1,10 @@
 import "server-only"
 
-import { audit } from "@templates/audit"
-import { db } from "@templates/db"
-import { bom, bomComponent, bomOperation, location, product, user } from "@templates/db/schema"
-import { siteFilter } from "@templates/db/scope"
-import { getFeatures } from "@templates/features"
+import { audit } from "@coredesk/audit"
+import { db } from "@coredesk/db"
+import { bom, bomComponent, bomOperation, location, product, user } from "@coredesk/db/schema"
+import { siteFilter } from "@coredesk/db/scope"
+import { getFeatures } from "@coredesk/features"
 import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm"
 
 import { type BomInput, bomInputSchema } from "./definitions"

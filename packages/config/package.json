@@ -1,5 +1,5 @@
 {
-  "name": "@templates/config",
+  "name": "@coredesk/config",
   "version": "0.0.0",
   "private": true,
   "exports": {

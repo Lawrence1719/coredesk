@@ -1,5 +1,5 @@
-import { can, requirePermission } from "@templates/auth/guards"
-import { scopedAccess } from "@templates/db/scope"
+import { can, requirePermission } from "@coredesk/auth/guards"
+import { scopedAccess } from "@coredesk/db/scope"
 import {
   formatMoney,
   formatQuantity,
@@ -11,8 +11,8 @@ import {
   productionReport,
   qualityRegister,
   SOURCE_LABELS,
-} from "@templates/production"
-import { Card, PageHeader } from "@templates/ui/card"
+} from "@coredesk/production"
+import { Card, PageHeader } from "@coredesk/ui/card"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound, redirect } from "next/navigation"

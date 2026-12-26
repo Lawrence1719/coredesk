@@ -4,8 +4,8 @@
  * planning into purchase requests, and make-to-stock / make-to-order.
  */
 
-import { createCustomer } from "@templates/crm"
-import { db } from "@templates/db"
+import { createCustomer } from "@coredesk/crm"
+import { db } from "@coredesk/db"
 import {
   product,
   purchaseRequisition,
@@ -14,10 +14,10 @@ import {
   stockMovement,
   workOrder,
   workOrderCompletion,
-} from "@templates/db/schema"
-import { setFeatures } from "@templates/features"
-import { createLocation, createProduct, issueStock, receiveStock } from "@templates/inventory"
-import { confirmOrder, createOrder } from "@templates/orders"
+} from "@coredesk/db/schema"
+import { setFeatures } from "@coredesk/features"
+import { createLocation, createProduct, issueStock, receiveStock } from "@coredesk/inventory"
+import { confirmOrder, createOrder } from "@coredesk/orders"
 import {
   cancelWorkOrder,
   closeWorkOrder,
@@ -33,8 +33,8 @@ import {
   saveBom,
   workOrderForLowStock,
   workOrdersForSalesOrder,
-} from "@templates/production"
-import { cancelRequest } from "@templates/purchasing"
+} from "@coredesk/production"
+import { cancelRequest } from "@coredesk/purchasing"
 import { and, eq, sql } from "drizzle-orm"
 import { describe, expect, it, vi } from "vitest"
 import { completeWorkOrderAction } from "@/app/actions/production"

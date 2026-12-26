@@ -1,9 +1,9 @@
 import "server-only"
 
 import { randomInt } from "node:crypto"
-import { audit } from "@templates/audit"
-import { integrationEnabled } from "@templates/core/modules"
-import { db, tableOrder } from "@templates/db"
+import { audit } from "@coredesk/audit"
+import { integrationEnabled } from "@coredesk/core/modules"
+import { db, tableOrder } from "@coredesk/db"
 import {
   customer,
   type Membership,
@@ -16,15 +16,15 @@ import {
   membershipSettings,
   organization,
   user,
-} from "@templates/db/schema"
-import { emit } from "@templates/events"
-import { getFeatures, moduleEnabled } from "@templates/features"
+} from "@coredesk/db/schema"
+import { emit } from "@coredesk/events"
+import { getFeatures, moduleEnabled } from "@coredesk/features"
 import {
   createDraft as createInvoiceDraft,
   getSettings as getInvoiceSettings,
-} from "@templates/invoicing"
-import { recordMoney } from "@templates/ledger"
-import { appUrl, renderEmail, sendEmail } from "@templates/notifications"
+} from "@coredesk/invoicing"
+import { recordMoney } from "@coredesk/ledger"
+import { appUrl, renderEmail, sendEmail } from "@coredesk/notifications"
 import {
   and,
   asc,

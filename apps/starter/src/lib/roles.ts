@@ -1,7 +1,7 @@
 import "server-only"
 
-import { PERMISSION_GROUPS } from "@templates/auth/catalog"
-import { isModuleKey } from "@templates/core/modules"
+import { PERMISSION_GROUPS } from "@coredesk/auth/catalog"
+import { isModuleKey } from "@coredesk/core/modules"
 
 import type { GroupView } from "@/components/roles"
 

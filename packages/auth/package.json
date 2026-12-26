@@ -1,5 +1,5 @@
 {
-  "name": "@templates/auth",
+  "name": "@coredesk/auth",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -17,17 +17,17 @@
     "typecheck": "tsc"
   },
   "dependencies": {
-    "@templates/db": "workspace:*",
+    "@coredesk/db": "workspace:*",
     "better-auth": "catalog:",
     "next": "catalog:",
     "server-only": "catalog:",
     "zod": "catalog:",
-    "@templates/audit": "workspace:*",
+    "@coredesk/audit": "workspace:*",
     "drizzle-orm": "catalog:",
-    "@templates/notifications": "workspace:*"
+    "@coredesk/notifications": "workspace:*"
   },
   "devDependencies": {
-    "@templates/config": "workspace:*",
+    "@coredesk/config": "workspace:*",
     "@types/node": "catalog:",
     "typescript": "catalog:"
   }

@@ -1,6 +1,6 @@
-import { requirePermission } from "@templates/auth/guards"
-import { getMembershipSettings, listPlans } from "@templates/memberships"
-import { Card, PageHeader } from "@templates/ui/card"
+import { requirePermission } from "@coredesk/auth/guards"
+import { getMembershipSettings, listPlans } from "@coredesk/memberships"
+import { Card, PageHeader } from "@coredesk/ui/card"
 import type { Metadata } from "next"
 import { redirect } from "next/navigation"
 

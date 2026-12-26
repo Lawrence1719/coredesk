@@ -1,12 +1,12 @@
-import { can, requirePermission } from "@templates/auth/guards"
+import { can, requirePermission } from "@coredesk/auth/guards"
 import {
   EVENT_LABELS,
   EVENT_TYPES,
   type EventType,
   listEvents,
   subscribers,
-} from "@templates/events"
-import { Card, PageHeader } from "@templates/ui/card"
+} from "@coredesk/events"
+import { Card, PageHeader } from "@coredesk/ui/card"
 import type { Metadata } from "next"
 
 import { redirect } from "next/navigation"

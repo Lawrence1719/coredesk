@@ -1,4 +1,4 @@
-import { PageHeader } from "@templates/ui/card"
+import { PageHeader } from "@coredesk/ui/card"
 import {
   ArrowRight,
   ArrowUpRight,

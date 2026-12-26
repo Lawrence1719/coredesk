@@ -1,6 +1,6 @@
 "use client"
 
-import { CancelButton } from "@templates/ui/form"
+import { CancelButton } from "@coredesk/ui/form"
 import { useRouter } from "next/navigation"
 import { useContext } from "react"
 import { CreationHost } from "./quick-create-context"

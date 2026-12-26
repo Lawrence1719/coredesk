@@ -1,4 +1,4 @@
-import { deleteFile, downloadResponse, FileError } from "@templates/files"
+import { deleteFile, downloadResponse, FileError } from "@coredesk/files"
 
 import { filesContext } from "@/lib/files-context"
 

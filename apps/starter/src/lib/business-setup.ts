@@ -1,15 +1,15 @@
 import { recordFields } from "./custom-record"
 import "server-only"
-import { MODULE_LABELS, MODULES, type ModuleKey } from "@templates/core/modules"
-import { db } from "@templates/db"
-import { catalogItem, location, posRegister, posSettings, product } from "@templates/db/schema"
+import { MODULE_LABELS, MODULES, type ModuleKey } from "@coredesk/core/modules"
+import { db } from "@coredesk/db"
+import { catalogItem, location, posRegister, posSettings, product } from "@coredesk/db/schema"
 import {
   FeaturesError,
   getFeatures,
   isOrgOwner,
   setupVersion,
   teamReviewKey,
-} from "@templates/features"
+} from "@coredesk/features"
 import { and, eq } from "drizzle-orm"
 
 type GuideKey = Exclude<ModuleKey, "inventory" | "pos">

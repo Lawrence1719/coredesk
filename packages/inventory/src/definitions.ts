@@ -1,7 +1,7 @@
 /**
  * Inventory constants, quantity helpers and validation. Safe to import in the browser.
  */
-import { catalogInputSchema } from "@templates/catalog/definitions"
+import { catalogInputSchema } from "@coredesk/catalog/definitions"
 import {
   CURRENCIES,
   formatMoney,
@@ -9,8 +9,8 @@ import {
   lineAmount,
   parseMoney,
   parseStockQuantity as parseQuantity,
-} from "@templates/core"
-import { addressInput, withAddress } from "@templates/db/address"
+} from "@coredesk/core"
+import { addressInput, withAddress } from "@coredesk/db/address"
 import { z } from "zod"
 
 export { CURRENCIES, formatMoney, formatQuantity, parseQuantity }

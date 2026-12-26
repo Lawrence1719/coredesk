@@ -8,9 +8,9 @@ import {
   refundAmount,
   TENDER_LABELS,
   TENDERS,
-} from "@templates/pos/definitions"
-import { Button } from "@templates/ui/button"
-import { ConfirmButton, confirmForm } from "@templates/ui/confirm"
+} from "@coredesk/pos/definitions"
+import { Button } from "@coredesk/ui/button"
+import { ConfirmButton, confirmForm } from "@coredesk/ui/confirm"
 import {
   ActionForm,
   CancelButton,
@@ -20,8 +20,8 @@ import {
   FormFooter,
   Input,
   SubmitButton,
-} from "@templates/ui/form"
-import { toast } from "@templates/ui/toast"
+} from "@coredesk/ui/form"
+import { toast } from "@coredesk/ui/toast"
 import Link from "next/link"
 import { useRef, useState } from "react"
 import {

@@ -7,11 +7,11 @@ import {
   ReviewPending,
   retailRequest,
   withdrawRetail,
-} from "@templates/approvals"
-import { createCatalogItem, listCatalogItems } from "@templates/catalog"
-import { BUSINESS_PRESETS, planModules } from "@templates/core/modules"
-import { db } from "@templates/db"
-import { setFeatures } from "@templates/features"
+} from "@coredesk/approvals"
+import { createCatalogItem, listCatalogItems } from "@coredesk/catalog"
+import { BUSINESS_PRESETS, planModules } from "@coredesk/core/modules"
+import { db } from "@coredesk/db"
+import { setFeatures } from "@coredesk/features"
 import {
   countStock,
   createLocation,
@@ -19,8 +19,8 @@ import {
   getProduct,
   issueStock,
   receiveStock,
-} from "@templates/inventory"
-import { checkout, closeShift, getSale, openShift, refundSale, saveRegister } from "@templates/pos"
+} from "@coredesk/inventory"
+import { checkout, closeShift, getSale, openShift, refundSale, saveRegister } from "@coredesk/pos"
 import { sql } from "drizzle-orm"
 import { expect, it } from "vitest"
 import { startTracking } from "@/lib/track-catalog"

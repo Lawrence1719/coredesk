@@ -1,5 +1,5 @@
 {
-  "name": "@templates/files",
+  "name": "@coredesk/files",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -11,15 +11,15 @@
     "typecheck": "tsc"
   },
   "dependencies": {
-    "@templates/audit": "workspace:*",
-    "@templates/db": "workspace:*",
+    "@coredesk/audit": "workspace:*",
+    "@coredesk/db": "workspace:*",
     "aws4fetch": "catalog:",
     "drizzle-orm": "catalog:",
     "server-only": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@templates/config": "workspace:*",
+    "@coredesk/config": "workspace:*",
     "@types/node": "catalog:",
     "typescript": "catalog:"
   }

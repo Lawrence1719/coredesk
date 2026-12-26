@@ -5,7 +5,7 @@
  * Safe to import in the browser.
  */
 
-import { addDays, isDay, isValidTimeZone } from "@templates/core"
+import { addDays, isDay, isValidTimeZone } from "@coredesk/core"
 
 export { addDays, isDay, isValidTimeZone }
 

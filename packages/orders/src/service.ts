@@ -1,7 +1,7 @@
 import "server-only"
 
-import { db, type RecordExtension, tableOrder } from "@templates/db"
-import { preferredAddress } from "@templates/db/address"
+import { db, type RecordExtension, tableOrder } from "@coredesk/db"
+import { preferredAddress } from "@coredesk/db/address"
 import {
   customer,
   deal,
@@ -15,16 +15,16 @@ import {
   salesOrderLine,
   stockLevel,
   user,
-} from "@templates/db/schema"
-import { type ScopedOrg, scopedAccess, siteFilter } from "@templates/db/scope"
-import { emit } from "@templates/events"
-import { getFeatures } from "@templates/features"
-import { InventoryError, issueMany, sendLowStockAlerts } from "@templates/inventory"
+} from "@coredesk/db/schema"
+import { type ScopedOrg, scopedAccess, siteFilter } from "@coredesk/db/scope"
+import { emit } from "@coredesk/events"
+import { getFeatures } from "@coredesk/features"
+import { InventoryError, issueMany, sendLowStockAlerts } from "@coredesk/inventory"
 import {
   createDraft as createInvoiceDraft,
   getSettings as getInvoiceSettings,
-} from "@templates/invoicing"
-import { membersWithRole, notify } from "@templates/notifications"
+} from "@coredesk/invoicing"
+import { membersWithRole, notify } from "@coredesk/notifications"
 import {
   and,
   asc,

@@ -34,8 +34,8 @@ Services, the people or rooms who provide them, weekly hours and time off, a sta
 ## Use the pieces
 
 ```ts
-import { computeSlots, formatTime, zonedToUtc } from "@templates/bookings/definitions" // browser-safe
-import { availability, bookOnline, createBooking } from "@templates/bookings" // server
+import { computeSlots, formatTime, zonedToUtc } from "@coredesk/bookings/definitions" // browser-safe
+import { availability, bookOnline, createBooking } from "@coredesk/bookings" // server
 
 const { slots } = await availability(orgId, { serviceId, resourceId: null, day: "2027-03-03" })
 await createBooking(ctx, {
@@ -61,4 +61,4 @@ await createBooking(ctx, {
 
 ## Setup
 
-`pnpm --filter @templates/db db:migrate` creates the booking tables and the `btree_gist` extension (a trusted extension; the database owner can install it). It needs the Auth, Audit log and Notifications modules, and the CRM for linking customers.
+`pnpm --filter @coredesk/db db:migrate` creates the booking tables and the `btree_gist` extension (a trusted extension; the database owner can install it). It needs the Auth, Audit log and Notifications modules, and the CRM for linking customers.

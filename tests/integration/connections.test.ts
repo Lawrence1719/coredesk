@@ -19,11 +19,11 @@ import {
   setHours,
   updateBookingSettings,
   zonedToUtc,
-} from "@templates/bookings"
-import { createCustomer, createDeal, moveDeal } from "@templates/crm"
-import { db } from "@templates/db"
-import { booking, invoice, moneyEntry, salesOrder, task } from "@templates/db/schema"
-import { setFeatures } from "@templates/features"
+} from "@coredesk/bookings"
+import { createCustomer, createDeal, moveDeal } from "@coredesk/crm"
+import { db } from "@coredesk/db"
+import { booking, invoice, moneyEntry, salesOrder, task } from "@coredesk/db/schema"
+import { setFeatures } from "@coredesk/features"
 import {
   clockIn,
   createEmployee,
@@ -32,8 +32,8 @@ import {
   requestLeave,
   saveLeaveType,
   updateHrSettings,
-} from "@templates/hr"
-import { createLocation, createProduct, receiveStock } from "@templates/inventory"
+} from "@coredesk/hr"
+import { createLocation, createProduct, receiveStock } from "@coredesk/inventory"
 import {
   chaseOverdueInvoices,
   createDraft,
@@ -41,15 +41,15 @@ import {
   getInvoice,
   recordPayment,
   sendInvoice,
-} from "@templates/invoicing"
-import { customerMoney, moneyByDay } from "@templates/ledger"
+} from "@coredesk/invoicing"
+import { customerMoney, moneyByDay } from "@coredesk/ledger"
 import {
   renewMembership,
   savePlan,
   startMembership,
   updateMembershipSettings,
-} from "@templates/memberships"
-import { orderFromDeal } from "@templates/orders"
+} from "@coredesk/memberships"
+import { orderFromDeal } from "@coredesk/orders"
 import {
   checkout,
   getSale,
@@ -58,8 +58,8 @@ import {
   saveRegister,
   tillCatalog,
   updatePosSettings,
-} from "@templates/pos"
-import { setTaskRouting } from "@templates/tasks"
+} from "@coredesk/pos"
+import { setTaskRouting } from "@coredesk/tasks"
 import { and, eq, sql } from "drizzle-orm"
 import { describe, expect, it } from "vitest"
 

@@ -1,5 +1,5 @@
-import { AuthError } from "@templates/auth/guards"
-import { parseRange } from "@templates/reports"
+import { AuthError } from "@coredesk/auth/guards"
+import { parseRange } from "@coredesk/reports"
 import { posPerformance } from "@/lib/pos-performance"
 import { spreadsheetResponse } from "@/lib/spreadsheet-export"
 

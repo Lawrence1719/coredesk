@@ -35,8 +35,8 @@ Customers, the people you talk to there, a deals pipeline and a timeline of ever
 ## Use the pieces
 
 ```ts
-import { customerInputSchema, fieldErrors, formatMoney } from "@templates/crm/definitions" // browser-safe
-import { createCustomer, listCustomers, moveDeal } from "@templates/crm" // server
+import { customerInputSchema, fieldErrors, formatMoney } from "@coredesk/crm/definitions" // browser-safe
+import { createCustomer, listCustomers, moveDeal } from "@coredesk/crm" // server
 
 const ctx = { orgId, user } // from requirePermission({ customer: ["write"] })
 const c = await createCustomer(ctx, { kind: "company", name: "Northwind", status: "lead" })
@@ -54,7 +54,7 @@ Service functions throw `CrmError` with a status and, for invalid input, `fieldE
 
 ## Setup
 
-`pnpm --filter @templates/db db:migrate` — creates `customer`, `customer_contact`, `deal` and `crm_activity`. Requires the Auth, Audit log and Notifications modules; Files is optional.
+`pnpm --filter @coredesk/db db:migrate` — creates `customer`, `customer_contact`, `deal` and `crm_activity`. Requires the Auth, Audit log and Notifications modules; Files is optional.
 
 ### Shared addresses
 

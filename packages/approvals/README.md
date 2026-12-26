@@ -26,7 +26,7 @@ For retail requests, **approval does not move cash or stock**. An authorized ope
 ## Using it from a module
 
 ```ts
-import { submitForApproval } from "@templates/approvals"
+import { submitForApproval } from "@coredesk/approvals"
 
 await db.transaction(async (tx) => {
   const doc = await createThing(tx, input)
@@ -48,7 +48,7 @@ await db.transaction(async (tx) => {
 })
 
 // Later, when the last approver decides, `approval.decided` is emitted.
-// Subscribe to it to carry on (see @templates/events).
+// Subscribe to it to carry on (see @coredesk/events).
 ```
 
 - `decide(ctx, requestId, { approved, note })`: row-locked, one decision per step (unique in SQL), a reason is required to reject.
@@ -61,4 +61,4 @@ Settlement subscribers pass the event's request ID along with its document, resu
 
 ## Setup
 
-`pnpm --filter @templates/db db:migrate` creates the approval tables. It needs Auth, Staff & HR (departments and managers), Business features, Business events and Notifications.
+`pnpm --filter @coredesk/db db:migrate` creates the approval tables. It needs Auth, Staff & HR (departments and managers), Business features, Business events and Notifications.

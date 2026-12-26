@@ -1,7 +1,7 @@
 import "server-only"
 
-import { audit } from "@templates/audit"
-import { db } from "@templates/db"
+import { audit } from "@coredesk/audit"
+import { db } from "@coredesk/db"
 import {
   goodsReceipt,
   goodsReceiptLine,
@@ -9,11 +9,11 @@ import {
   purchaseOrderLine,
   purchaseReturn,
   purchaseReturnLine,
-} from "@templates/db/schema"
-import { scopedAccess } from "@templates/db/scope"
-import { emit } from "@templates/events"
-import { getFeatures } from "@templates/features"
-import { issueMany, receiveMany, sendLowStockAlerts, syncReorderTasks } from "@templates/inventory"
+} from "@coredesk/db/schema"
+import { scopedAccess } from "@coredesk/db/scope"
+import { emit } from "@coredesk/events"
+import { getFeatures } from "@coredesk/features"
+import { issueMany, receiveMany, sendLowStockAlerts, syncReorderTasks } from "@coredesk/inventory"
 import { and, asc, eq, sql } from "drizzle-orm"
 
 import {

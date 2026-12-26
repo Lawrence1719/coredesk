@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises"
 import { join } from "node:path"
-import { requireUser } from "@templates/auth/guards"
+import { requireUser } from "@coredesk/auth/guards"
 
 // Serve the same chapters as the offline edition. Keep the rest of docs/ private.
 // The Next config traces the published assets explicitly, not the entire docs tree.

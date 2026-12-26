@@ -1,17 +1,17 @@
 "use client"
-import { Button } from "@templates/ui/button"
-import { Card } from "@templates/ui/card"
-import { confirm } from "@templates/ui/confirm"
+import { Button } from "@coredesk/ui/button"
+import { Card } from "@coredesk/ui/card"
+import { confirm } from "@coredesk/ui/confirm"
 import {
   Dropdown,
   DropdownContent,
   DropdownItem,
   DropdownSeparator,
   DropdownTrigger,
-} from "@templates/ui/dropdown"
-import { ActionForm, Choice, ErrorText, Input, SubmitButton, Textarea } from "@templates/ui/form"
-import { Dialog, DialogTrigger, ModalContent } from "@templates/ui/sheet"
-import { toast } from "@templates/ui/toast"
+} from "@coredesk/ui/dropdown"
+import { ActionForm, Choice, ErrorText, Input, SubmitButton, Textarea } from "@coredesk/ui/form"
+import { Dialog, DialogTrigger, ModalContent } from "@coredesk/ui/sheet"
+import { toast } from "@coredesk/ui/toast"
 import { Archive, ArrowDown, ArrowUp, Ellipsis, Pencil, Plus, Undo2 } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useState, useTransition } from "react"

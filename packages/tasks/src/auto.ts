@@ -1,8 +1,8 @@
 import "server-only"
 
-import { db } from "@templates/db"
-import { member, type TaskSource, task, taskRouting, user } from "@templates/db/schema"
-import { notify } from "@templates/notifications"
+import { db } from "@coredesk/db"
+import { member, type TaskSource, task, taskRouting, user } from "@coredesk/db/schema"
+import { notify } from "@coredesk/notifications"
 import { and, asc, eq, ne } from "drizzle-orm"
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0]

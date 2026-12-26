@@ -1,10 +1,10 @@
 "use client"
 
-import { CURRENCIES, type JobStatus, STATUS_LABELS } from "@templates/jobs/definitions"
-import { Button } from "@templates/ui/button"
-import { cn } from "@templates/ui/cn"
-import { ConfirmButton, confirm, confirmForm, prompt } from "@templates/ui/confirm"
-import { ActionForm, Choice, ErrorText, FormFooter, Input, SubmitButton } from "@templates/ui/form"
+import { CURRENCIES, type JobStatus, STATUS_LABELS } from "@coredesk/jobs/definitions"
+import { Button } from "@coredesk/ui/button"
+import { cn } from "@coredesk/ui/cn"
+import { ConfirmButton, confirm, confirmForm, prompt } from "@coredesk/ui/confirm"
+import { ActionForm, Choice, ErrorText, FormFooter, Input, SubmitButton } from "@coredesk/ui/form"
 import { useState } from "react"
 import {
   addOtherCostAction,

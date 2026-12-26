@@ -45,4 +45,4 @@ Suppliers live in the same contacts list as customers (`customer.is_customer`, `
 
 ## Setup
 
-`pnpm --filter @templates/db db:migrate` creates the tables. It needs CRM (contacts), Inventory, Approvals, Business features, Business events and Audit.
+`pnpm --filter @coredesk/db db:migrate` creates the tables. It needs CRM (contacts), Inventory, Approvals, Business features, Business events and Audit.

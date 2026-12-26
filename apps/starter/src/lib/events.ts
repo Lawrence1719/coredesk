@@ -1,25 +1,25 @@
 import "server-only"
 import "./retail"
 
-import { enabledDocuments, notifyApprovers, notifyRequester } from "@templates/approvals"
-import { integrationEnabled } from "@templates/core/modules"
-import { db } from "@templates/db"
-import { member, user } from "@templates/db/schema"
-import { dispatchPending, type Event, subscribe } from "@templates/events"
-import { settleExpense } from "@templates/expenses"
-import { getFeatures } from "@templates/features"
-import { registerStockAlerts } from "@templates/inventory"
-import { OrderError, orderFromDeal } from "@templates/orders"
-import { settleBill } from "@templates/payables"
-import { workOrderForLowStock, workOrdersForSalesOrder } from "@templates/production"
-import { requestLowStock, settleOrder, settleRequest } from "@templates/purchasing"
+import { enabledDocuments, notifyApprovers, notifyRequester } from "@coredesk/approvals"
+import { integrationEnabled } from "@coredesk/core/modules"
+import { db } from "@coredesk/db"
+import { member, user } from "@coredesk/db/schema"
+import { dispatchPending, type Event, subscribe } from "@coredesk/events"
+import { settleExpense } from "@coredesk/expenses"
+import { getFeatures } from "@coredesk/features"
+import { registerStockAlerts } from "@coredesk/inventory"
+import { OrderError, orderFromDeal } from "@coredesk/orders"
+import { settleBill } from "@coredesk/payables"
+import { workOrderForLowStock, workOrdersForSalesOrder } from "@coredesk/production"
+import { requestLowStock, settleOrder, settleRequest } from "@coredesk/purchasing"
 import { and, eq } from "drizzle-orm"
 import { after } from "next/server"
 import { dispatchIntegrations } from "./integrations/delivery"
 
 /**
  * How the modules react to each other. Modules announce events
- * (`@templates/events`); this file is the one place that decides who
+ * (`@coredesk/events`); this file is the one place that decides who
  * listens. Each subscriber must be safe to run twice.
  */
 

@@ -1,8 +1,8 @@
 import "server-only"
 
-import { recordAudit } from "@templates/audit"
-import { db } from "@templates/db"
-import { invitation, member, organizationRole } from "@templates/db/schema"
+import { recordAudit } from "@coredesk/audit"
+import { db } from "@coredesk/db"
+import { invitation, member, organizationRole } from "@coredesk/db/schema"
 import { APIError } from "better-auth/api"
 import { and, eq } from "drizzle-orm"
 import { headers } from "next/headers"

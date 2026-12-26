@@ -1,7 +1,7 @@
-import { requireOrg } from "@templates/auth/guards"
-import { PageHeader } from "@templates/ui/card"
-import { StatusBadge } from "@templates/ui/status-badge"
-import { WorkflowStepper } from "@templates/ui/workflow-stepper"
+import { requireOrg } from "@coredesk/auth/guards"
+import { PageHeader } from "@coredesk/ui/card"
+import { StatusBadge } from "@coredesk/ui/status-badge"
+import { WorkflowStepper } from "@coredesk/ui/workflow-stepper"
 import type { Metadata } from "next"
 
 import { RecordSections } from "@/components/record-sections"

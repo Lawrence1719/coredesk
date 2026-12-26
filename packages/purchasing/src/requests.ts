@@ -5,10 +5,10 @@ import {
   cancelApproval,
   matchesDecision,
   submitForApproval,
-} from "@templates/approvals"
-import { audit } from "@templates/audit"
-import { integrationEnabled } from "@templates/core/modules"
-import { db, type TableParams, tableWindow } from "@templates/db"
+} from "@coredesk/approvals"
+import { audit } from "@coredesk/audit"
+import { integrationEnabled } from "@coredesk/core/modules"
+import { db, type TableParams, tableWindow } from "@coredesk/db"
 import {
   customer,
   hrDepartment,
@@ -21,10 +21,10 @@ import {
   supplierQuote,
   supplierQuoteLine,
   user,
-} from "@templates/db/schema"
-import { emit } from "@templates/events"
-import { getFeatures } from "@templates/features"
-import { suggestedOrder } from "@templates/inventory/definitions"
+} from "@coredesk/db/schema"
+import { emit } from "@coredesk/events"
+import { getFeatures } from "@coredesk/features"
+import { suggestedOrder } from "@coredesk/inventory/definitions"
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm"
 import {
   lineTotal,

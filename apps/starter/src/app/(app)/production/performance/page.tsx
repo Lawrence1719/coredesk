@@ -1,4 +1,4 @@
-import { can } from "@templates/auth/guards"
+import { can } from "@coredesk/auth/guards"
 import {
   formatMoney,
   formatQuantity,
@@ -6,11 +6,11 @@ import {
   productionReport,
   reportOptions,
   STATUS_LABELS,
-} from "@templates/production"
-import { PageHeader } from "@templates/ui/card"
-import { DateRangePicker } from "@templates/ui/date-picker"
-import { Select } from "@templates/ui/form"
-import { EmptyState } from "@templates/ui/states"
+} from "@coredesk/production"
+import { PageHeader } from "@coredesk/ui/card"
+import { DateRangePicker } from "@coredesk/ui/date-picker"
+import { Select } from "@coredesk/ui/form"
+import { EmptyState } from "@coredesk/ui/states"
 import Link from "next/link"
 import { redirect } from "next/navigation"
 import { z } from "zod"

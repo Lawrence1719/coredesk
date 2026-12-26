@@ -1,5 +1,5 @@
-import { EVENT_LABELS, type EventType } from "@templates/events/definitions"
-import type { ModuleKey } from "@templates/features/definitions"
+import { EVENT_LABELS, type EventType } from "@coredesk/events/definitions"
+import type { ModuleKey } from "@coredesk/features/definitions"
 
 export const kinds = [
   "api",

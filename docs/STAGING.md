@@ -16,7 +16,7 @@ The hosted row describes the personal demo deployment, not a shared customer ser
 2. From the reviewed release at the repository root, install with `pnpm install --frozen-lockfile`. Supply the **direct** connection string as a temporary secret named `NEON_DEMO_DIRECT_URL` in the migration shell. Verify the project, branch and database in Neon before running:
 
    ```sh
-   DATABASE_URL="${NEON_DEMO_DIRECT_URL:?Set the direct demo URL first}" pnpm --filter @templates/db db:migrate
+   DATABASE_URL="${NEON_DEMO_DIRECT_URL:?Set the direct demo URL first}" pnpm --filter @coredesk/db db:migrate
    ```
 
    The guard prevents fallback to the developer database. Confirm migrations completed, including the booking exclusion constraints that require `btree_gist`. Never run the test reset against a shared database.
@@ -53,7 +53,7 @@ not deleted. Public registration is disabled while the mode is on.
 
    ```sh
    DATABASE_URL="${NEON_DEMO_DIRECT_URL:?Use the isolated demo database}" \
-     pnpm --filter @templates/starter demo:prepare -- owner@example.test
+     pnpm --filter @coredesk/starter demo:prepare -- owner@example.test
    ```
 
    This creates **CoreDesk Demo** from scratch, not a copy of an existing business.
@@ -99,7 +99,7 @@ Before rolling the app back to a version without these controls, resume active w
 Select the intended project, branch and database first. In a private shell with that branch’s **direct** URL, run this separately for staging and production:
 
 ```sh
-DATABASE_URL="${NEON_DEMO_DIRECT_URL:?Set the selected branch URL first}" pnpm --filter @templates/db db:verify
+DATABASE_URL="${NEON_DEMO_DIRECT_URL:?Set the selected branch URL first}" pnpm --filter @coredesk/db db:verify
 ```
 
 The [verifier](../packages/db/verify-migrations.mjs) reads the Drizzle journal in a read-only transaction. It does not use the development fallback, print the URL or apply SQL. An exact match exits zero. A clean 0047 database reports 48/59 with 0048–0058 pending on this release. Pending migrations, unexpected rows, checksum differences and connection failures all exit nonzero. For a mismatch, compare the original release and schema before proceeding; do not rewrite applied SQL or edit journal rows to force a pass. For pending migrations, follow the backup and rollout steps below and verify again afterward. A matching journal is not a schema comparison, restore test or proof of scheduler execution.
@@ -108,7 +108,7 @@ When rehearsing a Neon backup on standard PostgreSQL, the server may reject Neon
 
 ## Production module recovery
 
-Run `pnpm --filter @templates/tests run pilot:production` from the repository root with Docker or OrbStack running. This [local rehearsal](../tests/README.md#production-recovery-rehearsal) needs no hosted credentials. It is not a backup of a deployed business.
+Run `pnpm --filter @coredesk/tests run pilot:production` from the repository root with Docker or OrbStack running. This [local rehearsal](../tests/README.md#production-recovery-rehearsal) needs no hosted credentials. It is not a backup of a deployed business.
 
 - **Before rollout:** take a recoverable backup, record the release revision and migration level, and confirm the intended database. Apply migrations through [0058](../packages/db/drizzle/0058_system_maintenance.sql) in order before serving this version. Check a Basic release and a managed order in an isolated preview.
 - **To stop using advanced settings:** follow the [operator workflow](design/2026-12-25-production-workflows.md#current-workflow--pause-and-recover-production). Keep the schema and a build that understands existing cards, approvals, issues and holds. Do not roll back to a writer that treats held goods as accepted.

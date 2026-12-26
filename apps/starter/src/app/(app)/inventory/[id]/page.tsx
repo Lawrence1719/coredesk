@@ -1,4 +1,4 @@
-import { can, requirePermission } from "@templates/auth/guards"
+import { can, requirePermission } from "@coredesk/auth/guards"
 import {
   formatMoney,
   formatQuantity,
@@ -7,10 +7,10 @@ import {
   KIND_LABELS,
   REASON_LABELS,
   stockValue,
-} from "@templates/inventory"
-import { Card } from "@templates/ui/card"
-import { cn } from "@templates/ui/cn"
-import { EmptyState } from "@templates/ui/states"
+} from "@coredesk/inventory"
+import { Card } from "@coredesk/ui/card"
+import { cn } from "@coredesk/ui/cn"
+import { EmptyState } from "@coredesk/ui/states"
 import { Pencil } from "lucide-react"
 import type { Metadata } from "next"
 import Link from "next/link"

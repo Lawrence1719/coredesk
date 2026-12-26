@@ -1,5 +1,5 @@
 {
-  "name": "@templates/forms",
+  "name": "@coredesk/forms",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -11,16 +11,16 @@
     "typecheck": "tsc"
   },
   "dependencies": {
-    "@templates/audit": "workspace:*",
-    "@templates/db": "workspace:*",
-    "@templates/features": "workspace:*",
-    "@templates/notifications": "workspace:*",
+    "@coredesk/audit": "workspace:*",
+    "@coredesk/db": "workspace:*",
+    "@coredesk/features": "workspace:*",
+    "@coredesk/notifications": "workspace:*",
     "drizzle-orm": "catalog:",
     "server-only": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@templates/config": "workspace:*",
+    "@coredesk/config": "workspace:*",
     "@types/node": "catalog:",
     "typescript": "catalog:"
   }

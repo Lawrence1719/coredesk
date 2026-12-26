@@ -1,9 +1,9 @@
 import "@/lib/retail"
 import { randomUUID } from "node:crypto"
-import { awaitingExecution, createRule, decide, inbox, listRequests } from "@templates/approvals"
-import { can } from "@templates/auth/guards"
-import { db } from "@templates/db"
-import { scopedAccess } from "@templates/db/scope"
+import { awaitingExecution, createRule, decide, inbox, listRequests } from "@coredesk/approvals"
+import { can } from "@coredesk/auth/guards"
+import { db } from "@coredesk/db"
+import { scopedAccess } from "@coredesk/db/scope"
 import {
   createLocation,
   createProduct,
@@ -14,8 +14,8 @@ import {
   movementsCsv,
   receiveStock,
   transferStock,
-} from "@templates/inventory"
-import { entriesFor } from "@templates/ledger"
+} from "@coredesk/inventory"
+import { entriesFor } from "@coredesk/ledger"
 import {
   checkout,
   getSale,
@@ -24,7 +24,7 @@ import {
   openShift,
   salesSummary,
   saveRegister,
-} from "@templates/pos"
+} from "@coredesk/pos"
 import { sql } from "drizzle-orm"
 import { expect, it, vi } from "vitest"
 import { completeReviewAction } from "@/app/actions/approvals"

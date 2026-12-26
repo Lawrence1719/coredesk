@@ -1,13 +1,13 @@
 "use client"
 
-import { Button } from "@templates/ui/button"
+import { Button } from "@coredesk/ui/button"
 import {
   Dropdown,
   DropdownContent,
   DropdownItem,
   DropdownLabel,
   DropdownTrigger,
-} from "@templates/ui/dropdown"
+} from "@coredesk/ui/dropdown"
 import { ArrowUpRight, BookOpen, CircleHelp, FileText, LifeBuoy } from "lucide-react"
 import { usePathname } from "next/navigation"
 import { manualGuide } from "@/config/manual"

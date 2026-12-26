@@ -1,4 +1,4 @@
-import type { Features } from "@templates/features"
+import type { Features } from "@coredesk/features"
 import type { Step, Workflow } from "./workflows"
 
 // Business handovers, not live documents. See the Desk manual and the

@@ -1,7 +1,7 @@
 "use server"
 
-import { AuthError, can } from "@templates/auth/guards"
-import type { Permissions } from "@templates/auth/permissions"
+import { AuthError, can } from "@coredesk/auth/guards"
+import type { Permissions } from "@coredesk/auth/permissions"
 import {
   type AdjustmentInput,
   addHoliday,
@@ -32,7 +32,7 @@ import {
   updateEmployee,
   updateHrSettings,
   updateTimeEntry,
-} from "@templates/hr"
+} from "@coredesk/hr"
 import { flushEventsLater } from "@/lib/events"
 import { isMaintenanceError, paused } from "@/lib/maintenance-error"
 import { requireModulePermission } from "@/lib/module-access"

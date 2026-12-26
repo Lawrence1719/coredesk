@@ -1,5 +1,5 @@
-import { MODULE_PAGES } from "@templates/core/modules"
-import type { NavGroup, NavItem } from "@templates/shell"
+import { MODULE_PAGES } from "@coredesk/core/modules"
+import type { NavGroup, NavItem } from "@coredesk/shell"
 import {
   Activity,
   ActivitySquare,

@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs"
-import { PERMISSION_GROUPS } from "@templates/auth/catalog"
+import { PERMISSION_GROUPS } from "@coredesk/auth/catalog"
 import {
   addDays,
   addMonths,
@@ -15,7 +15,7 @@ import {
   parseSignedMoney,
   parseStockQuantity,
   today,
-} from "@templates/core"
+} from "@coredesk/core"
 import {
   integrationEnabled,
   isModuleKey,
@@ -25,12 +25,12 @@ import {
   MODULES,
   POS_STOCK,
   planModules,
-} from "@templates/core/modules"
-import * as crm from "@templates/crm/definitions"
-import { FEATURE_DEFAULTS, mergeFeatures } from "@templates/features/definitions"
-import * as inventory from "@templates/inventory/definitions"
-import * as invoicing from "@templates/invoicing/definitions"
-import * as pos from "@templates/pos/definitions"
+} from "@coredesk/core/modules"
+import * as crm from "@coredesk/crm/definitions"
+import { FEATURE_DEFAULTS, mergeFeatures } from "@coredesk/features/definitions"
+import * as inventory from "@coredesk/inventory/definitions"
+import * as invoicing from "@coredesk/invoicing/definitions"
+import * as pos from "@coredesk/pos/definitions"
 import { describe, expect, it } from "vitest"
 
 describe("shared calculations", () => {
@@ -87,7 +87,7 @@ describe("shared calculations", () => {
 })
 
 function dependencies(pkg: string): string[] {
-  const name = pkg.replace("@templates/", "")
+  const name = pkg.replace("@coredesk/", "")
   const url = new URL(`../../packages/${name}/package.json`, import.meta.url)
   return Object.keys(JSON.parse(readFileSync(url, "utf8")).dependencies ?? {})
 }
@@ -95,7 +95,7 @@ function dependencies(pkg: string): string[] {
 describe("module registry", () => {
   it("distinguishes required packages from activated modules and pages", () => {
     const till = planModules(["pos", "pos"])
-    expect(till.packages).toEqual(["@templates/pos"])
+    expect(till.packages).toEqual(["@coredesk/pos"])
     expect(till.packages).toContain(POS_STOCK.owner)
     expect(MODULE_INTEGRATIONS["pos.stock"]).toEqual(["pos", "inventory"])
     expect(till.pages).toEqual([MODULE_PAGES.pos])
@@ -103,9 +103,9 @@ describe("module registry", () => {
     expect(integrationEnabled(till.modules, "pos.stock")).toBe(false)
     const stock = planModules(["inventory"])
     expect(stock.pages).toEqual([MODULE_PAGES.inventory])
-    expect(stock.packages).toEqual(["@templates/inventory"])
+    expect(stock.packages).toEqual(["@coredesk/inventory"])
     const both = planModules(["inventory", "pos"])
-    expect(both.packages).toEqual(["@templates/inventory", "@templates/pos"])
+    expect(both.packages).toEqual(["@coredesk/inventory", "@coredesk/pos"])
     expect(integrationEnabled(both.modules, "pos.stock")).toBe(true)
     expect(integrationEnabled(both.modules, "inventory.reorders")).toBe(false)
     expect(both.pages).toHaveLength(2)
@@ -115,7 +115,7 @@ describe("module registry", () => {
     const projects = planModules(["projects"])
     expect(projects.modules.tasks).toBe(false)
     expect(projects.pages).toEqual([MODULE_PAGES.projects])
-    expect(planModules(["projects", "tasks"]).packages).toEqual(["@templates/tasks"])
+    expect(planModules(["projects", "tasks"]).packages).toEqual(["@coredesk/tasks"])
   })
 
   it("accepts an empty selection but rejects unknown and inherited keys", () => {
@@ -157,7 +157,7 @@ describe("module registry", () => {
   })
 
   it("matches direct business package dependencies and keeps core dependency-free", () => {
-    expect(dependencies("@templates/core")).toEqual([])
+    expect(dependencies("@coredesk/core")).toEqual([])
     const business = new Set<string>(MODULES.map((key) => MODULE_CATALOG[key].packageName))
     for (const entry of Object.values(MODULE_CATALOG)) {
       const actual = dependencies(entry.packageName).filter((pkg) => business.has(pkg))

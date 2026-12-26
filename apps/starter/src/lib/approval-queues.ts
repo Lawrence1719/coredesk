@@ -1,7 +1,7 @@
 import "server-only"
-import { awaitingExecution, inbox } from "@templates/approvals"
-import { can } from "@templates/auth/guards"
-import { scopedAccess } from "@templates/db/scope"
+import { awaitingExecution, inbox } from "@coredesk/approvals"
+import { can } from "@coredesk/auth/guards"
+import { scopedAccess } from "@coredesk/db/scope"
 import type { deskAccess } from "./desk-access"
 
 // Keep Dashboard, My Work and Inbox on the same actionable requests.

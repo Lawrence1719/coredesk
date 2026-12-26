@@ -4,9 +4,9 @@ import {
   formatQuantity,
   formatStockQuantity,
   today,
-} from "@templates/core"
-import { documentDetails, type Features } from "@templates/features/definitions"
-import type { PayrollWeek } from "@templates/hr"
+} from "@coredesk/core"
+import { documentDetails, type Features } from "@coredesk/features/definitions"
+import type { PayrollWeek } from "@coredesk/hr"
 import {
   formatDays,
   formatHours,
@@ -14,20 +14,20 @@ import {
   PAY_LABELS,
   payLabels,
   signedPayItem,
-} from "@templates/hr/definitions"
-import type { getPublicInvoice } from "@templates/invoicing"
-import { invoiceState, STATE_LABELS } from "@templates/invoicing/definitions"
-import type { getOrder } from "@templates/orders"
-import { STATUS_LABELS } from "@templates/orders/definitions"
-import type { getSale, shiftReport } from "@templates/pos"
+} from "@coredesk/hr/definitions"
+import type { getPublicInvoice } from "@coredesk/invoicing"
+import { invoiceState, STATE_LABELS } from "@coredesk/invoicing/definitions"
+import type { getOrder } from "@coredesk/orders"
+import { STATUS_LABELS } from "@coredesk/orders/definitions"
+import type { getSale, shiftReport } from "@coredesk/pos"
 import {
   CASH_MOVEMENT_LABELS,
   SALE_STATE_LABELS,
   saleState,
   TENDER_LABELS,
-} from "@templates/pos/definitions"
-import type { getOrder as getPurchaseOrder } from "@templates/purchasing"
-import { ORDER_STATUS_LABELS } from "@templates/purchasing/definitions"
+} from "@coredesk/pos/definitions"
+import type { getOrder as getPurchaseOrder } from "@coredesk/purchasing"
+import { ORDER_STATUS_LABELS } from "@coredesk/purchasing/definitions"
 
 type Brand = Features["documents"]
 type Pair = [string, string]

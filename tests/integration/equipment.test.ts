@@ -1,8 +1,8 @@
 import "@/lib/retail"
 import { randomUUID } from "node:crypto"
 import { readFileSync } from "node:fs"
-import { db } from "@templates/db"
-import { createLocation, createProduct } from "@templates/inventory"
+import { db } from "@coredesk/db"
+import { createLocation, createProduct } from "@coredesk/inventory"
 import {
   addStation,
   changeCard,
@@ -17,7 +17,7 @@ import {
   saveBom,
   saveShopPolicy,
   shopAccess,
-} from "@templates/production"
+} from "@coredesk/production"
 import { sql } from "drizzle-orm"
 import { expect, it } from "vitest"
 import { changeAccess } from "@/lib/retail-access"

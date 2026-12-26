@@ -14,11 +14,14 @@ const problems = []
 
 for (const { name, path } of projects) {
   const manifest = JSON.parse(readFileSync(join(path, "package.json"), "utf8"))
+  if (name !== "coredesk" && !name.startsWith("@coredesk/")) {
+    problems.push(name + " must use the @coredesk/ workspace scope")
+  }
   // Peer ranges describe supported host versions; they aren't installation pins.
   for (const section of ["dependencies", "devDependencies", "optionalDependencies"]) {
     for (const [key, spec] of Object.entries(manifest[section] ?? {})) {
       const where = name + " → " + key
-      if (key.startsWith("@templates/")) {
+      if (key.startsWith("@coredesk/")) {
         if (!spec.startsWith("workspace:")) problems.push(where + " must use workspace:")
         continue
       }

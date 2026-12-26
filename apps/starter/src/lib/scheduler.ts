@@ -1,7 +1,7 @@
 import "server-only"
 import { randomUUID } from "node:crypto"
-import { db } from "@templates/db"
-import { schedulerStep } from "@templates/db/schema"
+import { db } from "@coredesk/db"
+import { schedulerStep } from "@coredesk/db/schema"
 import { and, eq, sql } from "drizzle-orm"
 
 export const jobs = {

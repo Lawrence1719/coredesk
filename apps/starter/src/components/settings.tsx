@@ -1,11 +1,11 @@
 "use client"
 
-import { authClient, organization } from "@templates/auth/client"
-import { organizationPicture, organizationPictures } from "@templates/auth/organization-pictures"
-import { OrganizationPicture, type ShellOrg } from "@templates/shell"
-import { Button } from "@templates/ui/button"
-import { confirmForm } from "@templates/ui/confirm"
-import { friendlyError } from "@templates/ui/errors"
+import { authClient, organization } from "@coredesk/auth/client"
+import { organizationPicture, organizationPictures } from "@coredesk/auth/organization-pictures"
+import { OrganizationPicture, type ShellOrg } from "@coredesk/shell"
+import { Button } from "@coredesk/ui/button"
+import { confirmForm } from "@coredesk/ui/confirm"
+import { friendlyError } from "@coredesk/ui/errors"
 import {
   ActionForm,
   CancelButton,
@@ -14,8 +14,8 @@ import {
   FormActions,
   FormFooter,
   SubmitButton,
-} from "@templates/ui/form"
-import { Dialog, DialogClose, DialogTrigger, ModalContent } from "@templates/ui/sheet"
+} from "@coredesk/ui/form"
+import { Dialog, DialogClose, DialogTrigger, ModalContent } from "@coredesk/ui/sheet"
 import { Check, Pencil } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
