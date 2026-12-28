@@ -1,1 +1,5 @@
-{ "extends": "@coredesk/config/tsconfig/base.json", "include": ["src"] }
+{
+  "extends": "@coredesk/config/tsconfig/base.json",
+  "compilerOptions": { "types": [] },
+  "include": ["src"]
+}

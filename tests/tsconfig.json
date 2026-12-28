@@ -3,7 +3,7 @@
   "compilerOptions": {
     "jsx": "preserve",
     "types": ["node"],
-    "paths": { "@/*": ["../apps/starter/src/*"] }
+    "paths": { "@/*": ["../apps/starter/src/*"], "server-only": ["./setup/server-only.ts"] }
   },
   "include": ["**/*.ts"]
 }

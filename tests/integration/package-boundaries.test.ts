@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { dirname, join, resolve, sep } from "node:path"
 import { fileURLToPath } from "node:url"
-import ts from "typescript"
+import ts from "@typescript/typescript6"
 import { expect, it } from "vitest"
 
 const root = fileURLToPath(new URL("../../packages/", import.meta.url))
