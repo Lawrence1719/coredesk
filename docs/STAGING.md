@@ -10,6 +10,10 @@ Keep the portfolio and the running ERP separate. The portfolio only needs a link
 
 The hosted row describes the personal demo deployment, not a shared customer service. Use personal accounts only. Check both dashboards for the free tier before creating resources. Stay within included quotas; pause the demo rather than enabling paid features. [Hobby terms](https://vercel.com/legal/terms) limit use to personal or non-commercial projects. This is not a plan for running a customer's live business.
 
+### Dependabot previews
+
+When all three server variables (`DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`) are absent, Vercel previews of `dependabot/*` branches run the full Next.js build but serve only a build notice. GitHub CI exercises the application against disposable PostgreSQL. For interactive QA, use a protected preview with its own database and auth settings. Never copy production credentials into a pull request.
+
 ## Prepare the hosted demo
 
 1. Create an empty PostgreSQL 17 database on Neon Free. Do not upload a development dump. Save the direct and pooled TLS connection strings in a secret manager.
