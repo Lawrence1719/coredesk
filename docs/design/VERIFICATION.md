@@ -679,3 +679,14 @@ Owners should coordinate any outage with staff and review flagged records before
 - Verified the new signed-in manual chapter and screenshot. The offline build contains 48 chapters and 37 images. No migration required. Real-device autofocus, lighting, operating-system permissions and physical print quality still need a hardware check.
 - Verification: all 717 tests in 77 files passed, as did all 31 typecheck tasks, lint, dependency checks and the starter production build.
 - Guide box follow-up: verified the square and wide overlays on simulated portrait and landscape streams at 320, 360, 390, 844 and 1320 px viewport widths. Checked centering against the video bounds, dismissal, permission denial, retry and EAN-13 decoding. The [guide](desk/camera-guide.png) is visual only; decoding still uses the full frame. The refreshed manual has 48 chapters and 38 images.
+
+## Connection status
+
+2 January 2027 · [Delivery plan](plans/2027-01-02-connection-status.md) · [Troubleshooting](../manual/index.html#support) · [Shared UI](../../packages/ui/README.md#connection-status)
+
+- `pnpm lint` passed. All 31 `pnpm typecheck` tasks passed. Turbo reported permission warnings while caching.
+- The requested Vitest run stopped in global setup before any tests ran. Local PostgreSQL connections on port 5432 returned `EPERM`. Database-backed POS tests, including sale-key retries, and the database-backed form validation case remain unverified.
+- With global database setup disabled in a temporary Vitest config, 24 tests passed. These covered [state transitions](../../tests/integration/connection-status.test.ts) (6), [the monitor](../../tests/integration/connection-monitor.test.ts) (5), [the heartbeat](../../tests/integration/ping.test.ts) (2), dropdowns (3), form controls (3), till math (3) and manual links (2).
+- Three temporary React checks passed with a simulated DOM, fake timers and stubbed network and payment responses. They exercised the active submit label, custom label and reset, the offline payment warning and pending transition, and the pill, banner, countdown and manual retry.
+- `pnpm --filter @coredesk/starter build` failed fetching Google Fonts. With local font responses, Turbopack could not bind a worker port. The same build with `--webpack` and local Geist files from Next.js passed (120 pages). Calling the built ping handler directly returned an empty 204 with `Cache-Control: no-store`.
+- The production server could not bind to 127.0.0.1:3087. Playwright Chromium failed macOS process registration and WebKit aborted on launch. No browser checks ran at 375 or 1440 px for delayed probes and actions, offline mode, recovery, Retry now, hidden tabs or pending POS payments.

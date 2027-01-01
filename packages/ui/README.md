@@ -14,15 +14,27 @@ The starter shows every piece working at **Settings → UI kit** (`/settings/ui-
 
 ## Setup
 
-Mount the dialog host and the toaster once, near the root:
+Mount the dialog host, connection banner and toaster once near the root.
 
 ```tsx
 import { DialogsProvider } from "@coredesk/ui/confirm"
+import { ConnectionBanner } from "@coredesk/ui/connection-status"
 import { Toaster } from "@coredesk/ui/toast"
 
-<DialogsProvider>{children}</DialogsProvider>
-<Toaster />
+;<>
+  <DialogsProvider>{children}</DialogsProvider>
+  <ConnectionBanner />
+  <Toaster />
+</>
 ```
+
+## Connection status
+
+Import `ConnectionPill` and `useConnection` from `@coredesk/ui/connection-status`. Put `<ConnectionPill />` in the Desk header to show **Slow connection**. `<ConnectionBanner />` appears on every page while offline and offers **Retry now**. The starter uses `--connection-height` to keep sticky controls below the banner. Outages of at least three seconds end with a **Back online** toast.
+
+`useConnection()` returns `{ status, retryAt, retryNow }`. Status is `online`, `slow` or `offline`. The next offline check has a timestamp in milliseconds or `null` while unscheduled. Calling `retryNow()` checks reachability without resubmitting work. Show a warning when offline and let the server decide whether a save succeeds.
+
+Subscribers share one monitor per tab. It times same-origin requests and probes [GET /api/ping](../../apps/starter/src/app/api/ping/route.ts) while visible. The route needs no session and returns an uncached 204. Any HTTP response proves reachability.
 
 ## Record forms
 
@@ -51,7 +63,7 @@ import {
 
 - **Fields:** `Input` (also exported as `Field`), `Textarea`, `Choice` and `DateTimeField` look up server errors by `name`. For indexed lines, pass an explicit `error` such as `errors["lines.0.quantity"]`. Use `Labeled` for custom controls and forward its ID and description. The first invalid control receives focus after submission.
 - **Submission:** Use [useModuleAction](../../apps/starter/src/components/use-module-action.ts) once per independent mutation. Call `preventDefault()` and capture form data before awaiting anything. Supply `submit(() => saveAction(input), onSuccess)`. Validation stays inline, unexpected request failures use the toaster and review requests go to Approvals instead of running the completion callback. The server must still check permissions, business scope, approval rules and duplicate writes.
-- **Buttons:** The submit and cancel controls inherit pending state. Supply distinct submit values (e.g. `draft` and `submit`) and read `event.nativeEvent.submitter` when intent matters. Only the chosen action shows progress. `CancelButton` never submits; close the dialog or use [EditorCancel](../../apps/starter/src/components/editor-cancel.tsx) for a standalone destination. Native server action forms may use `SubmitButton` directly.
+- **Buttons:** The submit and cancel controls inherit pending state. Supply distinct submit values (e.g. `draft` and `submit`) and read `event.nativeEvent.submitter` when intent matters. Only the chosen action shows progress. After three seconds, `SubmitButton` switches from `pendingLabel` (default “Saving…”) to `slowLabel` (default “Still working…”). Use `useSlowPending(pending)` from `@coredesk/ui/form-actions` for the same timing on a custom transition. `CancelButton` never submits; close the dialog or use [EditorCancel](../../apps/starter/src/components/editor-cancel.tsx) for a standalone destination. Native server action forms may use `SubmitButton` directly.
 - Keep GET filters as native forms. Only opt into `noValidate` with equivalent application validation. Preserve entered values on failure; reset or navigate on success.
 
 ## Confirm and prompt
@@ -125,7 +137,7 @@ Keep validation errors next to their fields. Do not follow a cancellation with a
 
 - Hovering or focusing a toast keeps it open. Errors stay 7 seconds, others 4, and `duration: 0` keeps a toast until it's closed.
 - At most four show at once, and repeats with the same tone, title and description collapse into one.
-- `<Toaster />` also catches promise errors nobody handled, and replaces the offline warning with a recovery message when the connection returns. Pass `catchUnhandled={false}` to turn that off.
+- `<Toaster />` catches unhandled promise rejections. Pass `catchUnhandled={false}` to disable this handler. Connection monitoring runs independently.
 
 ## Friendly errors
 
