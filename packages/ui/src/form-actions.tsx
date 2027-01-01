@@ -86,24 +86,41 @@ export function ActionForm({
 
 type ButtonProps = Omit<ComponentProps<typeof Button>, "type">
 
+const SLOW_PENDING_MS = 3000
+
+export function useSlowPending(active: boolean) {
+  const [slow, setSlow] = useState(false)
+  useEffect(() => {
+    if (!active) {
+      setSlow(false)
+      return
+    }
+    const timer = setTimeout(() => setSlow(true), SLOW_PENDING_MS)
+    return () => clearTimeout(timer)
+  }, [active])
+  return active && slow
+}
+
 export function SubmitButton({
   pendingLabel = "Saving…",
+  slowLabel = "Still working…",
   disabled,
   children,
   ...props
-}: ButtonProps & { pendingLabel?: string }) {
+}: ButtonProps & { pendingLabel?: string; slowLabel?: string }) {
   const { pending: busy, submitter } = useContext(FormContext)
   const native = useFormStatus()
   const pending = busy || native.pending
   // React also marks a form pending for transitions started by a custom onSubmit.
   // Only the pressed intent should change its label, even when both buttons are locked.
   const active = pending && (submitter === undefined || submitter === String(props.value ?? ""))
+  const slow = useSlowPending(active)
   return (
     <Button {...props} type="submit" disabled={pending || disabled} aria-busy={active}>
       {active ? (
         <>
           <LoaderCircle aria-hidden className="motion-safe:animate-spin" />
-          {pendingLabel}
+          {slow ? slowLabel : pendingLabel}
         </>
       ) : (
         children
