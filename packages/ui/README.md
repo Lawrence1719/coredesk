@@ -34,7 +34,7 @@ Import `ConnectionPill` and `useConnection` from `@coredesk/ui/connection-status
 
 `useConnection()` returns `{ status, retryAt, retryNow }`. Status is `online`, `slow` or `offline`. The next offline check has a timestamp in milliseconds or `null` while unscheduled. Calling `retryNow()` checks reachability without resubmitting work. Show a warning when offline and let the server decide whether a save succeeds.
 
-Subscribers share one monitor per tab. It times same-origin requests and probes [GET /api/ping](../../apps/starter/src/app/api/ping/route.ts) while visible. The route needs no session and returns an uncached 204. Any HTTP response proves reachability.
+Subscribers share one monitor per tab. It measures time to first byte for same-origin requests and probes [GET /api/ping](../../apps/starter/src/app/api/ping/route.ts) while visible. The route needs no session and returns an uncached 204. Any HTTP response proves reachability.
 
 ## Record forms
 

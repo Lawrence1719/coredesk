@@ -110,7 +110,10 @@ function startMonitor() {
         const url = new URL(entry.name)
         if (url.origin !== location.origin || url.pathname === PING || !entry.responseStart)
           continue
-        state = reduceConnection(state, { type: "request", ms: entry.duration })
+        // Stop at the first byte so rendering the rest of a streamed page doesn't count as slowness.
+        const ms = entry.responseStart - entry.startTime
+        if (!Number.isFinite(ms) || ms < 0) continue
+        state = reduceConnection(state, { type: "request", ms })
       }
       // Ordinary requests mustn't keep pushing the heartbeat into the future.
       if (!active && !state.failures && connectionStatus(state) !== before) schedule()

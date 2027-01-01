@@ -86,7 +86,7 @@ it("waits for confirmation and only announces recovery after a sustained outage"
   expect(success).toHaveBeenCalledExactlyOnceWith("Back online")
 })
 
-it("only samples same-origin responses and counts the heartbeat once", async () => {
+async function observeRequests() {
   setup()
   let observe: (list: { getEntries: () => object[] }) => void
   vi.stubGlobal(
@@ -101,14 +101,33 @@ it("only samples same-origin responses and counts the heartbeat once", async () 
   )
   mount()
   await vi.advanceTimersByTimeAsync(0)
-  const record = (name: string, responseStart = 1) =>
-    observe({ getEntries: () => [{ name, responseStart, duration: 2500 }] })
+  return (name: string, responseStart = 12_500) =>
+    observe({ getEntries: () => [{ name, startTime: 10_000, responseStart, duration: 8000 }] })
+}
+
+it("only samples valid same-origin responses and counts the heartbeat once", async () => {
+  const record = await observeRequests()
   record("https://desk.test/api/ping?x=1")
   record("https://other.test/action")
   record("https://desk.test/no-response", 0)
+  record("https://desk.test/backwards", 9999)
+  record("https://desk.test/invalid", Number.POSITIVE_INFINITY)
   record("https://desk.test/action")
   expect(read().status).toBe("online")
   record("https://desk.test/action")
+  expect(read().status).toBe("slow")
+})
+
+it("stays online for long streams with fast first bytes and turns slow for late first bytes", async () => {
+  const record = await observeRequests()
+  const page = "https://desk.test/dashboard?_rsc=1"
+  record(page, 10_050)
+  record(page, 10_050)
+  expect(read().status).toBe("online")
+  record(page, 12_500)
+  record(page, 12_500)
+  expect(read().status).toBe("online")
+  record(page, 12_500)
   expect(read().status).toBe("slow")
 })
 
