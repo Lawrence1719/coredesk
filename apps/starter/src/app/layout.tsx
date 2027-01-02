@@ -1,5 +1,6 @@
 import { ThemeProvider } from "@coredesk/shell"
 import { DialogsProvider } from "@coredesk/ui/confirm"
+import { ConnectionBanner } from "@coredesk/ui/connection-status"
 import { Toaster } from "@coredesk/ui/toast"
 import type { Metadata } from "next"
 import { Geist, Geist_Mono } from "next/font/google"
@@ -23,9 +24,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable}`}
     >
-      <body>
+      <body className="pt-[var(--connection-height,0px)] print:pt-0">
         <ThemeProvider>
           <DialogsProvider>{children}</DialogsProvider>
+          <ConnectionBanner />
           <Toaster />
         </ThemeProvider>
       </body>

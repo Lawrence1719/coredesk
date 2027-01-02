@@ -679,3 +679,21 @@ Owners should coordinate any outage with staff and review flagged records before
 - Verified the new signed-in manual chapter and screenshot. The offline build contains 48 chapters and 37 images. No migration required. Real-device autofocus, lighting, operating-system permissions and physical print quality still need a hardware check.
 - Verification: all 717 tests in 77 files passed, as did all 31 typecheck tasks, lint, dependency checks and the starter production build.
 - Guide box follow-up: verified the square and wide overlays on simulated portrait and landscape streams at 320, 360, 390, 844 and 1320 px viewport widths. Checked centering against the video bounds, dismissal, permission denial, retry and EAN-13 decoding. The [guide](desk/camera-guide.png) is visual only; decoding still uses the full frame. The refreshed manual has 48 chapters and 38 images.
+
+## Connection status
+
+2 January 2027 · [Delivery plan](plans/2027-01-02-connection-status.md) · [Troubleshooting](../manual/index.html#support) · [Shared UI](../../packages/ui/README.md#connection-status)
+
+- Local checks on a disposable PostgreSQL 17 database: `pnpm lint` (879 files) and all 31 `pnpm typecheck` tasks passed. The full integration suite passed: **737 tests in 81 files**, including [state transitions](../../tests/integration/connection-status.test.ts), [the monitor](../../tests/integration/connection-monitor.test.ts), [the heartbeat](../../tests/integration/ping.test.ts) and the POS sale-key retry tests.
+- Passive samples use time to first byte (`responseStart - startTime`), not total duration, so a streamed page whose server render is slow does not count as a slow connection. A regression test keeps a long stream with a fast first byte online. After this change, lint, typecheck and 43 tests in the connection, POS and form suites passed again.
+- `pnpm --filter @coredesk/starter build` passed with network access (120 pages); `/api/ping` is listed as dynamic. Against `next start`, `GET /api/ping` returned 204 with `Cache-Control: no-store`.
+- **Browser (production build, Chromium, disposable database with the demo seed):**
+  - At 1440 px, going offline showed the banner at once and moved the header and sidebar down by the banner height (61 px).
+  - Retries backed off at about 4, 7 and 17 s.
+  - Reconnecting removed the banner and showed "Back online".
+  - With the browser still reporting online but the ping failing, the banner appeared after two failed checks (about 2.3 s). **Retry now** cleared it once the ping answered.
+  - With 2.5 s of added latency, "Slow connection" appeared on the third slow reading without a false offline.
+  - At 375 px, the pill moved to a second header row and the banner wrapped to 81 px, with no horizontal scrolling.
+  - In the POS payment dialog, the offline warning appeared and **Complete sale** stayed enabled.
+  - With 4.5 s of latency, "Still saving… Retrying won't charge twice." was absent at 1.5 s and shown at 3.7 s. The sale completed once (one `pos_sale` row).
+- **Not verified in a browser:** hidden-tab pausing (covered by the monitor test only), Safari/WebKit and a real slow mobile network. Playwright route delays could not be used in the test harness, so latency came from Chrome network emulation.

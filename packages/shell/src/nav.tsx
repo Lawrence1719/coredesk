@@ -37,7 +37,7 @@ export function SidebarFrame({ mobile, children }: { mobile: boolean; children: 
   if (mobile) return <aside className="flex min-h-0 flex-1">{children}</aside>
   return (
     <aside
-      className="sticky top-0 z-40 hidden h-dvh shrink-0 border-r lg:flex"
+      className="sticky top-[var(--connection-height,0px)] z-40 hidden h-[calc(100dvh-var(--connection-height,0px))] shrink-0 border-r lg:flex"
       onPointerOver={(e) => {
         if (e.pointerType !== "touch") show(e.target)
       }}

@@ -186,26 +186,8 @@ export function Toaster({ catchUnhandled = true }: { catchUnhandled?: boolean })
     const onRejection = (e: PromiseRejectionEvent) => {
       if (!isNavigation(e.reason)) toast.error(e.reason)
     }
-    let connectionToast: number | undefined
-    const updateConnection = () => {
-      if (connectionToast !== undefined) dismissToast(connectionToast)
-      connectionToast = navigator.onLine
-        ? toast.success("Back online")
-        : toast.warning("You're offline", {
-            description: "Changes won't save until you're back online.",
-            duration: 0,
-          })
-    }
-    if (!navigator.onLine) updateConnection()
     window.addEventListener("unhandledrejection", onRejection)
-    window.addEventListener("offline", updateConnection)
-    window.addEventListener("online", updateConnection)
-    return () => {
-      window.removeEventListener("unhandledrejection", onRejection)
-      window.removeEventListener("offline", updateConnection)
-      window.removeEventListener("online", updateConnection)
-      if (connectionToast !== undefined) dismissToast(connectionToast)
-    }
+    return () => window.removeEventListener("unhandledrejection", onRejection)
   }, [catchUnhandled])
   // Keep the live region mounted: modal dialogs hide non-live siblings
   // from assistive technology, even when a toast appears above them.

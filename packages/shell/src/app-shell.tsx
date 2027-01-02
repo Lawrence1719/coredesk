@@ -4,6 +4,7 @@ import { organization } from "@coredesk/auth/client"
 import { Button } from "@coredesk/ui/button"
 import { cn } from "@coredesk/ui/cn"
 import { confirm } from "@coredesk/ui/confirm"
+import { ConnectionPill } from "@coredesk/ui/connection-status"
 import {
   Dropdown,
   DropdownContent,
@@ -284,7 +285,7 @@ function Topbar({
 }) {
   const openPalette = useOpenPalette()
   return (
-    <header className="sticky top-0 z-30 flex h-14 items-center gap-1 border-b bg-background/80 px-1 backdrop-blur min-[375px]:gap-2 min-[375px]:px-4 sm:px-6">
+    <header className="sticky top-[var(--connection-height,0px)] z-30 flex h-14 items-center gap-1 border-b bg-background/80 px-1 backdrop-blur min-[375px]:gap-2 min-[375px]:px-4 max-sm:has-[[data-connection-slow]]:h-21 max-sm:has-[[data-connection-slow]]:pb-7 sm:px-6">
       <Button
         variant="quiet"
         size="icon"
@@ -312,6 +313,7 @@ function Topbar({
 
       <div className="ml-auto flex shrink-0 items-center gap-1">
         {actions}
+        <ConnectionPill />
         <ThemeToggle />
         <UserMenu user={user} />
       </div>

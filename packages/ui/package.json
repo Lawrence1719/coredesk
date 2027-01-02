@@ -6,6 +6,7 @@
   "exports": {
     "./styles.css": "./src/styles.css",
     "./cn": "./src/cn.ts",
+    "./connection-state": "./src/connection-state.ts",
     "./errors": "./src/errors.ts",
     "./*": "./src/*.tsx"
   },

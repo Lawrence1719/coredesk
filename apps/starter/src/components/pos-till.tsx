@@ -19,6 +19,7 @@ import {
 import { Button } from "@coredesk/ui/button"
 import { cn } from "@coredesk/ui/cn"
 import { ConfirmButton, confirmForm } from "@coredesk/ui/confirm"
+import { useConnection } from "@coredesk/ui/connection-status"
 import {
   ActionForm,
   CancelButton,
@@ -28,6 +29,7 @@ import {
   Select,
   SubmitButton,
 } from "@coredesk/ui/form"
+import { useSlowPending } from "@coredesk/ui/form-actions"
 import { Dialog, ModalContent } from "@coredesk/ui/sheet"
 import { EmptyState } from "@coredesk/ui/states"
 import { toast } from "@coredesk/ui/toast"
@@ -730,6 +732,8 @@ function PayDialog({
   const [amount, setAmount] = useState("")
   const [reference, setReference] = useState("")
   const [pending, start] = useTransition()
+  const slow = useSlowPending(pending)
+  const { status } = useConnection()
   const [error, setError] = useState<{ message: string; lines: string[] } | null>(null)
   const money = (c: number) => formatMoney(c, currency)
 
@@ -940,6 +944,20 @@ function PayDialog({
                 </p>
               ))}
             </div>
+          )}
+          {status === "offline" && (
+            <p
+              role="status"
+              className="rounded-md bg-warning/20 px-3 py-2 text-sm text-warning-foreground"
+            >
+              You're offline. This sale may not save. Keep the cart open and check for a receipt
+              before retrying.
+            </p>
+          )}
+          {slow && (
+            <p role="status" className="text-sm">
+              Still saving… Retrying won't charge twice.
+            </p>
           )}
           <ConfirmButton
             confirmation={{
